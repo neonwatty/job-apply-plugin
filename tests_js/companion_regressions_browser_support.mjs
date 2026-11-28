@@ -103,18 +103,76 @@ export async function companionRegressionsBrowser(buildRoot) {
       await page.goBack();
       await settings.waitFor();
     }
+    await clickCompanionNav(page, 'Answers');
+    const firstAnswersPosition = await page.evaluate(() => history.state.companion.position);
+    await clickCompanionNav(page, 'Jobs');
+    await clickCompanionNav(page, 'Answers');
+    await page.getByRole('button', {name:'New answer',exact:true}).click();
+    await page.getByLabel('Question', {exact:true}).fill('Discard this synthetic answer');
+    const currentPosition = await page.evaluate(() => history.state.companion.position);
+    assert.ok(currentPosition > firstAnswersPosition);
+    let discardPrompt;
+    page.once('dialog', prompt => { discardPrompt = prompt.message(); return prompt.accept(); });
+    await page.evaluate(delta => history.go(delta), firstAnswersPosition - currentPosition);
+    await page.waitForFunction(position => history.state?.companion?.position === position, firstAnswersPosition);
+    await page.locator('dialog:modal').waitFor({state:'hidden'});
+    assert.equal(discardPrompt,'Discard unsaved changes?');
+    await page.getByRole('heading', {name:'Answers',exact:true,level:1}).waitFor();
     await page.setViewportSize(desktop);
 
     const staleJobUrl = new URL(startup.url);
     staleJobUrl.search = 'view=jobs&job=missing-regression-job';
     await page.goto(staleJobUrl.href);
-    await page.getByRole('alert').filter({hasText:'This job is unavailable.'}).waitFor();
-    await page.getByRole('button', {name:'New job',exact:true}).click();
+    const unavailableJob = page.getByRole('alert').filter({hasText:'This job is unavailable.'});
+    const recoverJobs = page.getByRole('button', {name:'Back to Jobs',exact:true});
     const newJob = page.locator('dialog.job-drawer');
+    await unavailableJob.waitFor();
+    await page.getByRole('button', {name:/Pending regression role/}).click();
+    await newJob.getByRole('heading', {name:'Pending regression role',exact:true}).waitFor();
+    await jobDetailBack(newJob).click();
+    await unavailableJob.waitFor();
+    await recoverJobs.waitFor();
+    await page.getByRole('button', {name:'New job',exact:true}).click();
     await newJob.getByRole('heading', {name:'New job',exact:true}).waitFor();
     assert.equal(new URL(page.url()).searchParams.has('job'),false);
     await jobDetailBack(newJob).click();
     await newJob.waitFor({state:'hidden'});
+
+    const historyJob = JSON.parse(await cli('job-create', JSON.stringify({
+      id: 'history-regression', url: 'https://example.invalid/history-regression', role: 'History regression role',
+    })));
+    const searchJobs = page.getByRole('searchbox', {name:'Search jobs',exact:true});
+    const jobStatus = page.getByLabel('Status', {exact:true});
+    const refreshJobs = page.getByRole('button', {name:'Refresh',exact:true});
+    const createJob = page.getByRole('button', {name:'New job',exact:true});
+    await refreshJobs.click();
+    await searchJobs.fill('History regression');
+    await jobStatus.selectOption('saved');
+    const historyRow = page.getByRole('button', {name:/History regression role/});
+    await historyRow.click();
+    await jobDetailBack(newJob).click();
+    await newJob.waitFor({state:'hidden'});
+    await cli('job-trash', undefined, '--id', historyJob.id, '--expected-revision', String(historyJob.revision));
+    await refreshJobs.click();
+    await historyRow.waitFor({state:'hidden'});
+
+    await createJob.click();
+    await newJob.locator('[name="notes"]').fill('Discard before forwarding to the unavailable job');
+    page.once('dialog', prompt => prompt.accept());
+    await page.goForward();
+    await unavailableJob.waitFor();
+    await recoverJobs.waitFor();
+    await newJob.waitFor({state:'hidden'});
+
+    await createJob.click();
+    await newJob.locator('[name="notes"]').fill('Discard before going Back to the Jobs list');
+    page.once('dialog', prompt => prompt.accept());
+    await page.goBack();
+    await newJob.waitFor({state:'hidden'});
+    assert.equal(await searchJobs.inputValue(),'History regression');
+    assert.equal(await jobStatus.inputValue(),'saved');
+    await searchJobs.clear();
+    await jobStatus.selectOption('');
 
     // A cached Jobs page must release its top-layer modal when it navigates to Answers.
     await clickCompanionNav(page, 'Jobs');

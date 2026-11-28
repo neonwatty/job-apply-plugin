@@ -91,6 +91,7 @@ export default function Companion({ submissionLabEnabled = false }: { submission
     const [visitedTabs,setVisitedTabs]=useState<WorkspaceTab[]>(['overview']);
     const [refreshKeys,setRefreshKeys]=useState<Partial<Record<WorkspaceTab,number>>>({});
     const [showJobsHandoff,setShowJobsHandoff]=useState(false);
+    const [historyResets,setHistoryResets]=useState<Partial<Record<WorkspaceTab,number>>>({});
     const [sidebarPreference,setSidebarPreference]=useState<boolean|null>(null);
     const [portraitTablet,setPortraitTablet]=useState(false);
     const collapsed=sidebarPreference ?? portraitTablet;
@@ -248,10 +249,11 @@ export default function Companion({ submissionLabEnabled = false }: { submission
     function applyEntry(next:WorkspaceEntry, focusMain=true, restore=false) {
         const previous=activeEntry.current?.route.tab;
         const nextTab=next.route.tab;
+        // A history jump can leave a draft behind even when both entries share a tab.
+        const resetWorkspace=previous && !activeEntry.current?.route.item
+            && (dirtyRef.current || content.current?.querySelector('.workspace-page:not([hidden]) dialog:modal'));
         if(previous!==nextTab) {
-            // Discard accepted drafts and release native dialogs before caching the destination.
-            const openModal=content.current?.querySelector('.workspace-page:not([hidden]) dialog:modal');
-            if(previous && !activeEntry.current?.route.item && (dirtyRef.current || openModal)){
+            if(resetWorkspace){
                 visited.current.delete(previous);
                 lastChecked.current.delete(previous);
             }
@@ -266,6 +268,8 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             });
         }else if(nextTab==='attention'&&activeEntry.current?.route.item&&!next.route.item){
             refreshIfNeeded(nextTab);
+        }else if(resetWorkspace){
+            setHistoryResets(current=>({...current,[nextTab]:(current[nextTab]??0)+1}));
         }
         if(nextTab!=='jobs'||next.route.item)setShowJobsHandoff(false);
         activeTab.current=nextTab;
@@ -386,7 +390,7 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             case 'submission': return nativeWorkspace && submissionLabEnabled && <SubmissionLab token={token}/>;
             case 'more': return <MoreWorkspace {...navProps}/>;
             case 'jobs': return <Jobs client={client} dirtyChanged={markDirty} active={view===tab} claimsEnabled={nativeWorkspace} showHandoff={view===tab && showJobsHandoff}
-                refreshKey={refreshKeys[view]??0} requestedJob={requestedJob} backLabel={entry?.parent==='attention'?'Back to Needs Attention':'Back to Jobs'}
+                refreshKey={refreshKeys[view]??0} creationReset={historyResets.jobs??0} requestedJob={requestedJob} backLabel={entry?.parent==='attention'?'Back to Needs Attention':'Back to Jobs'}
                 openJob={id=>navigateRoute({tab:'jobs',item:id},{opener:`job:${id}`})}
                 prepareNewJob={()=>navigateRoute({tab:'jobs'},{replace:true,focusMain:false})} closeJob={closeDetail}
                 navigationBusyChanged={updateJobsBusy} openAnswers={() => navigate('answers')} workspaceChanged={refreshShellCounts}/>;
@@ -416,7 +420,7 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             <p>
                 {boot.guidance}
             </p>
-        </section>:boot?.status==='ready'&&client? visitedTabs.map(view=><div className="workspace-page" key={view}
+        </section>:boot?.status==='ready'&&client? visitedTabs.map(view=><div className="workspace-page" key={view==='jobs'?view:`${view}:${historyResets[view]??0}`}
             hidden={view!==tab} inert={view!==tab} aria-hidden={view!==tab}>{renderPage(view)}</div>):!error&&<p>Loading workspace…
             </p>}
         </main>

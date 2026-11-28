@@ -17,11 +17,12 @@ function jobStatusLabel(status: string) {
     return status.replaceAll('_', ' ');
 }
 
-export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = false, showHandoff = false, requestedJob, backLabel, openJob, prepareNewJob, closeJob, navigationBusyChanged, openAnswers, workspaceChanged, refreshKey = 0 }: {
+export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = false, showHandoff = false, creationReset, requestedJob, backLabel, openJob, prepareNewJob, closeJob, navigationBusyChanged, openAnswers, workspaceChanged, refreshKey = 0 }: {
     client: Client;
     active?: boolean;
     claimsEnabled?: boolean;
     showHandoff?: boolean;
+    creationReset: number;
     requestedJob?: { id: string; revision: bigint } | null;
     backLabel: string;
     openJob: (id:string) => boolean;
@@ -139,6 +140,11 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
         navigationBusyChanged(active && (busy || transitionBusy));
         return () => navigationBusyChanged(false);
     }, [active, busy, transitionBusy, navigationBusyChanged]);
+    useLayoutEffect(() => {
+        if (!creationReset) return;
+        setEditor(current => current?.selected ? current : null);
+        setError('');
+    }, [creationReset]);
     useEffect(() => {
         if (!requestedJob) {
             if (editor?.selected) setEditor(null);
@@ -154,6 +160,7 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
             open(selected);
             return;
         }
+        setEditor(current => current?.selected?.id === requestedJob.id ? current : null);
         if (loading || loadError) return;
         if (requestedRefresh.current !== requestedJob) {
             requestedRefresh.current = requestedJob;
