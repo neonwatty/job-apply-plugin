@@ -36,7 +36,7 @@ export async function trackAshbyReplay(fixtureRoot, attempt, authorize) {
     page.setDefaultTimeout(8000);
     await page.route('**/*', route => new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
     await page.goto(url.href);
-    for (const { label } of forms) assert.equal(await page.getByLabel(label).count(), 1);
+    for (const { label } of forms) await page.getByLabel(label, { exact: true }).waitFor({ state: 'attached' });
     assert.equal((await authorize(['fill_canonical_profile', 'upload_managed_resume', 'navigate_non_final'])).authorized, true);
     await page.getByLabel('Full name').fill('Fictional Applicant');
     await page.getByLabel('Email address').fill('fictional@example.invalid');
