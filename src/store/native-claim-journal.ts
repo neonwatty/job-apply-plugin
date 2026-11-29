@@ -1,10 +1,12 @@
 import { validateCoordinator } from '../contracts/workspace/claims.js';
 import { validateAnswerHistory, validateAnswerSession } from '../contracts/workspace/answer-session-validation.js';
 import { validateJobsDocument, safeId } from '../contracts/workspace/jobs.js';
-import { fromJSON, get, has, int, integer, keys, object, parse, serialize, set, string, JobsError } from '../contracts/workspace/values.js';
+import { fromJSON, get, has, int, integer, keys, object, parse, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document } from '../contracts/workspace/values.js';
 import { NativeClaimHistory } from './native-claim-history.js';
 import { validateApplicationAuthorityDocument } from '../contracts/workspace/application-authority.js';
+import { trackState } from '../contracts/workspace/job-tracks.js';
+import { reconcileTrackPreparation, trackRun } from '../workspace-core/track-run-state.js';
 
 export const claimOperationKinds = new Set(['acquire','review_restart','recover','handoff','expire']);
 export function validateClaimJournal(journal: Document): Document {
@@ -53,9 +55,17 @@ function project(operation: Document, jobs: Document): Document | null {
     if (string(get(job,'status')) !== string(get(operation,'sourceStatus'))) throw new JobsError('coordinator journal source status drifted');
     set(job,'status',get(operation,'targetStatus'));set(job,'closedOutcome',null);
     set(job,'revision',integer(expected+1n));set(job,'updatedAt',get(operation,'at'));
+    if (string(get(job, 'status')) === 'in_progress') job.delete(text('trackPreparation'));
     if (has(job, 'inputSelection')) set(object(get(job, 'inputSelection'), 'input selection'),
       'jobRevision', integer(expected+1n));
-    set(object(get(next,'metadata'),'jobs.metadata'),'updatedAt',get(operation,'at'));
+    const metadata = object(get(next,'metadata'),'jobs.metadata');
+    set(metadata,'updatedAt',get(operation,'at'));
+    if (['handoff', 'expire'].includes(string(get(operation, 'kind'))!) && has(job, 'track')) {
+      const state = trackState(metadata);
+      const assignment = object(get(job, 'track'), 'job track assignment');
+      const slot = state && trackRun(state, string(get(assignment, 'id'))!, 'preparation');
+      if (slot && string(get(slot, 'jobId')) === id) reconcileTrackPreparation(next, slot, null, string(get(operation, 'at'))!);
+    }
     return validateJobsDocument(next);
   }
   if (int(get(job,'revision')) !== expected+1n || string(get(job,'status')) !== string(get(operation,'targetStatus'))) throw new JobsError('coordinator journal cannot be reconciled');

@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { get, int, object, parse, serialize, string } from '../runtime/contracts/workspace/values.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { companionJobTracksBrowser } from './companion_job_tracks_browser_support.mjs';
+import { killAttempt } from './native_attempt_support.mjs';
 const execute = promisify(execFile);
 
 /** All data and browser sessions are disposable; never touches an owner Store. */
@@ -18,14 +20,18 @@ export async function companionRegressionsBrowser(buildRoot) {
   try {
     await initializeJobsFixture(root);
     let sequence = 0;
-    async function cli(command, payload, ...args) {
+    async function invoke(argv, payload) {
       const input = join(fixture.root, `regression-${sequence++}.json`);
       const inputArgs = payload === undefined ? [] : ['--input', input];
       if (payload !== undefined) await writeFile(input, payload, { mode: 0o600 });
-      const result = await execute(process.execPath, [join(buildRoot, 'runtime/cli/native-jobs.js'),
-        '--root', root, '--native-lock', fixture.receipt.artifact, command, ...inputArgs, ...args], { env: { PATH: '' } });
+      const result = await execute(process.execPath, [...argv, ...inputArgs], { env: { PATH: '' }, timeout: 15_000 });
       return result.stdout;
     }
+    const cli = (command, payload, ...args) => invoke([join(buildRoot, 'runtime/cli/native-jobs.js'),
+      '--root', root, '--native-lock', fixture.receipt.artifact, command, ...args], payload);
+    const installed = async (surface, command, payload, ...args) => JSON.parse(await invoke([
+      join(buildRoot, 'apps/companion/command.mjs'), surface, '--root', root, command, ...args,
+    ], JSON.stringify(payload)));
     await cli('job-create', JSON.stringify({ id: 'pending-regression', url: 'https://example.invalid/regression', role: 'Pending regression role' }));
     const jobsPath = join(root, 'jobs.json'), jobs = JSON.parse(await readFile(jobsPath, 'utf8'));
     jobs.jobs['pending-regression'].status = 'needs_info';
@@ -36,8 +42,8 @@ export async function companionRegressionsBrowser(buildRoot) {
       pendingFields: [{ reference, answerKey: 'fixture-answer', question: 'Synthetic pending?', state: 'missing' }],
       blockers: [{ type: 'information', code: 'answer-required', reference }],
     }), { mode: 0o600 });
-    const resumeFile = join(fixture.root, 'facts.txt');
-    await writeFile(resumeFile, 'Synthetic resume regression fixture');
+    const resumeFile = join(fixture.root, 'facts.pdf');
+    await copyFile(new URL('../qa/scenarios/ashby-complete-profile/synthetic-resume.pdf', import.meta.url), resumeFile);
     const resume = JSON.parse(await cli('resume-import', JSON.stringify({ id: 'facts-regression', label: 'Fact regression resume' }), '--path', resumeFile));
     const facts = '{"summary":"Before","skills":[["TypeScript"]],"linkedInUrl":"linkedin.com/in/synthetic","identifier":9007199254740993,"ratio":1.0,"nested":{"exact":9007199254740995}}';
     const request = JSON.parse(await cli('resume-extraction-request-create', undefined,
@@ -213,12 +219,21 @@ export async function companionRegressionsBrowser(buildRoot) {
     await page.getByRole('button', { name: 'Save facts', exact: true }).click();
     await page.getByText('Facts saved.', { exact: true }).waitFor();
     assert.equal(serialize(get(object(parse(await cli('profile-get')), 'profile'), 'ratio')), '-0.5');
+    const fallbackResumeFile = join(fixture.root, 'track-default.txt');
+    await writeFile(fallbackResumeFile, 'Synthetic fallback resume for tracks');
+    const workspaceResume = JSON.parse(await cli('resume-import', JSON.stringify({
+      id: 'tracks-workspace-default', label: 'Workspace fallback resume', default: true,
+    }), '--path', fallbackResumeFile));
+    const jobTracks = await companionJobTracksBrowser(page, cli, {
+      resumeId: resume.id, defaultResumeLabel: workspaceResume.label, installed, fixtureRoot: fixture.root,
+    });
     assert.deepEqual(errors, []);
     return { cachedModalNavigation: true, scopedResumeReview: true, savedFactSource: true, metadataRefreshRace: true, factConflict: true,
-      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true };
+      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true, jobTracks };
   } finally {
     await browser?.close();
     await launcher?.stop();
+    await killAttempt(root);
     await fixture.cleanup();
   }
 }

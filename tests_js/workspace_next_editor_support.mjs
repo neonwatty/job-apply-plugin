@@ -103,17 +103,19 @@ async function largeRevisionAssertions() {
             globalThis.fetch = async (_url, options = {}) => {
                 if (options.body) bodies.push(String(options.body));
                 const revision = options.body ? '9007199254740994' : '9007199254740993';
-                const job = `{"id":"job","url":"https://example.invalid","status":"saved","revision":${revision}}`;
+                const job = `{"id":"job","url":"https://example.invalid","status":"saved","revision":${revision},"track":{"id":"track-fixture","revision":${revision},"decision":"approved","reason":null}}`;
                 const run = '{"runId":"run","revision":9007199254740993,"selection":{"resumeId":"resume","factRevision":9007199254740993},"queueVersions":[{"revision":9007199254740993,"jobIds":["job"]}]}';
                 return new Response(options.body ? job : `{"jobs":[${job}],"resumes":[],"applicationRun":${run}}`);
             };
             const client = clientModule.createClient('fixture');
             const state = await client.state();
             assert.equal(state.jobs[0].revision, 9007199254740993n);
+            assert.equal(state.jobs[0].track.revision, state.jobs[0].revision);
             assert.equal(typeof state.applicationRun.selection.factRevision, 'number');
             assert.equal(typeof state.applicationRun.queueVersions[0].revision, 'number');
             const updated = await client.update('job', state.jobs[0].revision, fields);
             assert.equal(updated.revision, 9007199254740994n);
+            assert.equal(updated.track.revision, updated.revision);
             assert.match(bodies[0], /"expectedRevision":9007199254740993(?:[,}])/);
         } finally { globalThis.fetch = original; }
     });

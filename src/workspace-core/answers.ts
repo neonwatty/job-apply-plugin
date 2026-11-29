@@ -5,8 +5,9 @@ import type { Document, Value } from '../contracts/workspace/values.js';
 import type { AnswerMergeTransaction } from './answer-merges.js';
 import { semanticLookup } from './answer-match.js';
 import { previewAnswerCleanup } from './answer-cleanup.js';
+import type { AnswerReferences } from '../contracts/workspace/answer-sessions.js';
+export type { AnswerReferences } from '../contracts/workspace/answer-sessions.js';
 
-export interface AnswerReferences { sessions: bigint; history: bigint }
 export type AnswerReferenceCounts = ReadonlyMap<string, AnswerReferences>;
 export interface AnswerRepository {
   answerMergeTransaction?<T>(operation: (transaction: AnswerMergeTransaction) => Promise<T>): Promise<T>;
@@ -25,6 +26,7 @@ export function answerProjection(record: Document, references: AnswerReferenceCo
   const count = references.get(string(get(view, 'key'))!) ?? { sessions: 0n, history: 0n };
   const counts = set(set(emptyObject(), 'sessions', integer(count.sessions)), 'history', integer(count.history));
   set(result, 'referenceCounts', set(counts, 'total', integer(count.sessions + count.history)));
+  if (count.trackNames?.size) set(result, 'trackNames', [...count.trackNames].sort().map(text));
   if (detail && (!sensitiveAnswer(view) || reveal)) set(result, 'value', get(view, 'value'));
   return result;
 }

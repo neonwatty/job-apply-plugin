@@ -3,6 +3,30 @@ import { normalizeJobUrl, strip } from "../contracts/workspace/job-url.js";
 import { emptyObject, ingestFields, safeId, statuses, validateInput, validateJob } from "../contracts/workspace/jobs.js";
 import { copy, get, has, set, object, string, int, integer, text, keys, same, truth, JobsError } from "../contracts/workspace/values.js";
 import { mayUpdate, nonempty, origin, protectMigration, stamp } from "./job-provenance.js";
+import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
+import { trackChoices } from './job-tracks.js';
+const compareText = (left, right) => {
+    const a = [...left], b = [...right];
+    for (let index = 0; index < Math.min(a.length, b.length); index++) {
+        const difference = a[index].codePointAt(0) - b[index].codePointAt(0);
+        if (difference)
+            return difference;
+    }
+    return a.length - b.length;
+};
+export const compareJobOrder = (a, b) => Number((int(get(b, 'priority')) ?? 0n) - (int(get(a, 'priority')) ?? 0n))
+    || compareText(string(get(a, 'createdAt')), string(get(b, 'createdAt')))
+    || compareText(string(get(a, 'id')), string(get(b, 'id')));
+function listRecords(document, options) {
+    return object(get(document, 'jobs'), 'jobs.jobs').entries().map(([, value]) => object(value, 'job record'))
+        .filter(record => {
+        const deleted = get(record, 'deletedAt') !== null;
+        return (options.includeTrashed || options.trashedOnly || !deleted) && (!options.trashedOnly || deleted)
+            && (options.status === undefined || string(get(record, 'status')) === options.status)
+            && (options.trackId === undefined || (has(record, 'track') &&
+                string(get(object(get(record, 'track'), 'job track assignment'), 'id')) === options.trackId));
+    }).sort(compareJobOrder);
+}
 export class JobsService {
     repository;
     now;
@@ -59,24 +83,15 @@ export class JobsService {
     async list(options = {}) {
         if (options.status !== undefined && !statuses.has(options.status))
             throw new JobsError("job status is unsupported");
-        return this.repository.transaction(async ({ document }) => {
-            const jobs = object(get(document, "jobs"), "jobs.jobs").entries().map(([, value]) => object(value, "job record"));
-            const compareText = (left, right) => {
-                const a = [...left], b = [...right];
-                for (let index = 0; index < Math.min(a.length, b.length); index++) {
-                    const difference = a[index].codePointAt(0) - b[index].codePointAt(0);
-                    if (difference)
-                        return difference;
-                }
-                return a.length - b.length;
-            };
-            return jobs.filter(record => {
-                const deleted = get(record, "deletedAt") !== null;
-                return (options.includeTrashed || options.trashedOnly || !deleted) && (!options.trashedOnly || deleted)
-                    && (options.status === undefined || string(get(record, "status")) === options.status);
-            }).sort((a, b) => Number((int(get(b, "priority")) ?? 0n) - (int(get(a, "priority")) ?? 0n))
-                || compareText(string(get(a, "createdAt")), string(get(b, "createdAt")))
-                || compareText(string(get(a, "id")), string(get(b, "id"))));
+        return this.repository.transaction(async ({ document }) => listRecords(document, options));
+    }
+    workspace() {
+        return this.repository.transaction(async ({ document, profile }) => {
+            const state = set(emptyObject(), 'jobs', listRecords(document, {}));
+            const tracks = trackChoices(document, profile);
+            if (tracks !== null)
+                set(state, 'jobTracks', tracks);
+            return set(state, 'applicationRun', activeApplicationRun(document));
         });
     }
     async update(id, value, expectedRevision, author = "human") {

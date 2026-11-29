@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "path": "apps/companion/components/JobTracks.tsx",
+      "sha256": "04478ff0a10e51fc3c1998d9a1b6510da2459d8fc94967ebdfda8b3d4093fa28",
+      "classification": "unreviewed"
+    }
+  ]
+}
