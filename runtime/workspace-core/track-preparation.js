@@ -1,10 +1,12 @@
 import { activeApplicationRun, currentRunJobIds, validateApplicationRuns } from '../contracts/workspace/application-runs.js';
 import { ashbyJobPath, isScheduledAshbyJobUrl } from '../contracts/workspace/ashby-job-url.js';
-import { fromJSON, get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { coverLetterControlId } from '../contracts/workspace/cover-letters.js';
+import { fromJSON, get, int, integer, object, same, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { defaultTrackResume, effectiveSearchDigest, effectiveTrackSearch, getTrackState, storedTrack } from './job-tracks.js';
 import { preflightJobRecord } from './job-preflight.js';
 import { finishTrackRun, requireRunningTrack, trackApplicationId, trackRun } from './track-run-state.js';
 import { trackJobEligible } from './track-work.js';
+import { coverLetterReference, effectiveTrackCoverLetter, savedCoverLetter } from './cover-letters.js';
 const document = (value) => object(fromJSON(value), 'scheduled preparation value');
 const profileRevision = (profile) => int(get(object(get(profile, 'metadata'), 'profile metadata'), 'revision')) ?? 1n;
 function storedSlot(jobs, job, id) {
@@ -68,8 +70,39 @@ export async function stageTrackPreparation(tx, job, id, now) {
     const binding = document({});
     set(binding, 'resumeRevision', get(resume, 'revision'));
     set(binding, 'profileRevision', integer(profileRevision(tx.profile)));
+    const letter = effectiveTrackCoverLetter(tx.jobs, track, settings);
+    if (letter !== null)
+        set(binding, 'coverLetter', coverLetterReference(letter));
     set(slot, 'binding', binding);
     return slot;
+}
+export function boundCoverLetter(jobs, slot) {
+    const value = get(object(get(slot, 'binding'), 'track binding'), 'coverLetter');
+    if (value === null)
+        return null;
+    const reference = object(value, 'cover letter reference');
+    const letter = savedCoverLetter(jobs, get(reference, 'id'));
+    return letter !== null && same(get(letter, 'revision'), get(reference, 'revision')) ? letter : null;
+}
+/** Read only a fresh, validated live observation for the named cover letter control. */
+export function reviewedCoverLetter(jobs, slot, session, pasteGranted) {
+    const input = object(get(session, 'readinessInput'), 'readiness input');
+    const form = object(get(input, 'observedForm'), 'observed form');
+    const controls = get(form, 'controls').map(item => object(item, 'form control'));
+    const control = controls.find(item => string(get(item, 'id')) === coverLetterControlId);
+    if (!control)
+        return null;
+    const observation = object(get(input, 'observation'), 'observation');
+    const observed = get(observation, 'controls').map(item => object(item, 'observed control'))
+        .find(item => string(get(item, 'controlId')) === coverLetterControlId);
+    const completed = observed !== undefined && string(get(observed, 'state')) === 'complete'
+        && same(get(observed, 'observationRevision'), get(input, 'expectedObservationRevision'));
+    if (!completed && get(control, 'required') !== true)
+        return null;
+    const letter = boundCoverLetter(jobs, slot);
+    if (!completed || string(get(control, 'role')) !== 'textbox' || letter === null || !pasteGranted)
+        throw new JobsError('cover letter requires owner attention');
+    return coverLetterReference(letter);
 }
 export function isScheduledRun(jobs) {
     const active = activeApplicationRun(jobs);

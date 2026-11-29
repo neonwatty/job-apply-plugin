@@ -20,11 +20,21 @@ import { ResumeFactsService } from '../runtime/workspace-core/resume-facts.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { installAttempt, killAttempt } from './native_attempt_support.mjs';
 import { plain, read } from './workspace_native_claims_support.mjs';
-import { trackAshbyReplay } from './job_track_ashby_replay_support.mjs';
+import { forms, trackAshbyReplay } from './job_track_ashby_replay_support.mjs';
+import { buildReadinessPacket } from '../apps/companion/readiness-packet.mjs';
 
 const execute = promisify(execFile);
 const weekdays = [1, 2, 3, 4, 5];
 const daily = { time: '00:00', days: [...weekdays, 6, 7] };
+
+function requiredLetterObservation(attemptRevision, role = 'textbox') {
+  const controls = [...forms.map(({ id, role, required }) => ({ id, role, required })), { id: 'cover-letter', role, required: true }];
+  return buildReadinessPacket({
+    attemptRevision, platformFamily: 'ashby', observationRevision: 1, complete: true,
+    inventories: [{ controls }], verifiedStates: controls.map(({ id, role }) => ({ id, state: role === 'file' ? 'accepted' : 'complete' })),
+    adapterState: 'accessible', uploadCapability: 'available', validationErrorControlIds: [], finalControlState: 'available',
+  }).readinessInput;
+}
 
 test('track slots use the correct local day, weekdays, and DST fold and gap', () => {
   const slot = (schedule, zone, now, prior = null) => trackSlot(fromJSON(schedule), zone, Date.parse(now), prior);
@@ -77,7 +87,23 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const setting = (revision, patch) => store('track-settings-set', ['--expected-revision', String(revision)], patch);
   const editProfile = async (command, patch) => store(command,
     ['--expected-revision', String((await store('profile-inspect')).revision), '--source', 'user'], patch);
-  const initialSettings = await setting(0, { timeZone: 'UTC' });
+  const letterInput = { name: 'Fictional engineering letter', text: 'Dear Hiring Team,\r\n\r\nFictional experience.\r\n\r\nRegards,\r\nExample' };
+  const letter = await store('cover-letter-create', [], letterInput);
+  assert.equal(letter.text, letterInput.text.replaceAll('\r\n', '\n'));
+  async function escapedLetterInput(command, escapedCharacter, ...args) {
+    const processResult = execute(process.execPath, [caller, 'store', '--root', root, command, ...args, '--input', '-'],
+      { timeout: 15000 });
+    processResult.child.stdin.end(`{"name":"Fictional Unicode letter","text":"${escapedCharacter.repeat(20_000)}"}`);
+    return JSON.parse((await processResult).stdout);
+  }
+  const unicodeLetter = await escapedLetterInput('cover-letter-create', String.raw`\u6587`);
+  assert.ok(unicodeLetter.text === '文'.repeat(20_000), 'Escaped create input did not round-trip');
+  const editedUnicodeLetter = await escapedLetterInput('cover-letter-update', String.raw`\u5b57`,
+    '--id', unicodeLetter.id, '--expected-revision', '1');
+  assert.equal(editedUnicodeLetter.revision, 2);
+  assert.ok(editedUnicodeLetter.text === '字'.repeat(20_000), 'Escaped update input did not round-trip');
+
+  const initialSettings = await setting(0, { timeZone: 'UTC', defaultCoverLetterId: letter.id });
   await editProfile('preferences-set', {
     targetTitles: ['Systems Engineer'], remotePreference: 'hybrid',
   });
@@ -95,9 +121,11 @@ test('installed track router serializes discovery, honors approvals and reaches 
   }
   const first = await store('track-create', [], { name: 'Principal Engineering', searchSchedule: daily,
     search: { remotePreference: 'remote-only', employmentType: 'Full time' } });
-  const second = await store('track-create', [], { name: 'Consulting', resumeId: 'consulting', searchSchedule: daily,
+  const second = await store('track-create', [], { name: 'Consulting', resumeId: 'consulting', searchSchedule: daily, coverLetterId: 'none',
     search: { compensation: { amount: 120, period: 'hour' } } });
   assert.equal(first.effectiveResumeId, 'engineering');
+  assert.deepEqual(first.effectiveCoverLetter, { id: letter.id, name: letter.name, revision: 1 });
+  assert.equal(second.effectiveCoverLetter, undefined);
   assert.deepEqual(second.effectiveSearch.targetTitles, ['Systems Engineer']);
   const wake = () => store('track-wake');
   const searches = [await wake(), await wake()];
@@ -160,6 +188,7 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const acquired = attempts[0].value;
   assert.equal(acquired.event, 'acquired');
   assert.equal(acquired.attempt.resume.id, 'consulting');
+  assert.equal(acquired.attempt.coverLetter, undefined);
   assert.deepEqual(await readFile(acquired.attempt.resume.path), resumeBytes('consulting'));
   const evaluation = { destinationUrl: consulting.url, operations: ['upload_managed_resume'],
     answerRefs: [sharedAnswer.key], sensitiveAnswerRefs: [], interrupts: { missingOrUncertainData: false, captcha: false, mfa: false,
@@ -167,6 +196,7 @@ test('installed track router serializes discovery, honors approvals and reaches 
       ambiguity: false, finalAction: false } };
   const evaluate = input => call('attempt', 'authority-evaluate', [], input);
   assert.equal((await evaluate(evaluation)).decision.authorized, true);
+  assert.equal((await evaluate({ ...evaluation, operations: ['paste_cover_letter'] })).decision.reasonCode, 'cover_letter_unavailable');
   assert.equal((await evaluate({ ...evaluation, destinationUrl: ashby(55) })).decision.reasonCode, 'unexpected_destination');
   assert.equal((await evaluate({ ...evaluation, interrupts: { ...evaluation.interrupts, finalAction: true } })).decision.authorized, false);
   assert.equal((await evaluate({ ...evaluation, sensitiveAnswerRefs: ['sensitive'] })).decision.authorized, false);
@@ -213,13 +243,25 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const auto = await call('attempt', 'start', ['--id', ready.run.jobId, '--owner', 'Scheduled review',
     '--expected-revision', String(ready.run.jobRevision), '--track-run', ready.run.id]);
   assert.equal(auto.attempt.resume.id, 'engineering');
+  assert.deepEqual(auto.attempt.coverLetter, letter);
   assert.deepEqual(await readFile(auto.attempt.resume.path), resumeBytes('engineering'));
-  const automaticReadiness = await trackAshbyReplay(fixture.root, auto.attempt, async operations => (await evaluate({
+  const evaluateAuto = async operations => (await evaluate({
     ...evaluation, destinationUrl: `${auto.attempt.job.url}/application`, operations,
-  })).decision);
+  })).decision;
+  assert.equal((await call('attempt', 'handoff', ['--status', 'awaiting_review'], {
+    status: 'review', readinessInput: requiredLetterObservation(auto.attempt.job.revision), answerKeys: [],
+  }, true)).ok, false);
+  assert.equal((await evaluateAuto(['paste_cover_letter'])).authorized, true);
+  const updateArgs = ['--id', letter.id, '--expected-revision', String(letter.revision)];
+  const letterChange = { ...letterInput, text: 'Dear Hiring Team,\n\nRevised fictional experience.\n\nRegards,\nExample' };
+  assert.equal((await store('cover-letter-update', updateArgs, letterChange)).revision, 2);
+  assert.match(await store('cover-letter-update', updateArgs, letterInput, true), /cover letter revision conflict/);
+  assert.equal((await evaluateAuto(['paste_cover_letter'])).reasonCode, 'cover_letter_unavailable');
+  const automaticReadiness = await trackAshbyReplay(fixture.root, auto.attempt, evaluateAuto);
   assert.equal((await call('attempt', 'handoff', ['--status', 'awaiting_review'], {
     status: 'review', readinessInput: automaticReadiness, answerKeys: [sharedAnswer.key],
   })).status, 'awaiting_review');
+  assert.equal((await store('job-get', ['--id', ready.run.jobId])).trackPreparation.coverLetter, undefined);
   assert.equal((await read(root, 'coordinator.json')).claim, null);
   assert.equal((await wake()).action, 'none');
   const answer = await store('answer-get', ['--key', sharedAnswer.key]);
@@ -280,7 +322,7 @@ test('installed track router serializes discovery, honors approvals and reaches 
   // The owner can edit and complete an ordinary application run after a scheduled claim.
   const recoveryTracks = [];
   for (const number of [7, 8]) {
-    const track = await store('track-create', [], { name: `Recovery track ${number}`, searchSchedule: daily });
+    const track = await store('track-create', [], { name: `Recovery track ${number}`, searchSchedule: daily, coverLetterId: 'none' });
     recoveryTracks.push(track);
     const search = await wake();
     assert.equal(search.track.id, track.id);
@@ -296,13 +338,19 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const otherTrack = recoveryTracks.find(track => track.id !== selected.run.trackId);
   const claim = await call('attempt', 'start', ['--id', selected.run.jobId, '--owner', 'Scheduled recovery',
     '--expected-revision', String(selected.run.jobRevision), '--track-run', selected.run.id]);
+  for (const role of ['textbox', 'file']) {
+    assert.equal((await call('attempt', 'handoff', ['--status', 'awaiting_review'], {
+      status: 'review', readinessInput: requiredLetterObservation(claim.attempt.job.revision, role), answerKeys: [],
+    }, true)).ok, false);
+  }
   const active = await store('application-run-status');
   const edited = await store('application-run-update', ['--run-id', active.runId, '--expected-revision', String(active.revision)],
     { jobIds: [selected.run.jobId, older.id] });
   const blocked = await call('attempt', 'handoff', ['--status', 'needs_info'], {
-    status: 'active', attemptRevision: claim.attempt.job.revision, handoffChecklist: ['browser_control'],
+    status: 'active', attemptRevision: claim.attempt.job.revision, handoffChecklist: ['cover_letter'],
   });
   assert.equal(blocked.status, 'needs_info');
+  assert.deepEqual((await read(root, `sessions/${selected.run.jobId}.json`)).handoffChecklist, ['cover_letter']);
   assert.deepEqual(await store('application-run-status'), edited);
   const ownerSelected = await store('task-select', ['--id', older.id, '--expected-revision', String(older.revision), '--owner-confirmed']);
   const manual = await call('attempt', 'start', ['--id', older.id, '--owner', 'Ordinary review',

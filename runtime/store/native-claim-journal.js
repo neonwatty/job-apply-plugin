@@ -1,7 +1,8 @@
 import { validateCoordinator } from '../contracts/workspace/claims.js';
 import { validateAnswerHistory, validateAnswerSession } from '../contracts/workspace/answer-session-validation.js';
 import { validateJobsDocument, safeId } from '../contracts/workspace/jobs.js';
-import { fromJSON, get, has, int, integer, keys, object, parse, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { fromJSON, get, has, int, integer, keys, object, parse, same, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { validateCoverLetterReference } from '../contracts/workspace/cover-letters.js';
 import { NativeClaimHistory } from './native-claim-history.js';
 import { validateApplicationAuthorityDocument } from '../contracts/workspace/application-authority.js';
 import { trackState } from '../contracts/workspace/job-tracks.js';
@@ -13,7 +14,9 @@ export function validateClaimJournal(journal) {
     const operation = object(get(journal, 'operation'), 'coordinator journal operation');
     const kind = string(get(operation, 'kind'));
     const hasAuthority = has(operation, 'applicationAuthority');
+    const hasLetter = has(operation, 'coverLetter');
     const fields = ['kind', 'operationId', 'jobId', 'at', 'historyEvent', 'resultClaim', ...(hasAuthority ? ['applicationAuthority'] : []),
+        ...(hasLetter && kind === 'handoff' ? ['coverLetter'] : []),
         ...(kind === 'recover' ? [] : ['sourceStatus', 'targetStatus', 'expectedRevision']), ...(kind === 'handoff' ? ['session'] : [])];
     if (!claimOperationKinds.has(kind) || operation.size !== fields.length || keys(operation).some(key => !fields.includes(key)))
         throw new JobsError('coordinator journal operation is invalid');
@@ -36,6 +39,11 @@ export function validateClaimJournal(journal) {
             throw new JobsError('coordinator session identity does not match');
         if (get(operation, 'resultClaim') !== null)
             throw new JobsError('coordinator handoff must release its claim');
+        if (hasLetter) {
+            if (string(get(operation, 'targetStatus')) !== 'awaiting_review')
+                throw new JobsError('cover letter requires a Review handoff');
+            validateCoverLetterReference(get(operation, 'coverLetter'));
+        }
         if (hasAuthority) {
             if (string(get(operation, 'targetStatus')) !== 'awaiting_review')
                 throw new JobsError('application authority can only complete at review');
@@ -78,12 +86,18 @@ function project(operation, jobs) {
             set(object(get(job, 'inputSelection'), 'input selection'), 'jobRevision', integer(expected + 1n));
         const metadata = object(get(next, 'metadata'), 'jobs.metadata');
         set(metadata, 'updatedAt', get(operation, 'at'));
+        const letter = get(operation, 'coverLetter');
+        if (letter !== null && !has(job, 'track'))
+            throw new JobsError('cover letter review requires a track');
         if (['handoff', 'expire'].includes(string(get(operation, 'kind'))) && has(job, 'track')) {
             const state = trackState(metadata);
             const assignment = object(get(job, 'track'), 'job track assignment');
             const slot = state && trackRun(state, string(get(assignment, 'id')), 'preparation');
+            if (letter !== null && (!slot || string(get(slot, 'jobId')) !== id
+                || !same(get(object(get(slot, 'binding'), 'track binding'), 'coverLetter'), letter)))
+                throw new JobsError('cover letter review does not match the preparation binding');
             if (slot && string(get(slot, 'jobId')) === id)
-                reconcileTrackPreparation(next, slot, null, string(get(operation, 'at')));
+                reconcileTrackPreparation(next, slot, null, string(get(operation, 'at')), letter);
         }
         return validateJobsDocument(next);
     }

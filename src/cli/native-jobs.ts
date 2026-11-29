@@ -34,6 +34,7 @@ import { createNativeStoreBootstrap } from '../store/native-store-bootstrap.js';
 import { withStoreBootstrapLock } from './native-store-bootstrap-lock.js';
 import { activateWindowsStoreScoped, canonicalWindowsRoot, UnrecognizedStoreError } from '../store/windows-activation.js';
 import { resolvePackagedNativeLock } from '../package/native-lock-artifact.js';
+import { coverLetterRequestMaxBytes } from '../contracts/workspace/cover-letters.js';
 import { jobTrackCommands, runJobTrackCommand } from './native-job-tracks.js';
 
 function resolveStoreRoot(configured = process.env.JOB_APPLY_STORE_DIR): string {
@@ -269,7 +270,8 @@ export async function runJobsCli(args: string[], input: (limit?: number) => Prom
       // escaping and formatting overhead while keeping stdin bounded.
       // Bulk upsert accepts the same input domain through stdin and files, as Python does.
       const limit = (Object.hasOwn(jobUpsertCommands, command!) || Object.hasOwn(taskIntakeCommands, command!)) ? Infinity
-        : ["resume-proposal-create", "resume-extraction-request-complete", "resume-extraction-request-complete-scoped", "resume-facts-draft"].includes(command!) ? 2 * 1024 * 1024 : 65536;
+        : ["resume-proposal-create", "resume-extraction-request-complete", "resume-extraction-request-complete-scoped", "resume-facts-draft"].includes(command!) ? 2 * 1024 * 1024
+          : command === 'cover-letter-create' || command === 'cover-letter-update' ? coverLetterRequestMaxBytes : 65536;
       return parse(file === "-" ? await input(limit) : decodeInput(await readFile(file)));
     };
     const leafArgs = [...options.entries()].filter(([key]) => !['--root', '--native-lock', '--legacy-profile'].includes(key))

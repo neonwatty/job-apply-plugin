@@ -1,10 +1,13 @@
 import { fromJSON, get, has, int, keys, object, string, JobsError } from './values.js';
 import type { Document, Value } from './values.js';
+import { coverLetterId, validateCoverLetterReference } from './cover-letters.js';
 
 export const trackSources = ['linkedin', 'hn', 'x'] as const;
 export const trackSearchFields = ['targetTitles', 'sources', 'location', 'remotePreference', 'employmentType',
   'compensation', 'excludePatterns', 'defaultTimeRange'] as const;
 export const trackFields = ['name', 'enabled', 'resumeId', 'search', 'searchSchedule', 'preparationSchedule'] as const;
+export const trackInputFields = [...trackFields, 'coverLetterId'] as const;
+export const trackSettingsFields = ['revision', 'timeZone', 'requireApproval', 'scheduleId'] as const;
 export const matchReasons = ['title', 'location', 'workplace', 'employment_type', 'compensation', 'criteria_changed'] as const;
 export const trackStages = ['search', 'preparation'] as const;
 export type TrackStage = typeof trackStages[number];
@@ -75,7 +78,9 @@ function trackSearch(value: Value): void {
 }
 
 export function validateTrack(value: Value): Document {
-  const track = trackObject(value, ['id', 'revision', ...trackFields], 'job track');
+  const required = ['id', 'revision', ...trackFields];
+  const track = trackObject(value, ['id', 'revision', ...trackInputFields], 'job track', false);
+  if (required.some(field => !has(track, field))) throw new JobsError('invalid job track fields');
   trackId(get(track, 'id'));
   trackRevision(get(track, 'revision'), 1n);
   boundedText(get(track, 'name'), 'job track name', 80);
@@ -85,6 +90,8 @@ export function validateTrack(value: Value): Document {
     const id = boundedText(resume, 'job track resume id', 128);
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(id) || id.includes('..')) throw new JobsError('invalid job track resume id');
   }
+  const letter = get(track, 'coverLetterId');
+  if (letter !== null && string(letter) !== 'none') coverLetterId(letter);
   trackSearch(get(track, 'search'));
   trackSchedule(get(track, 'searchSchedule'));
   trackSchedule(get(track, 'preparationSchedule'));
@@ -92,11 +99,13 @@ export function validateTrack(value: Value): Document {
 }
 
 export function validateTrackSettings(value: Value): Document {
-  const settings = trackObject(value, ['revision', 'timeZone', 'requireApproval', 'scheduleId'], 'job tracks settings');
+  const settings = trackObject(value, [...trackSettingsFields, 'defaultCoverLetterId'], 'job tracks settings', false);
+  if (trackSettingsFields.some(field => !has(settings, field))) throw new JobsError('invalid job tracks settings fields');
   trackRevision(get(settings, 'revision'));
   trackTimeZone(get(settings, 'timeZone'));
   if (typeof get(settings, 'requireApproval') !== 'boolean') throw new JobsError('invalid job track approval setting');
   if (get(settings, 'scheduleId') !== null) boundedText(get(settings, 'scheduleId'), 'job tracks host schedule id', 200);
+  if (get(settings, 'defaultCoverLetterId') !== null) coverLetterId(get(settings, 'defaultCoverLetterId'));
   return settings;
 }
 
@@ -147,8 +156,9 @@ export function validateTrackRun(value: Value): Document {
   }
   if (get(run, 'binding') !== null) {
     if (get(run, 'jobId') === null) throw new JobsError('job track run binding has no job');
-    const binding = trackObject(get(run, 'binding'), ['resumeRevision', 'profileRevision'], 'job track run binding');
-    for (const field of keys(binding)) trackRevision(get(binding, field), 1n);
+    const binding = trackObject(get(run, 'binding'), ['resumeRevision', 'profileRevision', 'coverLetter'], 'job track run binding', false);
+    for (const field of ['resumeRevision', 'profileRevision']) trackRevision(get(binding, field), 1n);
+    if (has(binding, 'coverLetter')) validateCoverLetterReference(get(binding, 'coverLetter'));
   }
   if (get(run, 'summary') !== null) object(get(run, 'summary'), 'job track run summary');
   return run;

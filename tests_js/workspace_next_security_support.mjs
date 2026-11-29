@@ -78,7 +78,9 @@ export async function nextSecurity({ referenceParity = true } = {}) {
                 compilerOptions: {
                     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022,
                 }
-            }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"');
+            }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"')
+              .replace('../../../src/contracts/workspace/cover-letters',
+                new URL('../runtime/contracts/workspace/cover-letters.js', import.meta.url).href);
             await writeFile(join(temporary, `${name}.mjs`), output);
         }
         const { localConfig, validToken } = await import(pathToFileURL(join(temporary, 'config.mjs')));

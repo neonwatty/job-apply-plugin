@@ -20,7 +20,7 @@ export function finishTrackRun(run, status, summary) {
     set(run, 'status', text(status));
     set(run, 'summary', summary);
 }
-export function reconcileTrackPreparation(jobs, slot, claimedJobId, now) {
+export function reconcileTrackPreparation(jobs, slot, claimedJobId, now, letter = null) {
     if (string(get(slot, 'status')) !== 'running' || get(slot, 'binding') === null || claimedJobId !== null)
         return false;
     const id = string(get(slot, 'jobId'));
@@ -50,6 +50,8 @@ export function reconcileTrackPreparation(jobs, slot, claimedJobId, now) {
         for (const field of ['resumeId', 'resumeRevision', 'factRevision'])
             set(prepared, field, get(summary, field));
         set(prepared, 'contentRevision', get(selection, 'contentRevision'));
+        if (letter !== null)
+            set(prepared, 'coverLetter', letter);
         set(job, 'trackPreparation', prepared);
     }
     finishTrackRun(slot, outcome === 'review' ? 'complete' : 'blocked', summary);

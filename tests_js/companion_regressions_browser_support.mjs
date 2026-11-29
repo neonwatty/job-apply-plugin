@@ -225,7 +225,7 @@ export async function companionRegressionsBrowser(buildRoot) {
       id: 'tracks-workspace-default', label: 'Workspace fallback resume', default: true,
     }), '--path', fallbackResumeFile));
     const jobTracks = await companionJobTracksBrowser(page, cli, {
-      resumeId: resume.id, defaultResumeLabel: workspaceResume.label, installed, fixtureRoot: fixture.root,
+      resumeId: resume.id, defaultResumeLabel: workspaceResume.label, installed,
     });
     assert.deepEqual(errors, []);
     return { cachedModalNavigation: true, scopedResumeReview: true, savedFactSource: true, metadataRefreshRace: true, factConflict: true,

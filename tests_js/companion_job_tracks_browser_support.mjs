@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
-import { trackAshbyReplay } from './job_track_ashby_replay_support.mjs';
+import { coverLetterReplay } from './cover_letter_browser_support.mjs';
+
+const aiLetterText = 'Dear Hiring Team,\n\nI build reliable AI tools for fictional research teams.\n\nRegards,\nFictional Applicant';
+const consultingLetterText = 'Dear Hiring Team,\n\nI help fictional teams plan and deliver small software projects.\n\nRegards,\nFictional Applicant';
 
 async function holdResponse(page, url) {
   const { promise: held, resolve: responseHeld } = Promise.withResolvers();
@@ -14,7 +17,7 @@ async function holdResponse(page, url) {
   return { held, release };
 }
 
-async function prepareApprovedJob(installed, fixtureRoot, job, resumeId) {
+async function prepareApprovedJob(page, installed, job, resumeId, letter) {
   const resume = await installed('store', 'resume-get', undefined, '--id', resumeId);
   const wake = await installed('store', 'track-wake');
   assert.equal(wake.action, 'preparation');
@@ -27,7 +30,10 @@ async function prepareApprovedJob(installed, fixtureRoot, job, resumeId) {
   assert.equal(attempt.resume.id, resumeId);
   assert.equal(attempt.resume.revision, resume.revision);
   assert.equal(attempt.resume.contentRevision, resume.contentRevision);
-  const readinessInput = await trackAshbyReplay(fixtureRoot, attempt, async operations => {
+  assert.equal(attempt.coverLetter.id, letter.id);
+  assert.equal(attempt.coverLetter.revision, letter.revision);
+  assert.ok(attempt.coverLetter.text === letter.text, 'Broker returned a different cover letter');
+  const readinessInput = await coverLetterReplay(page.context().browser(), attempt, async operations => {
     const { decision } = await installed('attempt', 'authority-evaluate', {
       destinationUrl: job.url, operations, answerRefs: [], sensitiveAnswerRefs: [],
       interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
@@ -40,14 +46,38 @@ async function prepareApprovedJob(installed, fixtureRoot, job, resumeId) {
   assert.equal(handoff.status, 'awaiting_review');
   assert.equal((await installed('store', 'claim-status')).claim, null);
   assert.equal(await installed('store', 'application-run-status'), null);
+  const stored = await installed('store', 'job-get', undefined, '--id', job.id);
+  assert.deepEqual(stored.trackPreparation.coverLetter, { id: letter.id, revision: letter.revision, name: letter.name });
   return resume;
 }
 
-export async function companionJobTracksBrowser(page, cli, { resumeId, defaultResumeLabel, installed, fixtureRoot }) {
+async function approveSelectedJob(page) {
+  const [response] = await Promise.all([
+    page.waitForResponse(item => item.url().endsWith('/approve') && item.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Approve scheduled preparation', exact: true }).click(),
+  ]);
+  assert.equal(response.status(), 200, await response.text());
+  await page.getByText('Approved for scheduled preparation.', { exact: true }).waitFor();
+}
+
+export async function companionJobTracksBrowser(page, cli, { resumeId, defaultResumeLabel, installed }) {
   const call = async (name, payload, ...args) => JSON.parse(await cli(name,
     payload === undefined ? undefined : JSON.stringify(payload), ...args));
-  await clickCompanionNav(page, 'Automation');
+  const { promise: allowFailedLoad, resolve: releaseFailedLoad } = Promise.withResolvers();
+  await page.route('**/api/cover-letters', async route => {
+    await allowFailedLoad;
+    await route.fulfill({ status: 502, json: { error: { message: 'Synthetic cover letter request failed' } } });
+  }, { times: 1 });
   const panel = page.getByRole('region', { name: 'Job Tracks' });
+  try {
+    await clickCompanionNav(page, 'Automation');
+    await panel.getByLabel('Workspace time zone').waitFor();
+  } finally { releaseFailedLoad(); }
+  const refreshTracks = panel.getByRole('button', { name: 'Refresh tracks', exact: true });
+  const letterLoadAlert = panel.getByRole('alert').filter({ hasText: 'Could not refresh cover letters.' });
+  await letterLoadAlert.waitFor();
+  await refreshTracks.click();
+  await letterLoadAlert.waitFor({ state: 'hidden' });
   const nameInput = panel.getByLabel('Track name', { exact: true });
   const selector = panel.getByLabel('Track', { exact: true });
   const zone = panel.getByLabel('Workspace time zone');
@@ -76,11 +106,106 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await settingsSaved();
   assert.equal((await call('track-list')).settings.timeZone, 'UTC');
 
-  async function createTrack(name, title, prepareTime, checkSave = false) {
+  await panel.getByText('Cover letter library', { exact: true }).click();
+  const letterPicker = panel.getByLabel('Saved cover letter', { exact: true });
+  const letterInput = panel.getByLabel('Cover letter text', { exact: true });
+  const letterName = panel.getByLabel('Cover letter name', { exact: true });
+  const saveLetter = panel.getByRole('button', { name: 'Save cover letter', exact: true });
+  const savedNotice = panel.getByText('Cover letter saved.', { exact: true });
+  async function createLetter(name, body) {
+    await letterPicker.selectOption('');
+    await letterName.fill(name);
+    await letterInput.fill(body);
+    await saveLetter.click();
+    await savedNotice.waitFor();
+    const saved = (await call('cover-letter-list')).find(letter => letter.name === name);
+    assert.ok(saved.text === body, 'Saved letter text changed');
+    return saved;
+  }
+  const longText = '文'.repeat(20_000);
+  const longLetter = await createLetter('Synthetic Unicode letter', longText);
+  assert.equal(longLetter.revision, 1);
+  const externalName = 'Synthetic Unicode letter refreshed';
+  const externalText = '字'.repeat(20_000);
+  const updateLetter = (revision, name, text) => call('cover-letter-update', { name, text }, '--id', longLetter.id,
+    '--expected-revision', String(revision));
+  await updateLetter(1, externalName, externalText);
+  await refreshTracks.click();
+  await letterPicker.getByRole('option', { name: externalName, exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await letterName.inputValue(), externalName);
+  assert.ok(await letterInput.inputValue() === externalText, 'Clean editor did not refresh the saved text');
+  const updatedText = '語'.repeat(20_000);
+  await letterInput.fill(updatedText);
+  await saveLetter.click();
+  await savedNotice.waitFor();
+  const updated = (await call('cover-letter-list')).find(letter => letter.id === longLetter.id);
+  assert.equal(updated.revision, 3);
+  assert.ok(updated.text === updatedText, 'Unicode edit did not round-trip');
+
+  await letterInput.fill('Unsaved fictional draft');
+  const concurrentName = 'Synthetic Unicode letter concurrent edit';
+  await updateLetter(3, concurrentName, externalText);
+  await refreshTracks.click();
+  await letterPicker.getByRole('option', { name: concurrentName, exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await letterInput.inputValue(), 'Unsaved fictional draft');
+  await saveLetter.click();
+  await panel.getByRole('alert').filter({ hasText: 'cover letter revision conflict' }).waitFor();
+  assert.equal(await letterInput.inputValue(), 'Unsaved fictional draft');
+  page.once('dialog', dialog => dialog.accept());
+  await panel.getByRole('button', { name: 'Discard cover letter changes', exact: true }).click();
+  assert.equal(await letterName.inputValue(), concurrentName);
+  assert.ok(await letterInput.inputValue() === externalText, 'Discard did not reload the current saved text');
+
+  const { promise: refreshStarted, resolve: startRefresh } = Promise.withResolvers();
+  const { promise: refreshReleased, resolve: releaseRefresh } = Promise.withResolvers();
+  const lettersUrl = '**/api/cover-letters';
+  const holdRefresh = async route => {
+    startRefresh();
+    await refreshReleased;
+    await route.continue();
+  };
+  // Keep interception active while both responses are in flight.
+  await page.route(lettersUrl, holdRefresh);
+  const delayedSave = await holdResponse(page, `**/api/cover-letters/${longLetter.id}`);
+  const newestName = 'Synthetic Unicode letter newest revision';
+  await letterName.fill('Synthetic save with delayed acknowledgement');
+  await refreshTracks.click();
+  try {
+    await refreshStarted;
+    await saveLetter.click();
+    assert.equal(await delayedSave.held, 200);
+    await updateLetter(5, newestName, longText);
+    releaseRefresh();
+    await letterPicker.getByRole('option', { name: newestName, exact: true }).waitFor({ state: 'attached' });
+  } finally {
+    releaseRefresh();
+    delayedSave.release();
+  }
+  await savedNotice.waitFor();
+  await page.unroute(lettersUrl, holdRefresh);
+  assert.equal(await letterName.inputValue(), newestName);
+  assert.ok(await letterInput.inputValue() === longText, 'An older save response replaced the refreshed letter');
+
+  const aiLetter = await createLetter('Synthetic Principal AI', aiLetterText);
+  const initialConsultingLetter = await createLetter('Synthetic Consulting', consultingLetterText);
+  await letterName.fill('Synthetic Consulting updated');
+  await saveLetter.click();
+  await savedNotice.waitFor();
+  const consultingLetter = (await call('cover-letter-list')).find(letter => letter.id === initialConsultingLetter.id);
+  assert.equal(consultingLetter.revision, initialConsultingLetter.revision + 1);
+  assert.ok(consultingLetter.text === consultingLetterText, 'Renaming changed the letter text');
+  await panel.getByLabel('Workspace default cover letter', { exact: true }).selectOption(aiLetter.id);
+  await saveSettings.click();
+  await settingsSaved();
+  assert.equal((await call('track-list')).settings.defaultCoverLetterId, aiLetter.id);
+  await panel.getByText('Cover letter library', { exact: true }).click();
+
+  async function createTrack(name, title, prepareTime, checkSave = false, letterId = '') {
     await selector.selectOption('');
     await nameInput.fill(name);
     await panel.getByLabel(/^Target titles/).fill(title);
     await panel.getByLabel('Resume', { exact: true }).selectOption(resumeId);
+    await panel.getByLabel('Cover letter', { exact: true }).selectOption(letterId);
     await panel.getByRole('checkbox', { name: 'Enable search schedule' }).check();
     const weekdayFields = panel.getByRole('group', { name: 'Search schedule', exact: true });
     await weekdayFields.getByRole('checkbox', { name: 'Sat', exact: true }).check();
@@ -112,7 +237,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await panel.getByRole('button', { name: 'Refresh tracks', exact: true }).click();
   try {
     assert.equal(await previousRefresh.held, 200);
-    await createTrack('Consulting', 'Engineering Consultant', '09:00');
+    await createTrack('Consulting', 'Engineering Consultant', '09:00', false, consultingLetter.id);
     await settingsSaved();
   } finally {
     const delivered = page.waitForResponse(response => response.url().endsWith('/api/job-tracks') && response.request().method() === 'GET');
@@ -130,6 +255,8 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   assert.equal(engineering.preparationSchedule.time, '11:00');
   assert.equal(consulting.preparationSchedule.time, '09:00');
   assert.equal(consulting.resumeId, resumeId);
+  assert.equal(engineering.effectiveCoverLetter.id, aiLetter.id);
+  assert.equal(consulting.effectiveCoverLetter.id, consultingLetter.id);
 
   for (let index = 0; index < 2; index++) {
     const wake = await call('track-wake');
@@ -189,16 +316,11 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await attention.getByRole('heading', { name: 'Scheduled preparation approvals' }).waitFor();
   assert.equal(await attention.getByRole('button', { name: /Guided Fixture/ }).count(), 0);
   await attention.getByRole('button', { name: 'Engineering Consultant · Synthetic · Consulting', exact: true }).click();
-  const [approval] = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith('/approve') && response.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Approve scheduled preparation', exact: true }).click(),
-  ]);
-  assert.equal(approval.status(), 200, await approval.text());
-  await page.getByText('Approved for scheduled preparation.', { exact: true }).waitFor();
+  await approveSelectedJob(page);
   const consultJobRecord = (await call('job-list', undefined, '--track-id', consulting.id)).find(job => job.company === 'Synthetic');
   assert.equal(consultJobRecord.track.decision, 'approved');
   await page.getByRole('button', { name: 'Close job details', exact: true }).click();
-  const preparedResume = await prepareApprovedJob(installed, fixtureRoot, consultJobRecord, resumeId);
+  const preparedResume = await prepareApprovedJob(page, installed, consultJobRecord, resumeId, consultingLetter);
   await clickCompanionNav(page, 'Jobs');
   await jobs.getByRole('button', { name: 'Refresh', exact: true }).click();
   await consultJob.filter({ hasText: 'Awaiting your review' }).click();
@@ -206,6 +328,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await handoff.getByText(/Submit on the employer site when you’re ready/).waitFor();
   await page.getByText('Scheduled preparation resume', { exact: true }).waitFor();
   await page.getByText(`${preparedResume.label} · revision ${preparedResume.revision}`, { exact: true }).waitFor();
+  await page.getByText(`${consultingLetter.name} · revision ${consultingLetter.revision}`, { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Close job details', exact: true }).click();
   await clickCompanionNav(page, 'Automation');
   await approvalMode.selectOption('automatic');
@@ -215,15 +338,27 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   ]);
   assert.equal((await call('track-list')).settings.requireApproval, false);
   const currentEngineering = (await call('track-list')).tracks.find(track => track.id === engineering.id);
-  await call('track-update', { search: { targetTitles: ['Engineering Director'] } },
+  await call('track-update', { search: { targetTitles: ['Engineering Director'] },
+    preparationSchedule: { days: engineering.searchSchedule.days, time: '00:00' } },
     '--id', engineering.id, '--expected-revision', String(currentEngineering.revision));
   await clickCompanionNav(page, 'Needs Attention');
   await attention.getByRole('button', { name: 'Refresh attention', exact: true }).click();
   await attention.getByRole('combobox', { name: 'Job track', exact: true }).selectOption('');
   await attention.getByRole('button', { name: 'Principal Engineer · Synthetic · Engineering updated by CLI', exact: true }).click();
   await page.getByText('Track search criteria changed since this job was found.', { exact: true }).waitFor();
+  await approveSelectedJob(page);
+  const aiJob = (await call('job-list', undefined, '--track-id', engineering.id)).find(job => job.company === 'Synthetic');
+  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await prepareApprovedJob(page, installed, aiJob, resumeId, aiLetter);
+  await clickCompanionNav(page, 'Jobs');
+  await jobs.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await trackFilter.selectOption(engineering.id);
+  await jobs.getByRole('button', { name: 'Principal Engineer, Synthetic, Awaiting your review', exact: true }).click();
+  await handoff.getByText(/Submit on the employer site when you’re ready/).waitFor();
+  await page.getByText(`${aiLetter.name} · revision ${aiLetter.revision}`, { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Close job details', exact: true }).click();
   return { tracksCreatedThroughCompanion: true, mobile: true, trackFilters: true, jobApproval: true, trackDraftPreserved: true,
     workspaceSettingsDraftPreserved: true, trackSavedThroughRefreshFailure: true, staleRefreshIgnored: true,
-    changedSearchRequiresApproval: true, unsupportedTrackGuidance: true, installedReviewHandoff: true };
+    changedSearchRequiresApproval: true, unsupportedTrackGuidance: true, installedReviewHandoff: true,
+    coverLetterReviewHandoff: true };
 }

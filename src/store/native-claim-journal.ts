@@ -1,7 +1,8 @@
 import { validateCoordinator } from '../contracts/workspace/claims.js';
 import { validateAnswerHistory, validateAnswerSession } from '../contracts/workspace/answer-session-validation.js';
 import { validateJobsDocument, safeId } from '../contracts/workspace/jobs.js';
-import { fromJSON, get, has, int, integer, keys, object, parse, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { fromJSON, get, has, int, integer, keys, object, parse, same, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { validateCoverLetterReference } from '../contracts/workspace/cover-letters.js';
 import type { Document } from '../contracts/workspace/values.js';
 import { NativeClaimHistory } from './native-claim-history.js';
 import { validateApplicationAuthorityDocument } from '../contracts/workspace/application-authority.js';
@@ -14,7 +15,9 @@ export function validateClaimJournal(journal: Document): Document {
   const operation = object(get(journal,'operation'),'coordinator journal operation');
   const kind = string(get(operation,'kind'))!;
   const hasAuthority = has(operation, 'applicationAuthority');
+  const hasLetter = has(operation, 'coverLetter');
   const fields = ['kind','operationId','jobId','at','historyEvent','resultClaim', ...(hasAuthority ? ['applicationAuthority'] : []),
+    ...(hasLetter && kind === 'handoff' ? ['coverLetter'] : []),
     ...(kind === 'recover' ? [] : ['sourceStatus','targetStatus','expectedRevision']), ...(kind === 'handoff' ? ['session'] : [])];
   if (!claimOperationKinds.has(kind) || operation.size !== fields.length || keys(operation).some(key => !fields.includes(key))) throw new JobsError('coordinator journal operation is invalid');
   const id = safeId(string(get(operation,'jobId')));
@@ -28,6 +31,10 @@ export function validateClaimJournal(journal: Document): Document {
     if (string(get(operation,'sourceStatus')) !== 'in_progress' || !['needs_info','awaiting_review'].includes(string(get(operation,'targetStatus'))!)) throw new JobsError('coordinator handoff transition is invalid');
     if (string(get(validateAnswerSession(get(operation,'session')),'applicationId')) !== id) throw new JobsError('coordinator session identity does not match');
     if (get(operation,'resultClaim') !== null) throw new JobsError('coordinator handoff must release its claim');
+    if (hasLetter) {
+      if (string(get(operation, 'targetStatus')) !== 'awaiting_review') throw new JobsError('cover letter requires a Review handoff');
+      validateCoverLetterReference(get(operation, 'coverLetter'));
+    }
     if (hasAuthority) {
       if (string(get(operation, 'targetStatus')) !== 'awaiting_review') throw new JobsError('application authority can only complete at review');
       validateApplicationAuthorityDocument(get(operation, 'applicationAuthority'));
@@ -60,11 +67,16 @@ function project(operation: Document, jobs: Document): Document | null {
       'jobRevision', integer(expected+1n));
     const metadata = object(get(next,'metadata'),'jobs.metadata');
     set(metadata,'updatedAt',get(operation,'at'));
+    const letter = get(operation, 'coverLetter');
+    if (letter !== null && !has(job, 'track')) throw new JobsError('cover letter review requires a track');
     if (['handoff', 'expire'].includes(string(get(operation, 'kind'))!) && has(job, 'track')) {
       const state = trackState(metadata);
       const assignment = object(get(job, 'track'), 'job track assignment');
       const slot = state && trackRun(state, string(get(assignment, 'id'))!, 'preparation');
-      if (slot && string(get(slot, 'jobId')) === id) reconcileTrackPreparation(next, slot, null, string(get(operation, 'at'))!);
+      if (letter !== null && (!slot || string(get(slot, 'jobId')) !== id
+        || !same(get(object(get(slot, 'binding'), 'track binding'), 'coverLetter'), letter)))
+        throw new JobsError('cover letter review does not match the preparation binding');
+      if (slot && string(get(slot, 'jobId')) === id) reconcileTrackPreparation(next, slot, null, string(get(operation, 'at'))!, letter);
     }
     return validateJobsDocument(next);
   }

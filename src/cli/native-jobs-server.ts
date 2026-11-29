@@ -7,6 +7,7 @@ import { jobsHttp, apiError } from "../workspace-core/jobs-http.js";
 import { NativeJobsRepository } from "../store/native-jobs.js";
 import { once } from "node:events";
 import { withNativeStore } from "../store/native-store-provider.js";
+import { coverLetterRequestMaxBytes, coverLetterRequestPath } from '../contracts/workspace/cover-letters.js';
 
 const maxBody = 64 * 1024;
 // Candidate facts permit 256 KiB, plus the revision envelope.
@@ -56,7 +57,8 @@ await withNativeStore(args[1]!, args[3]!, async provider => {
         const length = request.headers["content-length"];
         if (!length || !/^\d+$/.test(length)) return fail(411, "request_error", "a valid Content-Length is required");
         const limit = path === "/api/resumes/import" || /^\/api\/resumes\/[^/]+\/(replace|adopt)$/.test(path) ? maxUpload
-          : /^\/api\/resume-facts\/[^/]+$/.test(path) ? maxFacts : maxBody;
+          : /^\/api\/resume-facts\/[^/]+$/.test(path) ? maxFacts
+          : coverLetterRequestPath.test(path) ? coverLetterRequestMaxBytes : maxBody;
         if (Number(length) > limit) return fail(413, "request_error", "request body is too large");
         request.setTimeout(30_000, () => request.destroy());
         const chunks: Buffer[] = [];

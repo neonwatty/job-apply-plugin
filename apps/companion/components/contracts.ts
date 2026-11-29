@@ -1,6 +1,6 @@
 import { PythonObject } from '../../../src/contracts/python-object';
 import { PythonText } from '../../../src/contracts/python-text';
-import { integer, parse, serialize, text, type Value } from '../../../src/contracts/workspace/values';
+import { integer, parse, serialize, string, text, type Value } from '../../../src/contracts/workspace/values';
 
 const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
 const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
@@ -10,9 +10,11 @@ function plain(value: Value, exactInteger = false, jobTrackAssignment = false): 
         return value.codePoints.map(point => String.fromCodePoint(point)).join('');
     if (value instanceof PythonObject) {
         const canonicalJob = ['id', 'url', 'status', 'revision'].every(key => value.has(text(key)));
+        const coverLetter = string(value.get(text('id')) ?? null)?.startsWith('letter-') === true
+            && value.has(text('name')) && value.has(text('revision'));
         return Object.fromEntries(value.entries().map(([key, item]) => {
             const name = String(plain(key));
-            return [name, plain(item, (canonicalJob || jobTrackAssignment) && name === 'revision',
+            return [name, plain(item, (canonicalJob || jobTrackAssignment || coverLetter) && name === 'revision',
                 canonicalJob && name === 'track')];
         }));
     }

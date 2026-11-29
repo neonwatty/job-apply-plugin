@@ -120,7 +120,7 @@ export class TrackWorkService {
                 await saveTrackState(tx, state, now);
                 const result = document({ action: stage });
                 set(result, 'run', run);
-                set(result, 'track', trackProjection(track, tx));
+                set(result, 'track', trackProjection(track, tx, settings));
                 return result;
             }
             if (changed)

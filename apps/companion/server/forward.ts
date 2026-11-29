@@ -1,6 +1,7 @@
 import { localConfig, validToken, type LocalConfig } from "./config";
 import { permittedApi } from "./routes";
 import { legacyAssets } from "./assets";
+import { coverLetterRequestMaxBytes, coverLetterRequestPath } from '../../../src/contracts/workspace/cover-letters';
 
 const MAX_BODY = 64 * 1024;
 // Candidate facts permit 256 KiB, plus the revision envelope.
@@ -74,7 +75,8 @@ export async function forward(request: Request, kind: "api" | "asset",
       return failure(415, "request_error", "Content-Type must be application/json");
     }
     const limit = path === "/api/resumes/import" || /^\/api\/resumes\/[^/]+\/(replace|adopt)$/.test(path)
-      ? MAX_UPLOAD : /^\/api\/resume-facts\/[^/]+$/.test(path) ? MAX_FACTS : MAX_BODY;
+      ? MAX_UPLOAD : /^\/api\/resume-facts\/[^/]+$/.test(path) ? MAX_FACTS
+      : coverLetterRequestPath.test(path) ? coverLetterRequestMaxBytes : MAX_BODY;
     const length = request.headers.get("content-length");
     if (length === null || !/^\d+$/.test(length)) return failure(411, "request_error", "a valid Content-Length is required");
     if (Number(length) > limit) return failure(413, "request_error", "request body is too large");
