@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { trackAshbyReplay } from './job_track_ashby_replay_support.mjs';
 
 async function holdResponse(page, url) {
   const { promise: held, resolve: responseHeld } = Promise.withResolvers();
@@ -13,7 +14,36 @@ async function holdResponse(page, url) {
   return { held, release };
 }
 
-export async function companionJobTracksBrowser(page, cli, resumeId, defaultResumeLabel) {
+async function prepareApprovedJob(installed, fixtureRoot, job, resumeId) {
+  const resume = await installed('store', 'resume-get', undefined, '--id', resumeId);
+  const wake = await installed('store', 'track-wake');
+  assert.equal(wake.action, 'preparation');
+  assert.equal(wake.run.trackId, job.track.id);
+  assert.equal(wake.run.jobId, job.id);
+  assert.equal(wake.run.jobRevision, job.revision);
+  const { event, attempt } = await installed('attempt', 'start', undefined, '--id', job.id,
+    '--expected-revision', String(job.revision), '--track-run', wake.run.id, '--owner', 'Scheduled review');
+  assert.equal(event, 'acquired');
+  assert.equal(attempt.resume.id, resumeId);
+  assert.equal(attempt.resume.revision, resume.revision);
+  assert.equal(attempt.resume.contentRevision, resume.contentRevision);
+  const readinessInput = await trackAshbyReplay(fixtureRoot, attempt, async operations => {
+    const { decision } = await installed('attempt', 'authority-evaluate', {
+      destinationUrl: job.url, operations, answerRefs: [], sensitiveAnswerRefs: [],
+      interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
+        providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false, ambiguity: false, finalAction: false },
+    });
+    return decision;
+  });
+  const handoff = await installed('attempt', 'handoff', { status: 'review', readinessInput, answerKeys: [] },
+    '--status', 'awaiting_review');
+  assert.equal(handoff.status, 'awaiting_review');
+  assert.equal((await installed('store', 'claim-status')).claim, null);
+  assert.equal(await installed('store', 'application-run-status'), null);
+  return resume;
+}
+
+export async function companionJobTracksBrowser(page, cli, { resumeId, defaultResumeLabel, installed, fixtureRoot }) {
   const call = async (name, payload, ...args) => JSON.parse(await cli(name,
     payload === undefined ? undefined : JSON.stringify(payload), ...args));
   await clickCompanionNav(page, 'Automation');
@@ -115,12 +145,16 @@ export async function companionJobTracksBrowser(page, cli, resumeId, defaultResu
       '--id', wake.track.id);
     assert.equal(result.saved, observations.length);
   }
+  await call('track-update', { searchSchedule: null, preparationSchedule: { days: consulting.searchSchedule.days, time: '00:00' } },
+    '--id', consulting.id, '--expected-revision', String(consulting.revision));
   await selector.selectOption(engineering.id);
   const trackResume = panel.getByLabel('Resume', { exact: true });
   await trackResume.selectOption('');
   assert.equal(await trackResume.locator('option:checked').textContent(), `Workspace default · ${defaultResumeLabel}`);
   await nameInput.fill('Draft engineering label');
-  await call('track-update', { name: 'Engineering updated by CLI' }, '--id', engineering.id, '--expected-revision', String(engineering.revision));
+  await call('track-update', { name: 'Engineering updated by CLI', searchSchedule: null },
+    '--id', engineering.id, '--expected-revision', String(engineering.revision));
+  assert.equal((await installed('store', 'track-wake')).action, 'none');
   await panel.getByRole('button', { name: 'Refresh tracks', exact: true }).click();
   await selector.getByRole('option', { name: 'Engineering updated by CLI' }).waitFor({ state: 'attached' });
   assert.equal(await nameInput.inputValue(), 'Draft engineering label');
@@ -164,6 +198,15 @@ export async function companionJobTracksBrowser(page, cli, resumeId, defaultResu
   const consultJobRecord = (await call('job-list', undefined, '--track-id', consulting.id)).find(job => job.company === 'Synthetic');
   assert.equal(consultJobRecord.track.decision, 'approved');
   await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  const preparedResume = await prepareApprovedJob(installed, fixtureRoot, consultJobRecord, resumeId);
+  await clickCompanionNav(page, 'Jobs');
+  await jobs.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await consultJob.filter({ hasText: 'Awaiting your review' }).click();
+  const handoff = page.getByRole('region', { name: 'Ready for your review', exact: true });
+  await handoff.getByText(/Submit on the employer site when you’re ready/).waitFor();
+  await page.getByText('Scheduled preparation resume', { exact: true }).waitFor();
+  await page.getByText(`${preparedResume.label} · revision ${preparedResume.revision}`, { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
   await clickCompanionNav(page, 'Automation');
   await approvalMode.selectOption('automatic');
   await Promise.all([
@@ -182,5 +225,5 @@ export async function companionJobTracksBrowser(page, cli, resumeId, defaultResu
   await page.getByRole('button', { name: 'Close job details', exact: true }).click();
   return { tracksCreatedThroughCompanion: true, mobile: true, trackFilters: true, jobApproval: true, trackDraftPreserved: true,
     workspaceSettingsDraftPreserved: true, trackSavedThroughRefreshFailure: true, staleRefreshIgnored: true,
-    changedSearchRequiresApproval: true, unsupportedTrackGuidance: true };
+    changedSearchRequiresApproval: true, unsupportedTrackGuidance: true, installedReviewHandoff: true };
 }

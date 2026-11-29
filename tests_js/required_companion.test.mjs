@@ -7,6 +7,7 @@ import { overviewHandoffBrowser } from './workspace_native_claims_browser_suppor
 import { nativeJobsBrowser } from './workspace_native_browser_support.mjs';
 import { nextSecurity } from './workspace_next_security_support.mjs';
 import { nextEditor } from './workspace_next_editor_support.mjs';
+import { packageNativeLock } from '../scripts/smoke/package_native_lock.mjs';
 
 test('native Companion transport rejects unsafe requests and preserves editor contracts', async () => {
   await nextSecurity({ referenceParity: false });
@@ -18,9 +19,12 @@ test('production TypeScript Companion shares canonical data, revisions, drafts, 
   const isolated = existing ? null : await isolatedCompanionRoot();
   const root = existing ?? isolated.root;
   try {
-    if (!existing) await promisify(execFile)('npm', ['run', 'companion:build'], {
-      cwd: root, timeout: 120_000, maxBuffer: 2 * 1024 * 1024, env: process.env,
-    });
+    if (isolated) {
+      await packageNativeLock(root);
+      await promisify(execFile)('npm', ['run', 'companion:build'], {
+        cwd: root, timeout: 120_000, maxBuffer: 2 * 1024 * 1024, env: process.env,
+      });
+    }
     t.diagnostic(JSON.stringify(await overviewHandoffBrowser(root)));
     t.diagnostic(JSON.stringify(await nativeJobsBrowser(root)));
     t.diagnostic(JSON.stringify(await companionRegressionsBrowser(root)));
