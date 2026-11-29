@@ -1,8 +1,24 @@
 import { trackObject } from '../contracts/workspace/job-tracks.js';
-import { get, parse, serialize } from '../contracts/workspace/values.js';
+import { get, parse, serialize, text } from '../contracts/workspace/values.js';
 import { JobTracksService } from './job-tracks.js';
 import { TrackDiscoveryService } from './track-discovery.js';
+import { CoverLettersService } from './cover-letters.js';
 export async function jobTracksHttp(repository, jobs, method, path, body) {
+    if (path.startsWith('/api/cover-letters')) {
+        const letters = new CoverLettersService(repository);
+        if (path === '/api/cover-letters') {
+            if (method === 'GET')
+                return { status: 200, body: serialize(await letters.list()) };
+            if (method === 'POST')
+                return { status: 201, body: serialize(await letters.create(parse(body))) };
+        }
+        const letter = /^\/api\/cover-letters\/([^/]+)$/u.exec(path);
+        if (letter && method === 'PATCH') {
+            const input = trackObject(parse(body), ['expectedRevision', 'patch'], 'cover letter edit');
+            return { status: 200, body: serialize(await letters.update(text(decodeURIComponent(letter[1])), get(input, 'expectedRevision'), get(input, 'patch'))) };
+        }
+        return null;
+    }
     if (!path.startsWith('/api/job-tracks'))
         return null;
     const tracks = new JobTracksService(repository);
@@ -14,7 +30,7 @@ export async function jobTracksHttp(repository, jobs, method, path, body) {
     }
     if (path === '/api/job-tracks/settings' && method === 'PATCH') {
         const input = trackObject(parse(body), ['expectedRevision', 'patch'], 'job tracks settings request');
-        const patch = trackObject(get(input, 'patch'), ['timeZone', 'requireApproval'], 'job tracks settings patch', false);
+        const patch = trackObject(get(input, 'patch'), ['timeZone', 'requireApproval', 'defaultCoverLetterId'], 'job tracks settings patch', false);
         return { status: 200, body: serialize(await tracks.settings(get(input, 'expectedRevision'), patch)) };
     }
     const route = /^\/api\/job-tracks\/([^/]+)(?:\/(jobs|approve))?$/u.exec(path);

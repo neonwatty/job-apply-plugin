@@ -11,6 +11,7 @@ export const handoffActionLabels: Record<string,string> = {
   resume_upload: 'Attach resume', passport_country: 'Answer passport country',
   country_of_residence: 'Answer country of residence', age_over_18: 'Answer over-18 question',
   profile_fact: 'Provide missing profile fact', saved_answer: 'Confirm saved answer',
+  cover_letter: 'Provide the required cover letter',
   required_question: 'Answer required question', consent_choice: 'Decide consent request',
   sign_in: 'Sign in', verification: 'Complete verification', captcha: 'Complete CAPTCHA',
   browser_control: 'Complete browser control', other_required_field: 'Complete another required field',

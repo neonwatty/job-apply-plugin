@@ -1,5 +1,6 @@
 import { get, has, int, keys, object, set, string, text } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess } from './attempt-protocol.js';
+import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
 const defaultTimers = {
     every: (callback, milliseconds) => setInterval(() => { void callback(); }, milliseconds),
     cancel: handle => clearInterval(handle),
@@ -25,6 +26,7 @@ export class AttemptAuthority {
     #jobId = null;
     #revision = null;
     #trackRunId;
+    #coverLetterPasteGranted = false;
     #closed = false;
     #pending = Promise.resolve();
     constructor(service, options = {}, application) {
@@ -63,6 +65,8 @@ export class AttemptAuthority {
             const attempt = attemptDocument({});
             set(attempt, 'job', projection(get(acquired, 'job'), ['id', 'revision', 'url']));
             set(attempt, 'resume', projection(get(acquired, 'resume'), ['id', 'revision', 'contentRevision', 'digest', 'path']));
+            if (has(acquired, 'coverLetter'))
+                set(attempt, 'coverLetter', get(acquired, 'coverLetter'));
             this.#timer = this.#timers.every(async () => {
                 try {
                     await this.#serial(() => this.#heartbeat());
@@ -112,7 +116,12 @@ export class AttemptAuthority {
                 set(evaluation, 'jobId', text(this.#jobId));
                 set(evaluation, 'claimToken', this.#token);
                 const response = attemptSuccess('authority_evaluated');
-                set(response, 'decision', await this.application.evaluate(evaluation, this.#trackRunId));
+                const decision = await this.application.evaluate(evaluation, this.#trackRunId);
+                const operations = get(decision, 'operations');
+                if (get(decision, 'authorized') === true && Array.isArray(operations)
+                    && operations.some(operation => string(operation) === coverLetterPasteOperation))
+                    this.#coverLetterPasteGranted = true;
+                set(response, 'decision', decision);
                 return { response, complete: false };
             }
             if (command === 'handoff') {
@@ -121,7 +130,7 @@ export class AttemptAuthority {
                 if (!['needs_info', 'awaiting_review'].includes(status ?? ''))
                     throw new Error('invalid request');
                 try {
-                    await this.#service.handoff(this.#jobId, this.#token, status, object(get(request, 'session'), 'session'), this.#revision, this.#trackRunId);
+                    await this.#service.handoff(this.#jobId, this.#token, status, object(get(request, 'session'), 'session'), this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
                 }
                 catch (error) {
                     if (error instanceof Error && error.message === 'job revision conflict') {

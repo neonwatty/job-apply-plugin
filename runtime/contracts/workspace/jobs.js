@@ -6,6 +6,7 @@ import { validateJobInputSelection } from './job-input-selection.js';
 import { validateApplicationRuns } from './application-runs.js';
 import { trackObject, trackRevision, trackState, validateJobTrack } from './job-tracks.js';
 import { contentRevision } from './extraction-requests.js';
+import { validateCoverLetters, validateCoverLetterReference } from './cover-letters.js';
 export const ingestFields = new Set([
     "url", "source", "sourceId", "role", "company", "location", "workplaceType",
     "employmentType", "compensation", "description", "ats", "priority", "notes", "lastCheckedAt",
@@ -67,11 +68,13 @@ export function validateJob(key, value) {
     if (has(record, 'trackPreparation')) {
         if (!has(record, 'track'))
             throw new JobsError('job track preparation requires a track assignment');
-        const preparation = trackObject(get(record, 'trackPreparation'), ['resumeId', 'resumeRevision', 'contentRevision', 'factRevision'], 'job track preparation');
+        const preparation = trackObject(get(record, 'trackPreparation'), ['resumeId', 'resumeRevision', 'contentRevision', 'factRevision', 'coverLetter'], 'job track preparation', false);
         safeId(string(get(preparation, 'resumeId')));
         contentRevision(get(preparation, 'contentRevision'));
         for (const field of ['resumeRevision', 'factRevision'])
             trackRevision(get(preparation, field), 1n);
+        if (has(preparation, 'coverLetter'))
+            validateCoverLetterReference(get(preparation, 'coverLetter'));
     }
     const sources = has(record, "legacySources") ? get(record, "legacySources") : [];
     if (!Array.isArray(sources))
@@ -111,6 +114,7 @@ export function validateJobsDocument(value) {
     const jobs = object(get(document, "jobs"), "jobs.jobs");
     const metadata = object(get(document, "metadata"), "jobs.metadata");
     validateApplicationRuns(metadata);
+    validateCoverLetters(metadata);
     const state = trackState(metadata);
     const tracks = state && object(get(state, 'tracks'), 'job tracks index');
     for (const [key, value] of jobs.entries()) {

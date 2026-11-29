@@ -7,7 +7,7 @@ import { strip } from '../contracts/workspace/job-url.js';
 import { copy, fromJSON, get, has, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
-import { isScheduledRun, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
+import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 const doc = (value) => object(fromJSON(value), 'claim result');
 function activeJob(jobs, id, error = 'job does not exist') {
     const value = get(object(get(jobs, 'jobs'), 'jobs'), id);
@@ -145,8 +145,10 @@ export class ClaimsService {
             if (int(get(job, 'revision')) !== expectedRevision)
                 throw new JobsError('job revision conflict');
             const now = this.now();
+            let letter = null;
             if (trackRunId) {
                 const slot = await stageTrackPreparation(tx, job, trackRunId, now);
+                letter = boundCoverLetter(tx.jobs, slot);
                 if (string(get(job, 'status')) === 'saved') {
                     job = transitioned(job, 'ready', now);
                     // The job inputs are unchanged if preparation stops before acquiring a claim.
@@ -171,6 +173,8 @@ export class ClaimsService {
             const result = doc({ token });
             set(result, 'job', transitioned(job, 'in_progress', now));
             set(result, 'resume', resume);
+            if (letter !== null)
+                set(result, 'coverLetter', letter);
             return set(result, 'claim', publicClaim(claim, this.now()));
         });
     }
@@ -267,14 +271,14 @@ export class ClaimsService {
             return session;
         });
     }
-    handoff(id, token, status, incoming, expectedRevision, trackRunId) {
+    handoff(id, token, status, incoming, expectedRevision, trackRunId, coverLetterPasteGranted = false) {
         if (!['needs_info', 'awaiting_review'].includes(status))
             throw new JobsError('claimed handoff status is unsupported');
         return this.repository.claimTransaction(async (tx) => {
             requireClaim(tx.coordinator, tx.jobs, id, token, this.now());
             const job = activeJob(tx.jobs, id);
-            if (status === 'awaiting_review' && trackRunId)
-                scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, this.now());
+            const slot = status === 'awaiting_review' && trackRunId
+                ? scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, this.now()) : null;
             if (status === 'awaiting_review'
                 && get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
                 throw new JobsError('confirmed application inputs changed');
@@ -283,6 +287,11 @@ export class ClaimsService {
             const now = this.now(), session = this.session(tx, job, incoming, now);
             validateClaimHandoff(session, incoming, status, get(job, 'revision'));
             const op = operation('handoff', job, now, status === 'needs_info' ? 'job-blocked' : 'reviewed', status, null);
+            if (slot !== null) {
+                const letter = reviewedCoverLetter(tx.jobs, slot, incoming, coverLetterPasteGranted);
+                if (letter !== null)
+                    set(op, 'coverLetter', letter);
+            }
             if (status === 'awaiting_review') {
                 const reviewedInputs = reviewedInputsFingerprint(tx.jobs, tx.resumes);
                 if (reviewedInputs !== null)

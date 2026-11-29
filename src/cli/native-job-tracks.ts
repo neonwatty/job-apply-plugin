@@ -1,9 +1,10 @@
-import { integer } from '../contracts/workspace/values.js';
+import { integer, text } from '../contracts/workspace/values.js';
 import type { Value } from '../contracts/workspace/values.js';
 import type { JobsRepository } from '../workspace-core/jobs.js';
 import { JobTracksService } from '../workspace-core/job-tracks.js';
 import { TrackDiscoveryService } from '../workspace-core/track-discovery.js';
 import { TrackWorkService } from '../workspace-core/track-work.js';
+import { CoverLettersService } from '../workspace-core/cover-letters.js';
 import { parseTaskRevision } from './task-protocol.js';
 
 export const jobTrackCommands = {
@@ -14,6 +15,9 @@ export const jobTrackCommands = {
   'track-wake': [],
   'track-discover': ['--id', '--input'],
   'track-approve': ['--id', '--expected-revision'],
+  'cover-letter-list': [],
+  'cover-letter-create': ['--input'],
+  'cover-letter-update': ['--id', '--expected-revision', '--input'],
 };
 
 export function runJobTrackCommand(command: string, repository: JobsRepository, options: Map<string, string>,
@@ -30,6 +34,9 @@ export function runJobTrackCommand(command: string, repository: JobsRepository, 
     case 'track-wake': return new TrackWorkService(repository).wake();
     case 'track-discover': return payload().then(value => new TrackDiscoveryService(repository).ingest(id, value));
     case 'track-approve': return new TrackDiscoveryService(repository).approve(id, revision());
+    case 'cover-letter-list': return new CoverLettersService(repository).list();
+    case 'cover-letter-create': return payload().then(value => new CoverLettersService(repository).create(value));
+    case 'cover-letter-update': return payload().then(value => new CoverLettersService(repository).update(text(id), revision(), value));
     default: throw new Error('unknown job track command');
   }
 }

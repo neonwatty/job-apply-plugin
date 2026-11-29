@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isScheduledAshbyJobUrl } from '../../../src/contracts/workspace/ashby-job-url';
+import { coverLetterMaxLength } from '../../../src/contracts/workspace/cover-letters';
 import type { Client } from './client';
 import { job as jobRecord, object, type Job, type Resume } from './contracts';
 
@@ -9,12 +10,14 @@ type Stage = { nextAt: string | null; lastRun: { status: string; summary: Record
 type Search = { targetTitles?: string[]; sources?: string[]; location?: string; remotePreference?: string;
     employmentType?: string; compensation?: { amount: number; period: 'year' | 'hour' }; excludePatterns?: string[]; defaultTimeRange?: string };
 type Track = { id: string; revision: number; name: string; enabled: boolean; resumeId: string | null;
+    coverLetterId?: string | null;
     effectiveResumeId: string | null; resumeAvailable: boolean; search: Search;
     effectiveSearch: Omit<Search, 'compensation'> & { compensation?: Search['compensation'] | string };
     searchSchedule: Schedule | null; preparationSchedule: Schedule | null;
     stages?: { search: Stage; preparation: Stage } };
-type Settings = { requireApproval: boolean; timeZone: string; revision: number; scheduleId: string | null };
+type Settings = { requireApproval: boolean; timeZone: string; revision: number; scheduleId: string | null; defaultCoverLetterId?: string | null };
 type Data = { settings: Settings; tracks: Track[] };
+type CoverLetter = { id: string; name: string; text: string; revision: number | bigint };
 
 const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const sources = { linkedin: 'LinkedIn', hn: 'Hacker News', x: 'X' };
@@ -110,14 +113,81 @@ function StageStatus({ label, stage, zone }: { label: string; stage?: Stage; zon
     return <p><strong>{label}</strong> {next ? `· Next ${next}` : ''} {outcome || reason || discovery || (run ? run.status : '· Waiting for first run')}</p>;
 }
 
-function TrackForm({ client, saved, resumes, reload, busy, setBusy, setError, onSaved, onDraft }: {
-    client: Client; saved: Track | null; resumes: Resume[]; reload(): Promise<void>; busy: boolean;
+function CoverLetterLibrary({ client, letters, busy, setBusy, onSaved, onDirty }: {
+    client: Client; letters: CoverLetter[]; busy: boolean; setBusy(value: boolean): void;
+    onSaved(letter: CoverLetter): void; onDirty(value: boolean): void;
+}) {
+    const [selectedId, setSelectedId] = useState('');
+    const [edits, setEdits] = useState<CoverLetter | null>(null);
+    const draft = edits ?? letters.find(row => row.id === selectedId) ?? { id: '', name: '', text: '', revision: 0 };
+    const dirty = edits !== null;
+    const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
+    function load(id: string) {
+        setSelectedId(id);
+        setEdits(null);
+        onDirty(false);
+        setError('');
+        setNotice('');
+    }
+    async function save(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setError('');
+        setNotice('');
+        const patch = { name: draft.name, text: draft.text };
+        try {
+            const letter = await client.automationRequest(draft.id ? `/api/cover-letters/${encodeURIComponent(draft.id)}` : '/api/cover-letters',
+                draft.id ? 'PATCH' : 'POST', draft.id ? { expectedRevision: draft.revision, patch } : patch) as CoverLetter;
+            setSelectedId(letter.id);
+            onSaved(letter);
+            setEdits(null);
+            onDirty(false);
+            setNotice('Cover letter saved.');
+        } catch (failure) {
+            setError(failure instanceof Error ? failure.message : 'Unable to save the cover letter.');
+        } finally { setBusy(false); }
+    }
+    return <details className="automation-disclosure">
+        <summary>Cover letter library</summary>
+        <form className="automation-form automation-disclosure-body" onSubmit={save}>
+            <fieldset disabled={busy}>
+                <label>Saved cover letter<select aria-label="Saved cover letter" value={draft.id} onChange={event => {
+                    if (!dirty || window.confirm('Discard the unsaved cover letter?')) load(event.target.value);
+                }}>
+                    <option value="">New cover letter</option>
+                    {letters.map(letter => <option key={letter.id} value={letter.id}>{letter.name}</option>)}
+                </select></label>
+                <label>Cover letter name<input required maxLength={80} value={draft.name} onChange={event => {
+                    setEdits({ ...draft, name: event.target.value }); onDirty(true); setNotice('');
+                }} /></label>
+                <label>Cover letter text<textarea required rows={8} maxLength={coverLetterMaxLength} aria-label="Cover letter text" aria-describedby="cover-letter-text-hint"
+                    value={draft.text} onChange={event => {
+                    setEdits({ ...draft, text: event.target.value }); onDirty(true); setNotice('');
+                }} /></label>
+                <small id="cover-letter-text-hint">Use the greeting you want pasted into the application.</small>
+                <button type="submit" disabled={!dirty}>Save cover letter</button>
+                {dirty && <button type="button" onClick={() => {
+                    if (window.confirm('Discard the unsaved cover letter?')) load(draft.id);
+                }}>Discard cover letter changes</button>}
+            </fieldset>
+            {notice && <p role="status">{notice}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
+        </form>
+    </details>;
+}
+
+function TrackForm({ client, saved, resumes, letters, defaultCoverLetterId, reload, busy, setBusy, setError, onSaved, onDraft }: {
+    client: Client; saved: Track | null; resumes: Resume[]; letters: CoverLetter[]; defaultCoverLetterId?: string | null;
+    reload(): Promise<void>; busy: boolean;
     setBusy(value: boolean): void; setError(value: string): void; onSaved(track: Track): void; onDraft(): void;
 }) {
     const [revision, setRevision] = useState(saved?.revision);
     const [name, setName] = useState(saved?.name ?? '');
     const [enabled, setEnabled] = useState(saved?.enabled ?? true);
     const [resumeId, setResumeId] = useState(saved?.resumeId ?? '');
+    const [coverLetterId, setCoverLetterId] = useState(saved?.coverLetterId ?? '');
     const [titles, setTitles] = useState(saved?.search.targetTitles?.join('\n') ?? '');
     const [sourceOverrides, setSources] = useState(saved?.search.sources ?? []);
     const [location, setLocation] = useState(saved?.search.location ?? '');
@@ -148,7 +218,9 @@ function TrackForm({ client, saved, resumes, reload, busy, setBusy, setError, on
         if (remote.trim()) overrides.remotePreference = remote.trim();
         if (employment.trim()) overrides.employmentType = employment.trim();
         if (floor) overrides.compensation = { amount: Number(floor), period };
-        const patch = { name, enabled, resumeId: resumeId || null, search: overrides, searchSchedule: search, preparationSchedule: preparation };
+        const patch = { name, enabled, resumeId: resumeId || null,
+            ...(coverLetterId || saved?.coverLetterId ? { coverLetterId: coverLetterId || null } : {}),
+            search: overrides, searchSchedule: search, preparationSchedule: preparation };
         try {
             const result = await client.automationRequest(saved ? `/api/job-tracks/${encodeURIComponent(saved.id)}` : '/api/job-tracks',
                 saved ? 'PATCH' : 'POST', saved ? { expectedRevision: revision, patch } : patch) as Track;
@@ -159,6 +231,7 @@ function TrackForm({ client, saved, resumes, reload, busy, setBusy, setError, on
         finally { setBusy(false); }
     }
     const defaultResume = resumes.find(resume => resume.default)?.label;
+    const defaultLetter = letters.find(letter => letter.id === defaultCoverLetterId)?.name;
     return <form className="automation-form" onSubmit={submit} onChange={onDraft}>
         <fieldset disabled={busy} style={{ margin: 0 }}>
             <label>Track name<input value={name} required maxLength={80} onChange={e => setName(e.target.value)} /></label>
@@ -167,6 +240,13 @@ function TrackForm({ client, saved, resumes, reload, busy, setBusy, setError, on
                 <option value="">Workspace default{defaultResume ? ` · ${defaultResume}` : ''}</option>
                 {resumeId && !resumes.some(resume => resume.id === resumeId) && <option value={resumeId}>Selected resume unavailable</option>}
                 {resumes.map(resume => <option key={resume.id} value={resume.id}>{resume.label}</option>)}
+            </select></label>
+            <label>Cover letter<select aria-label="Cover letter" value={coverLetterId} onChange={event => setCoverLetterId(event.target.value)}>
+                <option value="">Workspace default{defaultLetter ? ` · ${defaultLetter}` : ''}</option>
+                <option value="none">No cover letter</option>
+                {coverLetterId && coverLetterId !== 'none' && !letters.some(letter => letter.id === coverLetterId)
+                    && <option value={coverLetterId}>Selected cover letter unavailable</option>}
+                {letters.map(letter => <option key={letter.id} value={letter.id}>{letter.name}</option>)}
             </select></label>
             <label>Target titles<textarea rows={3} value={titles} placeholder={inherited?.targetTitles?.join('\n')}
                 onChange={e => setTitles(e.target.value)} /><small>One title per line. Leave blank to use workspace preferences.</small></label>
@@ -194,15 +274,25 @@ function TrackForm({ client, saved, resumes, reload, busy, setBusy, setError, on
 export function JobTracks({ client, dirtyChanged }: { client: Client; dirtyChanged(value: boolean): void }) {
     const [data, setData] = useState<Data | null>(null);
     const [resumes, setResumes] = useState<Resume[]>([]);
+    const [letters, setLetters] = useState<CoverLetter[]>([]);
+    const [letterLoadError, setLetterLoadError] = useState('');
     const [selected, setSelected] = useState('');
     const [editVersion, setEditVersion] = useState(0);
     const [busy, setBusy] = useState(false);
     const [trackDirty, setTrackDirty] = useState(false);
+    const [letterDirty, setLetterDirty] = useState(false);
     const [settingsDraft, setSettingsDraft] = useState<Settings | null>(null);
     const [error, setError] = useState('');
     const reloadVersion = useRef(0);
     const reload = useCallback(async () => {
         const version = ++reloadVersion.current;
+        void client.automationRequest('/api/cover-letters').then(value => {
+            if (version !== reloadVersion.current) return;
+            setLetters(value as CoverLetter[]);
+            setLetterLoadError('');
+        }, failure => {
+            if (version === reloadVersion.current) setLetterLoadError(textError(failure));
+        });
         try {
             const [value, workspace] = await Promise.all([client.automationRequest('/api/job-tracks'), client.state()]);
             if (version !== reloadVersion.current) return;
@@ -217,9 +307,9 @@ export function JobTracks({ client, dirtyChanged }: { client: Client; dirtyChang
         return () => { reloadVersion.current++; };
     }, [reload]);
     useEffect(() => {
-        dirtyChanged(trackDirty || settingsDraft !== null || busy);
+        dirtyChanged(trackDirty || letterDirty || settingsDraft !== null || busy);
         return () => dirtyChanged(false);
-    }, [trackDirty, settingsDraft, busy, dirtyChanged]);
+    }, [trackDirty, letterDirty, settingsDraft, busy, dirtyChanged]);
     const saved = data?.tracks.find(track => track.id === selected) ?? null;
     const settings = settingsDraft ?? data?.settings;
     function acknowledgeTrack(track: Track) {
@@ -241,10 +331,12 @@ export function JobTracks({ client, dirtyChanged }: { client: Client; dirtyChang
         setBusy(true);
         try {
             const acknowledged = await client.automationRequest('/api/job-tracks/settings', 'PATCH', { expectedRevision: settings.revision,
-                patch: { timeZone: settings.timeZone, requireApproval: settings.requireApproval } }) as Settings;
+                patch: { timeZone: settings.timeZone, requireApproval: settings.requireApproval,
+                    defaultCoverLetterId: settings.defaultCoverLetterId } }) as Settings;
             setData(current => current && { ...current, settings: acknowledged });
             setSettingsDraft(current => current === settingsDraft || current === null ? null : {
                 ...acknowledged, timeZone: current.timeZone, requireApproval: current.requireApproval,
+                defaultCoverLetterId: current.defaultCoverLetterId,
             });
             await reload();
         } catch (failure) { setError(textError(failure)); }
@@ -263,9 +355,24 @@ export function JobTracks({ client, dirtyChanged }: { client: Client; dirtyChang
                 </select></label>
                 <label>Workspace time zone<input required value={settings.timeZone}
                     onChange={event => setSettingsDraft({ ...settings, timeZone: event.target.value })} /></label>
+                <label>Workspace default cover letter<select aria-label="Workspace default cover letter" value={settings.defaultCoverLetterId ?? ''}
+                    onChange={event => setSettingsDraft({ ...settings, defaultCoverLetterId: event.target.value || null })}>
+                    <option value="">No cover letter</option>
+                    {settings.defaultCoverLetterId && !letters.some(letter => letter.id === settings.defaultCoverLetterId)
+                        && <option value={settings.defaultCoverLetterId}>Selected cover letter unavailable</option>}
+                    {letters.map(letter => <option key={letter.id} value={letter.id}>{letter.name}</option>)}
+                </select></label>
                 <button type="submit" disabled={busy}>Save workspace settings</button>
                 {settingsDraft && <button type="button" disabled={busy} onClick={() => setSettingsDraft(null)}>Load saved workspace settings</button>}
             </form>
+            {letterLoadError && <p className="error" role="alert">Could not refresh cover letters. {letterLoadError}</p>}
+            <CoverLetterLibrary client={client} letters={letters} busy={busy} setBusy={setBusy} onDirty={setLetterDirty}
+                onSaved={letter => {
+                    reloadVersion.current++;
+                    setLetters(current => current.some(item => item.id === letter.id)
+                        ? current.map(item => item.id === letter.id && BigInt(letter.revision) > BigInt(item.revision) ? letter : item)
+                        : [...current, letter]);
+                }} />
             <p>{data.settings.scheduleId ? 'Host schedule registered.' : 'Host schedule setup required. Ask Job Apply to set up Job Tracks scheduling in Codex.'}</p>
             <label>Track<select aria-label="Track" value={selected} disabled={busy} onChange={e => {
                 if (trackDirty && !window.confirm('Discard unsaved track settings?')) return;
@@ -284,7 +391,8 @@ export function JobTracks({ client, dirtyChanged }: { client: Client; dirtyChang
                     setError('');
                 }}>Load saved track settings</button>
             </div>}
-            <TrackForm key={`${selected}:${editVersion}`} client={client} saved={saved} resumes={resumes} reload={reload} busy={busy}
+            <TrackForm key={`${selected}:${editVersion}`} client={client} saved={saved} resumes={resumes}
+                letters={letters} defaultCoverLetterId={data.settings.defaultCoverLetterId} reload={reload} busy={busy}
                 setBusy={setBusy} setError={setError} onDraft={() => setTrackDirty(true)} onSaved={acknowledgeTrack} />
         </>}
     </section>;

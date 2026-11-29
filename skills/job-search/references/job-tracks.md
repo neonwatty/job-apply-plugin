@@ -4,6 +4,8 @@ Open Companion → Automation → Job Tracks to name a track, choose a saved res
 
 A queued clear match requires approval if the track's effective search criteria change after discovery. An explicit approval remains tied to the exact job revision.
 
+In the Cover letter library, save reusable plain text with the greeting the owner wants pasted. A track can use the workspace default, a specific saved letter, or No cover letter. For agent-assisted drafting, show the owner the draft before saving it. Use `store cover-letter-create --input <private-json>` or `store cover-letter-update --id <id> --expected-revision <revision> --input <private-json>` with a payload containing `name` and `text`. `store cover-letter-list` returns private letter text and current revisions. Keep letter text out of search queries and status reports.
+
 ## Set up a local scheduler
 
 Only register recurring work at the owner's request. Resolve the installed plugin and the selected Store through [Answer Memory](../../answer-memory/SKILL.md). Use a local Codex project with access to that installed plugin, the Store, supported source tools, and the visible browser. Confirm those capabilities on the actual scheduled host before treating preparation as unattended. Use one standalone recurring Codex task for the Store, with a short polling interval such as 15 minutes. Search and preparation cadences in the Store decide which work is due. Locate an existing matching automation before creating a new one.

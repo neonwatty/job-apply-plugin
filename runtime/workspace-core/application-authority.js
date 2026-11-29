@@ -4,10 +4,11 @@ import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationA
 import { answerRevision, sensitiveAnswer } from '../contracts/workspace/answers.js';
 import { claimTime } from '../contracts/workspace/claim-time.js';
 import { requireClaim } from '../contracts/workspace/claims.js';
+import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
 import { safeId } from '../contracts/workspace/jobs.js';
 import { fromJSON, get, has, int, integer, keys, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord } from './job-preflight.js';
-import { sameScheduledDestination, scheduledOperation } from './track-preparation.js';
+import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
 const doc = (value) => object(fromJSON(value), 'application authority value');
 const positive = (value, label, zero = false) => {
     const result = int(value);
@@ -221,7 +222,8 @@ export class ApplicationAuthorityService {
             return Promise.resolve(doc({ authorized: false, mode: 'guided', reasonCode: interrupt, interrupt: true }));
         const id = safeId(string(get(input, 'jobId'))), token = get(input, 'claimToken');
         const operations = strings(get(input, 'operations'), 'application authority operations');
-        if (operations.some(operation => !applicationAuthorityOperations.has(operation)))
+        if (operations.some(operation => !applicationAuthorityOperations.has(operation)
+            && !(trackRunId && operation === coverLetterPasteOperation)))
             throw new JobsError('application authority operations are invalid');
         const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
         const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
@@ -245,6 +247,8 @@ export class ApplicationAuthorityService {
                 catch {
                     return deny('canonical_data_changed');
                 }
+                if (operations.includes(coverLetterPasteOperation) && boundCoverLetter(tx.jobs, slot) === null)
+                    return deny('cover_letter_unavailable');
                 if (get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
                     return deny('canonical_data_changed');
                 if (sensitiveRefs.length)

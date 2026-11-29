@@ -104,7 +104,9 @@ test('full supported fact candidates cross the authenticated proxy and native HT
       const source = await readFile(new URL(`../apps/companion/server/${name}.ts`, import.meta.url), 'utf8');
       const emitted = ts.transpileModule(source, { compilerOptions: {
         target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022,
-      } }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"');
+      } }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"')
+        .replace('../../../src/contracts/workspace/cover-letters',
+          new URL('../runtime/contracts/workspace/cover-letters.js', import.meta.url).href);
       await writeFile(join(fixture.root, `${name}.mjs`), emitted);
     }
     const { forward } = await import(pathToFileURL(join(fixture.root, 'forward.mjs')));
