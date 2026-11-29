@@ -154,14 +154,14 @@ export class NativeJobsRepository implements JobsRepository, ResumeLifecycleRepo
       const resumesDocument = await this.recoverResumes();
       const document = validateJobsDocument(await this.document("jobs"));
       // Read-only projections: no Python initialization, repair, extraction or preflight.
-      object(get(await this.document("profile"), "profile"), "profile.profile");
+      const profile = object(get(await this.document("profile"), "profile"), "profile.profile");
       const resumes = object(get(resumesDocument, "resumes"), "resumes.resumes");
       validateResumeReferences(resumes);
       const coordinator = validateCoordinator(await this.journal('coordinator'));
       const claim = get(coordinator,'claim');
       const claimedId = claim === null ? null : string(get(object(claim,'claim'),'jobId'));
       const originalClaimed = claimedId === null ? null : serialize(get(object(get(document,'jobs'),'jobs'),claimedId));
-      return operation({ document,
+      return operation({ document, profile, resumes, claimedJobId: claimedId,
         requireUnclaimed: id => requireJobUnclaimed(coordinator,id),
         requireResume: async (id: Value) => {
           if (id === null) return;
@@ -296,7 +296,7 @@ export class NativeJobsRepository implements JobsRepository, ResumeLifecycleRepo
       return operation(document, async next => {
         validateAnswers(next);
         await this.write(join(this.root, "answers.json"), next, options);
-      }, answerReferenceCounts(document, await this.answerSessions(), await this.answerHistory()));
+      }, answerReferenceCounts(document, await this.answerSessions(), await this.answerHistory(), await this.document('jobs')));
     });
   }
 

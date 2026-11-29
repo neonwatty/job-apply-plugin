@@ -1462,6 +1462,7 @@
       "kind": "node-test",
       "include": [
         "tests_js/required_companion.test.mjs",
+        "tests_js/workspace_native_job_tracks.test.mjs",
         "tests_js/recorder_capture_browser.test.mjs",
         "tests_js/recorder_capture_safety.test.mjs",
         "tests_js/renderer_linkedin_screening.test.mjs"

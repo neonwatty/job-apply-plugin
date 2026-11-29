@@ -9,7 +9,7 @@ import { parseTaskRevision } from './task-protocol.js';
 import { windowsPath } from '../store/windows-store.js';
 
 export type AttemptInvocation =
-  | { kind: 'start'; root: string; id: string; owner: string; expectedRevision: bigint }
+  | { kind: 'start'; root: string; id: string; owner: string; expectedRevision: bigint; trackRunId?: string }
   | { kind: 'restart-review'; root: string; id: string; owner: string; expectedRevision: bigint; ownerConfirmedNotSubmitted: boolean }
   | { kind: 'heartbeat'; root: string }
   | { kind: 'progress'; root: string; input: string }
@@ -54,7 +54,7 @@ export function attemptSocketPath(root: string, uid: number): string {
   return `/tmp/job-apply-attempt-${uid}/${createHash('sha256').update(filesystemEncode(root)).digest('hex')}.sock`;
 }
 const fields: Record<string, string[]> = {
-  start: ['--id', '--owner', '--expected-revision'],
+  start: ['--id', '--owner', '--expected-revision', '--track-run'],
   'restart-review': ['--id', '--owner', '--expected-revision', '--owner-confirmed-not-submitted'],
   heartbeat: [], progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
 };
@@ -90,17 +90,18 @@ export function parseAttemptArgs(args: string[], env: NodeJS.ProcessEnv, home: s
     if (key === '--expected-revision') {
       try { parseTaskRevision(value); } catch { throw new AttemptInvocationError(); }
     }
+    if (key === '--track-run' && !/^track-run-[0-9a-f-]{36}$/u.test(value)) throw new AttemptInvocationError();
     if (key === '--status' && value !== 'needs_info' && value !== 'awaiting_review') throw new AttemptInvocationError();
     options.set(key, value);
   }
   if (!command) throw new AttemptInvocationError();
   for (const field of fields[command]!) {
-    if (field !== '--owner-confirmed-not-submitted' && !options.has(field)) throw new AttemptInvocationError();
+    if (!['--owner-confirmed-not-submitted', '--track-run'].includes(field) && !options.has(field)) throw new AttemptInvocationError();
   }
   const root = resolveAttemptRoot(options.get('--root'), env, home);
   if (command === 'start' || command === 'restart-review') {
     const common = { root, id: options.get('--id')!, owner: options.get('--owner')!, expectedRevision: parseTaskRevision(options.get('--expected-revision')!) };
-    return command === 'start' ? { kind: command, ...common }
+    return command === 'start' ? { kind: command, ...common, ...(options.has('--track-run') ? {trackRunId: options.get('--track-run')!} : {}) }
       : { kind: command, ...common, ownerConfirmedNotSubmitted: options.has('--owner-confirmed-not-submitted') };
   }
   if (command === 'heartbeat') return { kind: command, root };
@@ -114,6 +115,7 @@ export async function attemptRequest(invocation: AttemptInvocation): Promise<Doc
   if (invocation.kind === 'start' || invocation.kind === 'restart-review') {
     const result = attemptDocument({ command: invocation.kind, id: invocation.id, owner: invocation.owner });
     set(result, 'expectedRevision', integer(invocation.expectedRevision));
+    if (invocation.kind === 'start' && invocation.trackRunId) set(result, 'trackRunId', fromJSON(invocation.trackRunId));
     if (invocation.kind === 'restart-review') set(result, 'ownerConfirmedNotSubmitted', invocation.ownerConfirmedNotSubmitted);
     return result;
   }

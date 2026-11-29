@@ -17,13 +17,16 @@ import { ResumeService } from "./resumes.js";
 import { resumesHttp } from "./resumes-http.js";
 import { answerHttp } from "./answers-http.js";
 import { extractionHttp } from "./extractions-http.js";
-import { ApplicationRunsService } from './application-runs.js';
+import { jobTracksHttp } from './job-tracks-http.js';
 const response = (value, status = 200) => ({ status, body: serialize(value) });
 export const apiError = (status, code, message) => response(fromJSON({ error: { code, message } }), status);
 const envelope = (key, value) => set(emptyObject(), key, value);
 /** Transport-independent dispatch. Host/token/Origin/body bounds belong to the adapter. */
 export async function jobsHttp(service, repository, method, path, body = "", dependencies = {}) {
     try {
+        const tracks = await jobTracksHttp(repository, service, method, path, body);
+        if (tracks)
+            return tracks;
         const trustedFill = await trustedFillHttp(repository, method, path, body, dependencies.trustedFill);
         if (trustedFill)
             return trustedFill;
@@ -74,9 +77,8 @@ export async function jobsHttp(service, repository, method, path, body = "", dep
             if (path === "/api/jobs")
                 return response(envelope("jobs", await service.list()));
             if (path === "/api/state") {
-                const state = object(envelope("jobs", await service.list()), "state");
+                const state = await service.workspace();
                 set(state, "resumes", await repository.resumeSummaries());
-                set(state, "applicationRun", await new ApplicationRunsService(repository).status());
                 return response(state);
             }
             const match = /^\/api\/jobs\/([^/]+)$/.exec(path);

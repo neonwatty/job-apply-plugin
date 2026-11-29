@@ -5,6 +5,8 @@ description: Find current jobs on LinkedIn, Hacker News, and Twitter/X using sav
 
 # Job Search
 
+For Job Tracks scheduling setup or an explicitly invoked Job Tracks wake, follow [Job Tracks](references/job-tracks.md). Ordinary searches, including recurring searches using saved workspace preferences, follow the search and owner-confirmed intake below.
+
 Return current job opportunities matching explicit criteria, with source links, relevant facts, and visible unknowns. Do not assign numerical suitability scores, normalize rankings across sources, or restrict queue selection with a score cutoff.
 For first use or a handoff into the canonical job queue, read the shared [workflow map](../answer-memory/references/workflow-map.md).
 

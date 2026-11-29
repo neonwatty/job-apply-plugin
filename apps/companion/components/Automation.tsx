@@ -5,13 +5,14 @@ import { accountOperationStatus,automationProjection,type AccountOperationStatus
 import { AutomationRealm } from './AutomationRealm';
 import { TrustedFill } from './TrustedFill';
 import { ApplicationAutomation } from './ApplicationAutomation';
+import { JobTracks } from './JobTracks';
 
 function ApplicationAutomationWorkspace({client,dirtyChanged,refreshKey=0}:{client:Client;dirtyChanged(value:boolean):void;refreshKey?:number}) {
   const [data,setData]=useState<AutomationProjection|null>(null);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
   const [refreshVersion,setRefreshVersion]=useState(0);
-  const [trustedDirty,setTrustedDirty]=useState(false),[authorityDirty,setAuthorityDirty]=useState(false);
-  const request=useRef<AbortController|null>(null),dirty=trustedDirty||authorityDirty;
+  const [trustedDirty,setTrustedDirty]=useState(false),[authorityDirty,setAuthorityDirty]=useState(false),[tracksDirty,setTracksDirty]=useState(false);
+  const request=useRef<AbortController|null>(null),dirty=trustedDirty||authorityDirty||tracksDirty;
   const previousRefreshKey=useRef(refreshKey);
   useEffect(()=>{dirtyChanged(dirty);return()=>dirtyChanged(false);},[dirty,dirtyChanged]);
   const refresh=useCallback(async()=>{request.current?.abort();const controller=new AbortController();request.current=controller;setLoading(true);setError('');try{
@@ -26,6 +27,7 @@ function ApplicationAutomationWorkspace({client,dirtyChanged,refreshKey=0}:{clie
     <header className="workspace-hero"><div className="workspace-hero-copy"><p className="eyebrow">Controls</p><h1 id="automation-title">Automation</h1><p>Review permissions for an active application run. Final submission stays with you.</p></div><div className="workspace-hero-actions"><button className="secondary" disabled={loading||dirty} onClick={()=>void refresh()}>Refresh</button></div></header>
     {loading&&!data&&<p className="workspace-status" role="status">Loading automation controls…</p>}{error&&<p className="error" role="alert">{error}</p>}
     {data&&<><div className="automation-grid">
+      <JobTracks client={client} dirtyChanged={setTracksDirty}/>
       <ApplicationAutomation client={client} authority={data.applicationAuthority} refreshVersion={refreshVersion} disabled={loading} dirtyChanged={setAuthorityDirty} changed={applicationAuthority=>setData({...data,applicationAuthority})}/>
       <details className="automation-advanced"><summary><span><strong>Trusted Fill approvals</strong><small>Advanced controls for exact, non-final field operations</small></span><span className="automation-state">No final action</span></summary><TrustedFill client={client} disabled={loading} dirtyChanged={setTrustedDirty}/></details>
     </div></>}

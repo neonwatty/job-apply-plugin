@@ -67,6 +67,14 @@ function activeJob(tx: ClaimTransaction, id: string) {
   return get(job, 'deletedAt') === null ? job : null;
 }
 
+function requireAgentSubmittableReview(tx: ClaimTransaction, { jobId, jobRevision }: JobRevision) {
+  const job = activeJob(tx, jobId);
+  if (job === null || string(get(job, 'status')) !== 'awaiting_review' || int(get(job, 'revision'))?.toString() !== jobRevision)
+    throw new JobsError('job review is no longer current');
+  check(get(job, 'trackPreparation') === null, 'scheduled preparation requires manual submission');
+  return job;
+}
+
 function postingFingerprint(job: NonNullable<ReturnType<typeof activeJob>>) {
   return revision(['canonical-posting', string(get(job, 'normalizedUrl'))]);
 }
@@ -88,10 +96,7 @@ function profileRevision(tx: ClaimTransaction) {
 }
 
 async function bind(tx: ClaimTransaction, item: Item): Promise<Bound> {
-  const job = activeJob(tx, item.jobId);
-  if (job === null) throw new JobsError('job review is no longer current');
-  check(string(get(job, 'status')) === 'awaiting_review'
-    && int(get(job, 'revision'))?.toString() === item.jobRevision, 'job review is no longer current');
+  const job = requireAgentSubmittableReview(tx, item);
   requireJobUnclaimed(tx.coordinator, item.jobId);
   const session = tx.sessions.find(entry => string(get(entry, 'applicationId')) === item.jobId);
   check(session && string(get(session, 'status')) === 'review' && get(session, 'readiness') !== null,
@@ -126,9 +131,7 @@ export class LiveSubmissionService {
     const observation = canonicalSubmissionObservation(packet.observation);
     return this.repository.claimTransaction(async tx => {
       profileRevision(tx);
-      const job = activeJob(tx, jobId);
-      check(job && string(get(job, 'status')) === 'awaiting_review' && int(get(job, 'revision'))?.toString() === jobRevision,
-        'job review is no longer current');
+      requireAgentSubmittableReview(tx, { jobId, jobRevision });
       const key = await this.fingerprintKey(true);
       return { reviewFingerprint: privateSubmissionFingerprint(observation, key, jobId, jobRevision) };
     });

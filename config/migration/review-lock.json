@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "files": [
     {
+      "path": "source-catalog-job-tracks.json",
+      "sha256": "6be4904a08ef5652ab666a5320c0e8c045373bba9bc78e15320502ac5e65743f"
+    },
+    {
+      "path": "browser-job-tracks-surfaces.json",
+      "sha256": "9db24bfed58a1530aca3cba5aa70e8684ff6fed3af1c1b85e11d11caabb088d6"
+    },
+    {
       "path": "browser-submission-lab-surfaces.json",
       "sha256": "9694e9cb1fa6231e2601044c794abec18ea6a7dacbab822ba2f9e5418f3e8302"
     },

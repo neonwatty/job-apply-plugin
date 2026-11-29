@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PythonObject } from '../contracts/python-object.js';
 import { canonicalJson } from '../contracts/workspace/canonical-json.js';
+import { ashbyJobPath } from '../contracts/workspace/ashby-job-url.js';
 import { normalizeJobUrl, strip } from '../contracts/workspace/job-url.js';
 import { emptyObject, ingestFields, validateJob } from '../contracts/workspace/jobs.js';
 import { copy, get, has, set, object, string, text, integer, int, keys, same, fromJSON, parse, serialize, JobsError } from '../contracts/workspace/values.js';
@@ -66,7 +67,7 @@ function incompatible(current, item, identityRefresh, urlRefresh) {
     return !same(get(current, 'normalizedUrl'), get(item, 'normalizedUrl')) && !urlRefresh
         || (previous !== null && incoming !== null && previous !== incoming || sourceChanged || idChanged) && !identityRefresh;
 }
-export function planJobUpsert(currentDocument, raw, author, now, targetIds) {
+export function planJobUpsert(currentDocument, raw, author, now, targetIds, createOnly = false) {
     const errors = [];
     const normalized = raw.map(value => {
         try {
@@ -81,7 +82,7 @@ export function planJobUpsert(currentDocument, raw, author, now, targetIds) {
             return null;
         }
     });
-    const conflicts = batchConflicts(normalized);
+    const conflicts = createOnly ? new Set() : batchConflicts(normalized);
     const document = object(parse(serialize(currentDocument)), 'jobs');
     const jobs = object(get(document, 'jobs'), 'jobs.jobs');
     const decisions = [];
@@ -103,6 +104,12 @@ export function planJobUpsert(currentDocument, raw, author, now, targetIds) {
         const targetId = targetIds?.[index] ?? null;
         const targetMatches = targetId !== null && has(jobs, targetId) ? [object(get(jobs, targetId), 'job record')] : [];
         const matches = new Map([...urlMatches, ...sourceMatches, ...targetMatches].map(record => [string(get(record, 'id')), record]));
+        const ashbyPath = createOnly ? ashbyJobPath(string(get(item, 'normalizedUrl'))) : null;
+        if (createOnly && (matches.size || (ashbyPath !== null
+            && records.some(record => ashbyJobPath(string(get(record, 'normalizedUrl'))) === ashbyPath)))) {
+            decide({ index, action: 'noop' });
+            return;
+        }
         if (urlMatches.length > 1 || sourceMatches.length > 1 || matches.size > 1
             || [...matches.values()].some(record => get(record, 'deletedAt') !== null)) {
             decide({ index, action: 'conflict', reason: 'job identities do not resolve to one active record' });

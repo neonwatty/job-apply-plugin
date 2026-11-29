@@ -24,6 +24,7 @@ export class AttemptAuthority {
     #token = null;
     #jobId = null;
     #revision = null;
+    #trackRunId;
     #closed = false;
     #pending = Promise.resolve();
     constructor(service, options = {}, application) {
@@ -43,13 +44,19 @@ export class AttemptAuthority {
             if (this.#closed || this.#jobId !== null)
                 throw new Error('attempt already acquired');
             const command = string(get(request, 'command'));
-            exact(request, ['command', 'id', 'owner', 'expectedRevision', ...(command === 'restart-review' ? ['ownerConfirmedNotSubmitted'] : [])]);
+            const scheduled = command === 'start' && has(request, 'trackRunId');
+            exact(request, ['command', 'id', 'owner', 'expectedRevision', ...(command === 'restart-review' ? ['ownerConfirmedNotSubmitted'] : []),
+                ...(scheduled ? ['trackRunId'] : [])]);
             const id = string(get(request, 'id')), revision = int(get(request, 'expectedRevision'));
             if (!id || revision === null || !['start', 'restart-review'].includes(command ?? ''))
                 throw new Error('invalid request');
+            const trackRunId = scheduled ? string(get(request, 'trackRunId')) : null;
+            if (scheduled && !/^track-run-[0-9a-f-]{36}$/u.test(trackRunId ?? ''))
+                throw new Error('invalid request');
             const acquired = object(command === 'start'
-                ? await this.#service.acquire(id, get(request, 'owner'), revision)
+                ? await this.#service.acquire(id, get(request, 'owner'), revision, trackRunId ?? undefined)
                 : await this.#service.restart(id, get(request, 'owner'), revision, get(request, 'ownerConfirmedNotSubmitted') === true), 'acquisition');
+            this.#trackRunId = trackRunId ?? undefined;
             this.#jobId = id;
             this.#token = get(acquired, 'token');
             this.#revision = int(get(object(get(acquired, 'job'), 'job'), 'revision'));
@@ -105,7 +112,7 @@ export class AttemptAuthority {
                 set(evaluation, 'jobId', text(this.#jobId));
                 set(evaluation, 'claimToken', this.#token);
                 const response = attemptSuccess('authority_evaluated');
-                set(response, 'decision', await this.application.evaluate(evaluation));
+                set(response, 'decision', await this.application.evaluate(evaluation, this.#trackRunId));
                 return { response, complete: false };
             }
             if (command === 'handoff') {
@@ -114,7 +121,7 @@ export class AttemptAuthority {
                 if (!['needs_info', 'awaiting_review'].includes(status ?? ''))
                     throw new Error('invalid request');
                 try {
-                    await this.#service.handoff(this.#jobId, this.#token, status, object(get(request, 'session'), 'session'), this.#revision);
+                    await this.#service.handoff(this.#jobId, this.#token, status, object(get(request, 'session'), 'session'), this.#revision, this.#trackRunId);
                 }
                 catch (error) {
                     if (error instanceof Error && error.message === 'job revision conflict') {

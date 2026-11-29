@@ -9,6 +9,7 @@ import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { get, int, object, parse, serialize, string } from '../runtime/contracts/workspace/values.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { companionJobTracksBrowser } from './companion_job_tracks_browser_support.mjs';
 const execute = promisify(execFile);
 
 /** All data and browser sessions are disposable; never touches an owner Store. */
@@ -213,9 +214,15 @@ export async function companionRegressionsBrowser(buildRoot) {
     await page.getByRole('button', { name: 'Save facts', exact: true }).click();
     await page.getByText('Facts saved.', { exact: true }).waitFor();
     assert.equal(serialize(get(object(parse(await cli('profile-get')), 'profile'), 'ratio')), '-0.5');
+    const fallbackResumeFile = join(fixture.root, 'track-default.txt');
+    await writeFile(fallbackResumeFile, 'Synthetic fallback resume for tracks');
+    const workspaceResume = JSON.parse(await cli('resume-import', JSON.stringify({
+      id: 'tracks-workspace-default', label: 'Workspace fallback resume', default: true,
+    }), '--path', fallbackResumeFile));
+    const jobTracks = await companionJobTracksBrowser(page, cli, resume.id, workspaceResume.label);
     assert.deepEqual(errors, []);
     return { cachedModalNavigation: true, scopedResumeReview: true, savedFactSource: true, metadataRefreshRace: true, factConflict: true,
-      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true };
+      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true, jobTracks };
   } finally {
     await browser?.close();
     await launcher?.stop();

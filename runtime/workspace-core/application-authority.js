@@ -7,6 +7,7 @@ import { requireClaim } from '../contracts/workspace/claims.js';
 import { safeId } from '../contracts/workspace/jobs.js';
 import { fromJSON, get, has, int, integer, keys, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord } from './job-preflight.js';
+import { sameScheduledDestination, scheduledOperation } from './track-preparation.js';
 const doc = (value) => object(fromJSON(value), 'application authority value');
 const positive = (value, label, zero = false) => {
     const result = int(value);
@@ -212,7 +213,7 @@ export class ApplicationAuthorityService {
             return applicationAuthorityProjection(authority, now);
         });
     }
-    evaluate(value) {
+    evaluate(value, trackRunId) {
         const input = object(value, 'application authority evaluation');
         exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts'], 'application authority evaluation');
         const interrupt = applicationAuthorityInterrupt(get(input, 'interrupts'));
@@ -225,6 +226,37 @@ export class ApplicationAuthorityService {
         const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
         const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
         return this.repository.applicationAuthorityTransaction(async (tx) => {
+            if (trackRunId) {
+                const now = this.now();
+                const deny = (reasonCode) => doc({ authorized: false, mode: 'guided', reasonCode, interrupt: true });
+                try {
+                    requireClaim(tx.coordinator, tx.jobs, id, token, now);
+                }
+                catch {
+                    return deny('claim_missing_or_expired');
+                }
+                const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), id), 'job');
+                if (!sameScheduledDestination(job, get(input, 'destinationUrl')))
+                    return deny('unexpected_destination');
+                let slot;
+                try {
+                    slot = scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, now);
+                }
+                catch {
+                    return deny('canonical_data_changed');
+                }
+                if (get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
+                    return deny('canonical_data_changed');
+                if (sensitiveRefs.length)
+                    return deny('sensitive_current_use_not_approved');
+                for (const ref of answerRefs) {
+                    const answer = currentAnswer(tx.answers, ref);
+                    if (answer === null || sensitiveAnswer(answer))
+                        return deny('answer_not_confirmed_non_sensitive');
+                }
+                return set(doc({ authorized: true, mode: 'autofill_to_review', reasonCode: 'authorized_to_review_boundary',
+                    interrupt: false, authorizationId: trackRunId, revision: null, operations }), 'revision', get(slot, 'settingsRevision'));
+            }
             const authority = validateApplicationAuthorityDocument(tx.authority), record = activeApplicationAuthority(authority), now = this.now();
             if (record === null)
                 return doc({ authorized: false, mode: 'guided', reasonCode: 'granular_confirmation_required', interrupt: true });

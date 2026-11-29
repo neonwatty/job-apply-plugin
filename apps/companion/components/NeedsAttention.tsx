@@ -4,6 +4,7 @@ import type { Client } from './client';
 import { object, workspaceState } from './contracts';
 import { attentionGuidance, attentionProjection, attentionReasons, filterAttention, handoffActionLabels, isCurrentHandoff, recordedFormActions, type AttentionItem, type AttentionReason } from './projection-model';
 import { formatActivityTime, useProjection } from './projection-view';
+import { awaitingTrackApproval, jobTrack } from './JobTracks';
 
 const attentionActionLabels: Record<AttentionReason, string> = {
   awaiting_human_review: 'See review steps',
@@ -29,27 +30,25 @@ function displayAttention(item: AttentionItem) {
   return {...item, reasonCode, checklist, browserHandoff};
 }
 
-function jobLabels(raw: string) {
-  const {jobs} = workspaceState(object.parseJson(raw));
-  return new Map(jobs.map(job => [job.id, {
-    revision: job.revision,
-    company: typeof job.company === 'string' ? job.company.trim() : '',
-    role: typeof job.role === 'string' ? job.role.trim() : '',
-  }]));
-}
+const jobLabels = (raw: string) => workspaceState(object.parseJson(raw));
 
 export function NeedsAttention({client,openJob,refreshKey=0}:{client:Client;openJob:(job:{id:string;revision:bigint})=>void;refreshKey?:number}) {
   const {data,loading,error,refresh}=useProjection(client,'/api/attention',attentionProjection,refreshKey);
   const labels = useProjection(client,'/api/state',jobLabels,refreshKey);
   function identity(item: AttentionItem) {
-    const job = labels.data?.get(item.jobId);
+    const job = labels.data?.jobs.find(candidate => candidate.id === item.jobId);
     if (!job || job.revision !== item.revision) return [`Job ${item.jobId}`];
-    const name = [job.company, job.role].filter(Boolean);
+    const name = [job.company, job.role].filter((value): value is string => typeof value === 'string' && Boolean(value.trim()));
     return name.length ? name : [`Job ${item.jobId}`];
   }
   const [reason,setReason]=useState('');
+  const [trackFilter,setTrackFilter]=useState('');
   const [selectedId,setSelectedId]=useState<string|null>(null);
-  const visible=filterAttention(data?.items.map(displayAttention) ?? [],reason);
+  const tracks=labels.data?.jobTracks?.tracks??[];
+  const matching=(id:string)=>!trackFilter||labels.data?.jobs.some(job=>job.id===id&&jobTrack(job)?.id===trackFilter);
+  const visible=filterAttention(data?.items.map(displayAttention) ?? [],reason).filter(item=>matching(item.jobId));
+  const approvals=(labels.data?.jobs??[]).filter(job=>matching(job.id)&&awaitingTrackApproval(job,
+    labels.data?.jobTracks?.requireApproval??true,tracks.find(track=>track.id===jobTrack(job)?.id)?.searchDigest));
   const selected=visible.find(item=>item.jobId===selectedId) ?? visible[0];
   const checklist = selected?.checklist ?? [];
   const upload = selected?.reasonCode === 'browser_action_required'
@@ -67,6 +66,9 @@ export function NeedsAttention({client,openJob,refreshKey=0}:{client:Client;open
       <div className="workspace-panel-heading">
         <div><p className="eyebrow">Review queue</p><h2>Jobs requiring action</h2></div>
         <div className="attention-controls">
+          {tracks.length>0 && <label>Job track <select aria-label="Job track" value={trackFilter} onChange={event=>setTrackFilter(event.target.value)}>
+            <option value="">All tracks</option>{tracks.map(track=><option value={track.id} key={track.id}>{track.name}</option>)}
+          </select></label>}
           {data && data.items.length>0 && <strong className="queue-count">{visible.length} {visible.length===1?'job':'jobs'}</strong>}
           {data && data.items.length>0 && <label>Filter by reason <select value={reason} onChange={event=>setReason(event.target.value)}>
             <option value="">All reasons</option>{Object.entries(attentionReasons).map(([code,label])=><option key={code} value={code}>{label}</option>)}
@@ -76,8 +78,9 @@ export function NeedsAttention({client,openJob,refreshKey=0}:{client:Client;open
       {loading && <p className="workspace-status" role="status">{data?'Refreshing attention…':'Loading attention…'}</p>}
       {error && <p role="alert" className="error">{error} {data && 'Showing the last loaded data; it may be outdated.'}</p>}
       {data && <><p className="visually-hidden" role="status">{data.items.length} jobs need attention. {visible.length} shown.</p>
-        {data.items.length===0 ? <div className="workspace-empty attention-empty"><span className="empty-check" aria-hidden="true">✓</span><strong>Nothing needs your attention.</strong><span>Check Jobs to continue preparing applications.</span></div>
-          : visible.length===0 ? <div className="workspace-empty"><strong>No jobs match this reason filter.</strong><button className="text-action" type="button" onClick={()=>setReason('')}>Clear filter</button></div> :
+        {data.items.length===0 ? approvals.length===0 && <div className="workspace-empty attention-empty"><span className="empty-check" aria-hidden="true">✓</span><strong>Nothing needs your attention.</strong><span>Check Jobs to continue preparing applications.</span></div>
+          : visible.length===0 ? <div className="workspace-empty"><strong>{trackFilter?'No jobs match these filters.':'No jobs match this reason filter.'}</strong>
+            <button className="text-action" type="button" onClick={()=>{setReason('');setTrackFilter('');}}>{trackFilter?'Clear filters':'Clear filter'}</button></div> :
           <div className="focus-review-layout">
             <ul className="attention-list focus-items" aria-label="Choose a job to review">{visible.map(item=>{
               const [title, role] = identity(item);
@@ -110,6 +113,14 @@ export function NeedsAttention({client,openJob,refreshKey=0}:{client:Client;open
             </div>}
           </div>}
       </>}
+      {approvals.length>0 && <div>
+        <h3>Scheduled preparation approvals</h3>
+        <ul className="attention-list">{approvals.map(job=><li key={job.id}>
+          <button type="button" onClick={()=>openJob({id:job.id,revision:job.revision})}>
+            {[job.role,job.company,tracks.find(track=>track.id===jobTrack(job)?.id)?.name].filter(Boolean).join(' · ')}
+          </button>
+        </li>)}</ul>
+      </div>}
     </div>
   </section>;
 }

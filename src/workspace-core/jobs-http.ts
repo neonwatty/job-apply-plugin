@@ -21,7 +21,7 @@ import { resumesHttp } from "./resumes-http.js";
 import { answerHttp } from "./answers-http.js";
 import { extractionHttp } from "./extractions-http.js";
 import type { TrustedFillHttpDependencies } from './trusted-fill-http.js';
-import { ApplicationRunsService } from './application-runs.js';
+import { jobTracksHttp } from './job-tracks-http.js';
 
 export type ApiResult = { status: number; body: string | Buffer; contentType?: string; disposition?: string };
 export interface JobsHttpDependencies {
@@ -37,6 +37,8 @@ const envelope = (key: string, value: Value): Value => set(emptyObject(), key, v
 export async function jobsHttp(service: JobsService, repository: NativeJobsRepository,
   method: string, path: string, body = "", dependencies: JobsHttpDependencies = {}): Promise<ApiResult> {
   try {
+    const tracks = await jobTracksHttp(repository, service, method, path, body);
+    if (tracks) return tracks;
     const trustedFill = await trustedFillHttp(repository, method, path, body, dependencies.trustedFill);
     if (trustedFill) return trustedFill;
     const accountOperation = await accountOperationHttp(repository, method, path, body);
@@ -72,9 +74,8 @@ export async function jobsHttp(service: JobsService, repository: NativeJobsRepos
       }
       if (path === "/api/jobs") return response(envelope("jobs", await service.list()));
       if (path === "/api/state") {
-        const state = object(envelope("jobs", await service.list()), "state");
+        const state = await service.workspace();
         set(state, "resumes", await repository.resumeSummaries());
-        set(state, "applicationRun", await new ApplicationRunsService(repository).status());
         return response(state);
       }
       const match = /^\/api\/jobs\/([^/]+)$/.exec(path);

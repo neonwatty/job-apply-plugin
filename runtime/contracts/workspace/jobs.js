@@ -4,6 +4,8 @@ import { get, has, int, string, object, keys, JobsError } from "./values.js";
 import { normalizeJobUrl } from "./job-url.js";
 import { validateJobInputSelection } from './job-input-selection.js';
 import { validateApplicationRuns } from './application-runs.js';
+import { trackObject, trackRevision, trackState, validateJobTrack } from './job-tracks.js';
+import { contentRevision } from './extraction-requests.js';
 export const ingestFields = new Set([
     "url", "source", "sourceId", "role", "company", "location", "workplaceType",
     "employmentType", "compensation", "description", "ats", "priority", "notes", "lastCheckedAt",
@@ -11,7 +13,7 @@ export const ingestFields = new Set([
 export const patchFields = new Set([...ingestFields, "resumeId", "provenance"]);
 export const createFields = new Set([...patchFields, "id", "status", "closedOutcome"]);
 const recordFields = new Set([...createFields, "normalizedUrl", "legacySources", "revision",
-    "createdAt", "updatedAt", "deletedAt", "inputSelection"]);
+    "createdAt", "updatedAt", "deletedAt", "inputSelection", "track", "trackPreparation"]);
 export const statuses = new Set(["saved", "needs_info", "ready", "in_progress", "awaiting_review", "applied", "closed"]);
 export function safeId(value) {
     if (value === null || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) || /[\r\n]/.test(value) || value.includes("..")) {
@@ -57,6 +59,20 @@ export function validateJob(key, value) {
         object(get(record, "provenance"), "job provenance");
     if (has(record, 'inputSelection'))
         validateJobInputSelection(get(record, 'inputSelection'));
+    if (has(record, 'track')) {
+        const track = validateJobTrack(get(record, 'track'));
+        if (int(get(track, 'revision')) > revision)
+            throw new JobsError('job track revision exceeds job revision');
+    }
+    if (has(record, 'trackPreparation')) {
+        if (!has(record, 'track'))
+            throw new JobsError('job track preparation requires a track assignment');
+        const preparation = trackObject(get(record, 'trackPreparation'), ['resumeId', 'resumeRevision', 'contentRevision', 'factRevision'], 'job track preparation');
+        safeId(string(get(preparation, 'resumeId')));
+        contentRevision(get(preparation, 'contentRevision'));
+        for (const field of ['resumeRevision', 'factRevision'])
+            trackRevision(get(preparation, field), 1n);
+    }
     const sources = has(record, "legacySources") ? get(record, "legacySources") : [];
     if (!Array.isArray(sources))
         throw new JobsError("job legacySources must be an array");
@@ -76,7 +92,7 @@ export function validateJob(key, value) {
             throw new JobsError("job legacy source digest is invalid");
     }
     for (const field of recordFields) {
-        if (["id", "status", "priority", "revision", "provenance", "legacySources", "inputSelection"].includes(field))
+        if (["id", "status", "priority", "revision", "provenance", "legacySources", "inputSelection", "track", "trackPreparation"].includes(field))
             continue;
         const value = get(record, field);
         if (value !== null && !(value instanceof PythonText))
@@ -95,8 +111,16 @@ export function validateJobsDocument(value) {
     const jobs = object(get(document, "jobs"), "jobs.jobs");
     const metadata = object(get(document, "metadata"), "jobs.metadata");
     validateApplicationRuns(metadata);
-    for (const [key, value] of jobs.entries())
-        validateJob(string(key), value);
+    const state = trackState(metadata);
+    const tracks = state && object(get(state, 'tracks'), 'job tracks index');
+    for (const [key, value] of jobs.entries()) {
+        const job = validateJob(string(key), value);
+        if (has(job, 'track')) {
+            const assignment = object(get(job, 'track'), 'job track assignment');
+            if (!tracks || !has(tracks, string(get(assignment, 'id'))))
+                throw new JobsError('job track does not exist');
+        }
+    }
     return document;
 }
 export const emptyObject = () => new PythonObject();
