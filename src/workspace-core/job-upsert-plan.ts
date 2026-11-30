@@ -8,6 +8,7 @@ import { copy, get, has, set, object, string, text, integer, int, keys, same, fr
 import type { Document, Value } from '../contracts/workspace/values.js';
 import { mayUpdate, migrationMayUpdate, nonempty, stamp } from './job-provenance.js';
 import type { Origin } from './job-provenance.js';
+import { assignTrack, existingAssignment, type TrackAssignment } from './job-track-assignment.js';
 
 function normalizeItem(value: Value): Document {
   if (!(value instanceof PythonObject)) throw new JobsError('job upsert item must be a JSON object');
@@ -39,13 +40,15 @@ function sourceIdentity(record: Document): string | null {
   return source && id ? JSON.stringify([source, id]) : null;
 }
 
-function batchConflicts(items: (Document | null)[]): Set<number> {
+function batchConflicts(items: (Document | null)[], matchAshby: boolean): Set<number> {
   const identities = new Map<string, number[]>(), conflicts = new Set<number>();
   items.forEach((item, index) => {
     if (!item) return;
     const identityKeys = ['url:' + string(get(item, 'normalizedUrl'))];
     const source = sourceIdentity(item);
     if (source !== null) identityKeys.push('source:' + source);
+    const ashbyPath = matchAshby ? ashbyJobPath(string(get(item, 'normalizedUrl'))) : null;
+    if (ashbyPath !== null) identityKeys.push('ashby:' + ashbyPath);
     for (const key of identityKeys) identities.set(key, [...(identities.get(key) ?? []), index]);
   });
   for (const indexes of identities.values()) {
@@ -67,7 +70,7 @@ function incompatible(current: Document, item: Document, identityRefresh: boolea
 }
 
 export function planJobUpsert(currentDocument: Document, raw: Value[], author: Origin | 'migration', now: string,
-  targetIds?: (string | null)[], createOnly = false): {
+  targetIds?: (string | null)[], createOnly = false, assignment?: TrackAssignment): {
   document: Document; decisions: Document[]; changed: boolean;
 } {
   const errors: (string | null)[] = [];
@@ -82,7 +85,7 @@ export function planJobUpsert(currentDocument: Document, raw: Value[], author: O
       return null;
     }
   });
-  const conflicts = createOnly ? new Set<number>() : batchConflicts(normalized);
+  const conflicts = createOnly ? new Set<number>() : batchConflicts(normalized, assignment !== undefined);
   const document = object(parse(serialize(currentDocument)), 'jobs');
   const jobs = object(get(document, 'jobs'), 'jobs.jobs');
   const decisions: Document[] = [];
@@ -103,10 +106,12 @@ export function planJobUpsert(currentDocument: Document, raw: Value[], author: O
     const sourceMatches = source === null ? [] : records.filter(record => sourceIdentity(record) === source);
     const targetId = targetIds?.[index] ?? null;
     const targetMatches = targetId !== null && has(jobs, targetId) ? [object(get(jobs, targetId), 'job record')] : [];
-    const matches = new Map([...urlMatches, ...sourceMatches, ...targetMatches].map(record => [string(get(record, 'id'))!, record]));
-    const ashbyPath = createOnly ? ashbyJobPath(string(get(item, 'normalizedUrl'))) : null;
-    if (createOnly && (matches.size || (ashbyPath !== null
-      && records.some(record => ashbyJobPath(string(get(record, 'normalizedUrl'))) === ashbyPath)))) {
+    const ashbyPath = createOnly || assignment ? ashbyJobPath(string(get(item, 'normalizedUrl'))) : null;
+    const ashbyMatches = ashbyPath === null ? []
+      : records.filter(record => ashbyJobPath(string(get(record, 'normalizedUrl'))) === ashbyPath);
+    const matches = new Map([...urlMatches, ...sourceMatches, ...targetMatches, ...ashbyMatches]
+      .map(record => [string(get(record, 'id'))!, record]));
+    if (createOnly && matches.size) {
       decide({index, action:'noop'});
       return;
     }
@@ -122,8 +127,19 @@ export function planJobUpsert(currentDocument: Document, raw: Value[], author: O
       const identityRefresh = author === 'migration'
         && (same(get(current, 'normalizedUrl'), get(item, 'normalizedUrl')) || targetId === id);
       const urlRefresh = author === 'migration' && targetId === id && migrationMayUpdate(current, provenance, 'url');
-      if (incompatible(current, item, identityRefresh, urlRefresh)) {
+      const confirmedPosting = assignment !== undefined && (urlMatches.includes(current) || ashbyMatches.includes(current));
+      if (!confirmedPosting && incompatible(current, item, identityRefresh, urlRefresh)) {
         decide({index, action:'conflict', id, reason:'incoming identity is incompatible with stored identity'});
+        return;
+      }
+      if (assignment) {
+        const decision = existingAssignment(current, assignment);
+        if (decision.action === 'update') {
+          assignTrack(current, assignment.id, now, true);
+          validateJob(id, current);
+          changed = true;
+        }
+        decide({index, id, ...decision});
         return;
       }
       const updated = copy(current), accepted: string[] = [];
@@ -165,6 +181,7 @@ export function planJobUpsert(currentDocument: Document, raw: Value[], author: O
     set(record, 'createdAt', text(now));
     set(record, 'updatedAt', text(now));
     set(record, 'deletedAt', null);
+    if (assignment) assignTrack(record, assignment.id, now, false);
     try {
       validateJob(id, record);
     } catch (error) {

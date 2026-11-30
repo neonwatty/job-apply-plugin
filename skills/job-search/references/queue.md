@@ -3,6 +3,12 @@
 The shared job store is the authoritative queue. The timestamped search Markdown report is a compatibility report only; do not treat `application_queue.md` as the
 handoff or append to it.
 
+When the owner wants to add jobs to a track, use `store track-list` to
+resolve the existing destination by name and ID. Propose the exact listing
+and destination track in the report. Use a separate preview for each track
+and include its ID as the top-level `trackId` alongside `jobs`. A selection can
+come from any verified source, including a consulting board or an inbox alert.
+
 For the exact results selected by the user, prepare a temporary JSON input with a top-level `jobs`
 array. Map only supported canonical fields when they are known: `url`, `source`,
 `sourceId`, `role`, `company`, `location`, `workplaceType`, `employmentType`,
@@ -23,6 +29,12 @@ existing job's application status to resolve a search duplicate. The Store's
 preview remains authoritative: a repeated exact identity should show `noop`,
 while an unexpected `create` or `conflict` needs review before commit.
 
+For verified cross-posts with an existing canonical record, use its stored URL
+in the track input and show the incoming link in the report. A track preview
+can assign a saved or ready job without editing its existing details. Jobs
+already on another track or tied to an application or handoff are conflicts.
+Leave conflicts out of the approved batch.
+
 Before asking for confirmation, preview the exact agent-authored input:
 
 ```bash
@@ -31,7 +43,8 @@ node "<plugin-root>/apps/companion/command.mjs" store job-upsert-preview \
 ```
 
 Show the user the per-item `create`, `update`, `noop`, `conflict`, and `invalid`
-decisions and summary, then ask:
+decisions and summary. For track intake, include the returned track name and
+identify updates that only assign a track. Then ask:
 
 > **{N} selected jobs.** The shared queue preview is ready. Would you like me to commit these changes?
 
@@ -47,6 +60,11 @@ If commit rejects drift, run a fresh preview, show the changed decisions, and as
 again. Never commit a stale or altered preview. Report conflicts and invalid
 items without attempting to invent a merge rule. Delete the temporary input when
 the interaction is finished.
+
+Verify committed track members with `store job-list --track-id <track-id>`.
+Assignment records the owner's queue choice. Eligible Ashby jobs still need
+their own approval before native scheduled preparation, and other destinations
+use the guided application workflow.
 
 ### Import existing timestamped reports
 

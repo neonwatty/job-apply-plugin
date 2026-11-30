@@ -1,6 +1,8 @@
 # Job Tracks
 
-Open Companion → Automation → Job Tracks to name a track, choose a saved resume or inherit the workspace default, and edit the search criteria and the two schedules. A blank override inherits the corresponding workspace preference. Confirm the selected resume's facts through the usual Resume workflow. The workspace setting **Approval before scheduled preparation** applies to all tracks. Approve an exact waiting job from its Jobs detail. A job can be found by several searches, and the first canonical save owns its track.
+Open Companion → Automation → Job Tracks to name a track, choose a saved resume or inherit the workspace default, and edit the search criteria and the two schedules. A blank override inherits the corresponding workspace preference. Confirm the selected resume's facts through the usual Resume workflow. The workspace setting **Approval before scheduled preparation** applies to all tracks. Approve an exact waiting job from its Jobs detail. A job can be found by several searches and belongs to the first track it was assigned to.
+
+To add a job from a search report or another source, follow the [owner-approved queue intake](queue.md) with the chosen track ID. Approved intake can assign an existing saved or ready job. It leaves application handoffs in place and requires separate permission for scheduled preparation.
 
 A queued clear match requires approval if the track's effective search criteria change after discovery. An explicit approval remains tied to the exact job revision.
 
