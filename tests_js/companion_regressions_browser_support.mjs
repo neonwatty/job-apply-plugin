@@ -104,10 +104,29 @@ export async function companionRegressionsBrowser(buildRoot) {
     await settings.waitFor();
     for (const [section, opener] of [['Answers', 'New answer'], ['Resumes', /Fact regression resume/]]) {
       await clickCompanionNav(page, section);
-      await page.getByRole('button', { name: opener }).click();
-      await page.locator('dialog:modal .job-drawer-close:not(:disabled)').waitFor();
-      await page.goBack();
-      await settings.waitFor();
+      const openDrawer = page.getByRole('button', { name: opener });
+      if (section === 'Resumes') {
+        await openDrawer.waitFor();
+        const { promise: requested, resolve: requestStarted } = Promise.withResolvers();
+        const { promise: finishRead, resolve: finish } = Promise.withResolvers();
+        await page.route('**/api/resume-facts', async route => {
+          requestStarted();
+          await finishRead;
+          await route.continue().catch(() => {});
+        }, { times: 1 });
+        try {
+          await openDrawer.click();
+          await requested;
+          await page.getByText('Loading resume facts…', { exact: true }).waitFor();
+          await page.goBack();
+          await settings.waitFor();
+        } finally { finish(); }
+      } else {
+        await openDrawer.click();
+        await page.locator('dialog:modal .job-drawer-close:not(:disabled)').waitFor();
+        await page.goBack();
+        await settings.waitFor();
+      }
       assert.equal(await page.locator('dialog:modal').count(), 0);
       await settings.click();
       await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();

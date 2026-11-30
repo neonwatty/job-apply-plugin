@@ -138,7 +138,7 @@ export async function overviewHandoffBrowser(buildRoot) {
         await action.click();
         await panel.getByText(/No jobs are currently marked Ready for agent/).waitFor();
         assert.equal(await codexCopy.isDisabled(), true);
-        assert.equal(await heading.evaluate(element => element === document.activeElement), true);
+        await page.waitForFunction(element => element === document.activeElement, await heading.elementHandle());
 
         const selected = plain(await claims.select('job', BigInt(saved.revision), true)).job;
         const acquired = plain(await claims.acquire('job', text('Synthetic fixture'), BigInt(selected.revision)));
