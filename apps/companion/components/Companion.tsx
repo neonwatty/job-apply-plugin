@@ -193,9 +193,12 @@ export default function Companion({ submissionLabEnabled = false }: { submission
         else if(tab==='attention'&&route.item) window.scrollTo(0,0);
         else if(!route.item) window.scrollTo(0,scrollPositions.current.get(tab)??0);
         if(!focus || tab==='jobs'&&route.item)return;
+        const initialFocus=document.activeElement;
         let observer: MutationObserver | undefined;
         const frame=requestAnimationFrame(()=>{
             const page=content.current?.querySelector('.workspace-page:not([hidden])');
+            // A user can focus a workspace control before the pending restoration runs.
+            if(document.activeElement!==initialFocus && page?.contains(document.activeElement))return;
             const detail=tab==='attention'&&route.item
                 ? page?.querySelector<HTMLElement>('[data-workspace-focus="attention-detail"]')
                 : undefined;
