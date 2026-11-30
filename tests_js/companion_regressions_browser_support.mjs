@@ -8,7 +8,7 @@ import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { get, int, object, parse, serialize, string } from '../runtime/contracts/workspace/values.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
-import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { clickCompanionNav, jobDetailBack } from './workspace_companion_nav_support.mjs';
 import { companionJobTracksBrowser } from './companion_job_tracks_browser_support.mjs';
 import { killAttempt } from './native_attempt_support.mjs';
 const execute = promisify(execFile);
@@ -78,15 +78,156 @@ export async function companionRegressionsBrowser(buildRoot) {
     await page.goto(startup.url);
     await page.getByRole('status', { name: 'Local data connected', exact: true }).waitFor();
 
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const phone = page.getByRole('navigation', { name: 'Mobile workspace sections', exact: true });
+    assert.deepEqual(await phone.getByRole('button').evaluateAll(buttons => buttons.map(button =>
+      button.getAttribute('aria-label') ?? button.textContent.trim())), ['Overview', 'Needs Attention', 'Jobs', 'More']);
+    await clickCompanionNav(page, 'Overview');
+    assert.equal(await phone.getByRole('button', { name: 'Overview', exact: true }).getAttribute('aria-current'), 'page');
+    await clickCompanionNav(page, 'More');
+    const more = page.getByRole('navigation', { name: 'More workspace sections', exact: true });
+    const settings = more.getByRole('button', { name: 'Settings', exact: true });
+    await settings.waitFor();
+    const menu = await more.boundingBox();
+    const first = await settings.boundingBox();
+    assert.equal(await more.getByRole('button').first().getAttribute('aria-label'), 'Settings');
+    assert.ok(first.height >= 44 && first.y + first.height < 504);
+    assert.ok(first.width >= menu.width - 2, 'the full settings row is tappable');
+    await settings.click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    const pageTransitions = page.getByRole('combobox', { name: 'Page transitions', exact: true });
+    await pageTransitions.waitFor();
+    assert.equal(await pageTransitions.getAttribute('aria-describedby'), 'page-transition-help');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.goBack();
+    await settings.waitFor();
+    for (const [section, opener] of [['Answers', 'New answer'], ['Resumes', /Fact regression resume/]]) {
+      await clickCompanionNav(page, section);
+      const openDrawer = page.getByRole('button', { name: opener });
+      if (section === 'Resumes') {
+        await openDrawer.waitFor();
+        const { promise: requested, resolve: requestStarted } = Promise.withResolvers();
+        const { promise: finishRead, resolve: finish } = Promise.withResolvers();
+        await page.route('**/api/resume-facts', async route => {
+          requestStarted();
+          await finishRead;
+          await route.continue().catch(() => {});
+        }, { times: 1 });
+        try {
+          await openDrawer.click();
+          await requested;
+          await page.getByText('Loading resume facts…', { exact: true }).waitFor();
+          await page.goBack();
+          await settings.waitFor();
+        } finally { finish(); }
+      } else {
+        await openDrawer.click();
+        await page.locator('dialog:modal .job-drawer-close:not(:disabled)').waitFor();
+        await page.goBack();
+        await settings.waitFor();
+      }
+      assert.equal(await page.locator('dialog:modal').count(), 0);
+      await settings.click();
+      await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+      await page.goBack();
+      await settings.waitFor();
+    }
+    await clickCompanionNav(page, 'Answers');
+    const firstAnswersPosition = await page.evaluate(() => history.state.companion.position);
+    await clickCompanionNav(page, 'Jobs');
+    await clickCompanionNav(page, 'Answers');
+    await page.getByRole('button', {name:'New answer',exact:true}).click();
+    await page.getByLabel('Question', {exact:true}).fill('Discard this synthetic answer');
+    const currentPosition = await page.evaluate(() => history.state.companion.position);
+    assert.ok(currentPosition > firstAnswersPosition);
+    let discardPrompt;
+    page.once('dialog', prompt => { discardPrompt = prompt.message(); return prompt.accept(); });
+    await page.evaluate(delta => history.go(delta), firstAnswersPosition - currentPosition);
+    await page.waitForFunction(position => history.state?.companion?.position === position, firstAnswersPosition);
+    await page.locator('dialog:modal').waitFor({state:'hidden'});
+    assert.equal(discardPrompt,'Discard unsaved changes?');
+    await page.getByRole('heading', {name:'Answers',exact:true,level:1}).waitFor();
+    await page.setViewportSize(desktop);
+
+    const staleJobUrl = new URL(startup.url);
+    staleJobUrl.search = 'view=jobs&job=missing-regression-job';
+    await page.goto(staleJobUrl.href);
+    const unavailableJob = page.getByRole('alert').filter({hasText:'This job is unavailable.'});
+    const recoverJobs = page.getByRole('button', {name:'Back to Jobs',exact:true});
+    const newJob = page.locator('dialog.job-drawer');
+    await unavailableJob.waitFor();
+    await page.getByRole('button', {name:/Pending regression role/}).click();
+    await newJob.getByRole('heading', {name:'Pending regression role',exact:true}).waitFor();
+    await jobDetailBack(newJob).click();
+    await unavailableJob.waitFor();
+    await recoverJobs.waitFor();
+    await page.getByRole('button', {name:'New job',exact:true}).click();
+    await newJob.getByRole('heading', {name:'New job',exact:true}).waitFor();
+    assert.equal(new URL(page.url()).searchParams.has('job'),false);
+    await jobDetailBack(newJob).click();
+    await newJob.waitFor({state:'hidden'});
+
+    const historyJob = JSON.parse(await cli('job-create', JSON.stringify({
+      id: 'history-regression', url: 'https://example.invalid/history-regression', role: 'History regression role',
+    })));
+    const searchJobs = page.getByRole('searchbox', {name:'Search jobs',exact:true});
+    const jobStatus = page.getByLabel('Status', {exact:true});
+    const refreshJobs = page.getByRole('button', {name:'Refresh',exact:true});
+    const createJob = page.getByRole('button', {name:'New job',exact:true});
+    await refreshJobs.click();
+    await searchJobs.fill('History regression');
+    await jobStatus.selectOption('saved');
+    const historyRow = page.getByRole('button', {name:/History regression role/});
+    await historyRow.click();
+    await jobDetailBack(newJob).click();
+    await newJob.waitFor({state:'hidden'});
+    await cli('job-trash', undefined, '--id', historyJob.id, '--expected-revision', String(historyJob.revision));
+    await refreshJobs.click();
+    await historyRow.waitFor({state:'hidden'});
+
+    await createJob.click();
+    await newJob.locator('[name="notes"]').fill('Discard before forwarding to the unavailable job');
+    page.once('dialog', prompt => prompt.accept());
+    await page.goForward();
+    await unavailableJob.waitFor();
+    await recoverJobs.waitFor();
+    await newJob.waitFor({state:'hidden'});
+
+    await createJob.click();
+    await newJob.locator('[name="notes"]').fill('Discard before going Back to the Jobs list');
+    page.once('dialog', prompt => prompt.accept());
+    await page.goBack();
+    await newJob.waitFor({state:'hidden'});
+    assert.equal(await searchJobs.inputValue(),'History regression');
+    assert.equal(await jobStatus.inputValue(),'saved');
+    await searchJobs.clear();
+    await jobStatus.selectOption('');
+
     // A cached Jobs page must release its top-layer modal when it navigates to Answers.
     await clickCompanionNav(page, 'Jobs');
     await page.getByRole('button', { name: /Pending regression role/ }).click();
+    const firstJobPosition = await page.evaluate(() => history.state.companion.position);
     await page.getByRole('button', { name: 'Open Answers', exact: true }).click();
     await page.getByRole('heading', { name: 'Answers', exact: true, level: 1 }).waitFor();
     assert.equal(await page.locator('dialog:modal').count(), 0);
     await page.getByRole('searchbox', { name: 'Find answers', exact: true }).fill('interaction works');
     await clickCompanionNav(page, 'Jobs');
-    await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+    await page.getByRole('button', { name: /Pending regression role/ }).click();
+    const reopenedJob = page.locator('dialog.job-drawer');
+    await reopenedJob.getByRole('button', { name: 'Edit job', exact: true }).click();
+    await reopenedJob.locator('[name="notes"]').fill('Discard when returning to the earlier entry for this same job');
+    const secondJobPosition = await page.evaluate(() => history.state.companion.position);
+    assert.ok(secondJobPosition > firstJobPosition);
+    let savedJobDiscard;
+    page.once('dialog', prompt => { savedJobDiscard = prompt.message(); return prompt.accept(); });
+    await page.evaluate(delta => history.go(delta), firstJobPosition - secondJobPosition);
+    await page.waitForFunction(position => history.state?.companion?.position === position, firstJobPosition);
+    await reopenedJob.getByRole('button', { name: 'Edit job', exact: true }).waitFor();
+    assert.equal(savedJobDiscard, 'Discard unsaved changes?');
+    assert.equal(await reopenedJob.locator('[name="notes"]').count(), 0);
+    await jobDetailBack(reopenedJob).click();
+    await reopenedJob.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('dialog:modal').count(), 0);
 
     await clickCompanionNav(page, 'Resumes');

@@ -29,7 +29,7 @@ export function ResumeFacts({ client, resume, dirtyChanged, statusChanged, focus
   const dirty = invalid || version !== null && draft !== null && serialize(draft) !== serialize(version.facts);
   const local = useRef({ version, dirty });
   local.current = { version, dirty };
-  useEffect(() => { dirtyChanged(dirty, busy || loading); }, [dirty, busy, loading, dirtyChanged]);
+  useEffect(() => { dirtyChanged(dirty, busy); }, [dirty, busy, dirtyChanged]);
   useEffect(() => () => { action.current?.abort(); dirtyChanged(false, false); }, [dirtyChanged]);
   const path = `/api/resume-facts/${encodeURIComponent(resume.id)}`;
   useEffect(() => {

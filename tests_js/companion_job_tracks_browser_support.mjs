@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { clickCompanionNav, jobDetailBack } from './workspace_companion_nav_support.mjs';
 import { coverLetterReplay } from './cover_letter_browser_support.mjs';
 
 const aiLetterText = 'Dear Hiring Team,\n\nI build reliable AI tools for fictional research teams.\n\nRegards,\nFictional Applicant';
@@ -233,6 +233,11 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   }
   await createTrack('Principal Engineering', 'Principal Engineer', '11:00', true);
   await page.setViewportSize({ width: 390, height: 844 });
+  await panel.getByText('Cover letter library', { exact: true }).click();
+  const phonePicker = await letterPicker.boundingBox();
+  assert.ok(phonePicker && phonePicker.height >= 44);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await panel.getByText('Cover letter library', { exact: true }).click();
   const previousRefresh = await holdResponse(page, '**/api/job-tracks');
   await panel.getByRole('button', { name: 'Refresh tracks', exact: true }).click();
   try {
@@ -248,7 +253,6 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   assert.equal(await selector.locator('option:checked').textContent(), 'Consulting');
   assert.equal(await panel.getByRole('button', { name: 'Create track', exact: true }).count(), 0);
   assert.equal(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
-  await page.setViewportSize({ width: 1180, height: 900 });
   const configuration = await call('track-list');
   const engineering = configuration.tracks.find(track => track.name === 'Principal Engineering');
   const consulting = configuration.tracks.find(track => track.name === 'Consulting');
@@ -294,6 +298,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   const jobs = page.getByRole('region', { name: 'Jobs', exact: true });
   const trackFilter = jobs.getByRole('combobox', { name: 'Job track', exact: true });
+  await jobs.getByRole('button', { name: 'Filters', exact: true }).click();
   await trackFilter.selectOption(consulting.id);
   const consultJob = page.getByRole('button', { name: /^Engineering Consultant, Synthetic/ });
   await consultJob.waitFor();
@@ -304,7 +309,8 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   const guided = (await call('job-list', undefined, '--track-id', consulting.id)).find(job => job.company === 'Guided Fixture');
   await assert.rejects(call('track-approve', undefined, '--id', guided.id, '--expected-revision', String(guided.revision)),
     /job requires guided preparation/);
-  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await clickCompanionNav(page, 'Needs Attention');
   const attention = page.getByRole('region', { name: 'Needs Attention', exact: true });
   await attention.getByRole('combobox', { name: 'Job track', exact: true }).selectOption(consulting.id);
@@ -315,11 +321,18 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await attention.getByRole('combobox', { name: 'Job track', exact: true }).selectOption(consulting.id);
   await attention.getByRole('heading', { name: 'Scheduled preparation approvals' }).waitFor();
   assert.equal(await attention.getByRole('button', { name: /Guided Fixture/ }).count(), 0);
-  await attention.getByRole('button', { name: 'Engineering Consultant · Synthetic · Consulting', exact: true }).click();
+  const approvalRow = attention.getByRole('button', { name: 'Engineering Consultant · Synthetic · Consulting', exact: true });
+  await approvalRow.click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-workspace-focus')?.startsWith('attention-approval:'));
+  assert.ok(await approvalRow.evaluate(button => document.activeElement === button), 'Back did not restore focus to the approval');
+  await approvalRow.click();
   await approveSelectedJob(page);
   const consultJobRecord = (await call('job-list', undefined, '--track-id', consulting.id)).find(job => job.company === 'Synthetic');
   assert.equal(consultJobRecord.track.decision, 'approved');
-  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   const preparedResume = await prepareApprovedJob(page, installed, consultJobRecord, resumeId, consultingLetter);
   await clickCompanionNav(page, 'Jobs');
   await jobs.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -329,7 +342,8 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await page.getByText('Scheduled preparation resume', { exact: true }).waitFor();
   await page.getByText(`${preparedResume.label} · revision ${preparedResume.revision}`, { exact: true }).waitFor();
   await page.getByText(`${consultingLetter.name} · revision ${consultingLetter.revision}`, { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await clickCompanionNav(page, 'Automation');
   await approvalMode.selectOption('automatic');
   await Promise.all([
@@ -348,7 +362,8 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await page.getByText('Track search criteria changed since this job was found.', { exact: true }).waitFor();
   await approveSelectedJob(page);
   const aiJob = (await call('job-list', undefined, '--track-id', engineering.id)).find(job => job.company === 'Synthetic');
-  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await prepareApprovedJob(page, installed, aiJob, resumeId, aiLetter);
   await clickCompanionNav(page, 'Jobs');
   await jobs.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -356,7 +371,8 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await jobs.getByRole('button', { name: 'Principal Engineer, Synthetic, Awaiting your review', exact: true }).click();
   await handoff.getByText(/Submit on the employer site when you’re ready/).waitFor();
   await page.getByText(`${aiLetter.name} · revision ${aiLetter.revision}`, { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Close job details', exact: true }).click();
+  await jobDetailBack(page.getByRole('dialog')).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   return { tracksCreatedThroughCompanion: true, mobile: true, trackFilters: true, jobApproval: true, trackDraftPreserved: true,
     workspaceSettingsDraftPreserved: true, trackSavedThroughRefreshFailure: true, staleRefreshIgnored: true,
     changedSearchRequiresApproval: true, unsupportedTrackGuidance: true, installedReviewHandoff: true,
