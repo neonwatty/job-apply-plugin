@@ -196,9 +196,22 @@ export async function companionRegressionsBrowser(buildRoot) {
 
     await createJob.click();
     await newJob.locator('[name="notes"]').fill('Discard before going Back to the Jobs list');
+    await newJob.evaluate(drawer => {
+      // Model a user focusing Search as soon as the discarded draft closes.
+      const afterClose = new MutationObserver(() => {
+        if (drawer.open) return;
+        afterClose.disconnect();
+        document.querySelector('.jobs-search input').focus();
+      });
+      afterClose.observe(drawer, { attributes: true, attributeFilter: ['open'] });
+    });
     page.once('dialog', prompt => prompt.accept());
     await page.goBack();
     await newJob.waitFor({state:'hidden'});
+    assert.equal(await searchJobs.evaluate(async search => {
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return document.activeElement === search;
+    }), true, 'History focus restoration preserves focus already moved to Search');
     assert.equal(await searchJobs.inputValue(),'History regression');
     assert.equal(await jobStatus.inputValue(),'saved');
     await searchJobs.clear();
