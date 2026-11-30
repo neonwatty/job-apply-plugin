@@ -18,7 +18,7 @@
     },
     {
       "path": "apps/companion/components/Companion.tsx",
-      "sha256": "34fbfeeb5caca82935083cf97a59effec83bdc77fc0a140e952b1df8dda9af35",
+      "sha256": "c209f31bf747716d417533f9e37caeb1a74276fb0ba4861b52894cbb35c95e85",
       "classification": "unreviewed"
     },
     {
@@ -28,7 +28,7 @@
     },
     {
       "path": "apps/companion/components/Jobs.tsx",
-      "sha256": "84cc44e8bb470602b4cc2ed22f885b990af1a1cccff6758d1d5d2e39dc93232b",
+      "sha256": "e263933875d30bf38702587a01a9a1576db1b77ee3bf82444cffe0f093609f4f",
       "classification": "unreviewed"
     },
     {
@@ -43,7 +43,7 @@
     },
     {
       "path": "apps/companion/components/WorkspaceNavigation.tsx",
-      "sha256": "dea9897da0c0fc535147909f2021fb4cbeffcc35d16bca656aeb95fd9de65ed6",
+      "sha256": "6a47238e7f567cbe3674990d6415b9a096933e3bbaa43ec95b81dd458c8de011",
       "classification": "unreviewed"
     },
     {

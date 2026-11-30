@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { get, int, object, parse, serialize, string } from '../runtime/contracts/workspace/values.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 import { clickCompanionNav, jobDetailBack } from './workspace_companion_nav_support.mjs';
+import { companionJobTracksBrowser } from './companion_job_tracks_browser_support.mjs';
+import { killAttempt } from './native_attempt_support.mjs';
 const execute = promisify(execFile);
 
 /** All data and browser sessions are disposable; never touches an owner Store. */
@@ -18,14 +20,18 @@ export async function companionRegressionsBrowser(buildRoot) {
   try {
     await initializeJobsFixture(root);
     let sequence = 0;
-    async function cli(command, payload, ...args) {
+    async function invoke(argv, payload) {
       const input = join(fixture.root, `regression-${sequence++}.json`);
       const inputArgs = payload === undefined ? [] : ['--input', input];
       if (payload !== undefined) await writeFile(input, payload, { mode: 0o600 });
-      const result = await execute(process.execPath, [join(buildRoot, 'runtime/cli/native-jobs.js'),
-        '--root', root, '--native-lock', fixture.receipt.artifact, command, ...inputArgs, ...args], { env: { PATH: '' } });
+      const result = await execute(process.execPath, [...argv, ...inputArgs], { env: { PATH: '' }, timeout: 15_000 });
       return result.stdout;
     }
+    const cli = (command, payload, ...args) => invoke([join(buildRoot, 'runtime/cli/native-jobs.js'),
+      '--root', root, '--native-lock', fixture.receipt.artifact, command, ...args], payload);
+    const installed = async (surface, command, payload, ...args) => JSON.parse(await invoke([
+      join(buildRoot, 'apps/companion/command.mjs'), surface, '--root', root, command, ...args,
+    ], JSON.stringify(payload)));
     await cli('job-create', JSON.stringify({ id: 'pending-regression', url: 'https://example.invalid/regression', role: 'Pending regression role' }));
     const jobsPath = join(root, 'jobs.json'), jobs = JSON.parse(await readFile(jobsPath, 'utf8'));
     jobs.jobs['pending-regression'].status = 'needs_info';
@@ -36,8 +42,8 @@ export async function companionRegressionsBrowser(buildRoot) {
       pendingFields: [{ reference, answerKey: 'fixture-answer', question: 'Synthetic pending?', state: 'missing' }],
       blockers: [{ type: 'information', code: 'answer-required', reference }],
     }), { mode: 0o600 });
-    const resumeFile = join(fixture.root, 'facts.txt');
-    await writeFile(resumeFile, 'Synthetic resume regression fixture');
+    const resumeFile = join(fixture.root, 'facts.pdf');
+    await copyFile(new URL('../qa/scenarios/ashby-complete-profile/synthetic-resume.pdf', import.meta.url), resumeFile);
     const resume = JSON.parse(await cli('resume-import', JSON.stringify({ id: 'facts-regression', label: 'Fact regression resume' }), '--path', resumeFile));
     const facts = '{"summary":"Before","skills":[["TypeScript"]],"linkedInUrl":"linkedin.com/in/synthetic","identifier":9007199254740993,"ratio":1.0,"nested":{"exact":9007199254740995}}';
     const request = JSON.parse(await cli('resume-extraction-request-create', undefined,
@@ -74,6 +80,11 @@ export async function companionRegressionsBrowser(buildRoot) {
 
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
+    const phone = page.getByRole('navigation', { name: 'Mobile workspace sections', exact: true });
+    assert.deepEqual(await phone.getByRole('button').evaluateAll(buttons => buttons.map(button =>
+      button.getAttribute('aria-label') ?? button.textContent.trim())), ['Overview', 'Needs Attention', 'Jobs', 'More']);
+    await clickCompanionNav(page, 'Overview');
+    assert.equal(await phone.getByRole('button', { name: 'Overview', exact: true }).getAttribute('aria-current'), 'page');
     await clickCompanionNav(page, 'More');
     const more = page.getByRole('navigation', { name: 'More workspace sections', exact: true });
     const settings = more.getByRole('button', { name: 'Settings', exact: true });
@@ -177,13 +188,25 @@ export async function companionRegressionsBrowser(buildRoot) {
     // A cached Jobs page must release its top-layer modal when it navigates to Answers.
     await clickCompanionNav(page, 'Jobs');
     await page.getByRole('button', { name: /Pending regression role/ }).click();
+    const firstJobPosition = await page.evaluate(() => history.state.companion.position);
     await page.getByRole('button', { name: 'Open Answers', exact: true }).click();
     await page.getByRole('heading', { name: 'Answers', exact: true, level: 1 }).waitFor();
     assert.equal(await page.locator('dialog:modal').count(), 0);
     await page.getByRole('searchbox', { name: 'Find answers', exact: true }).fill('interaction works');
-    await page.goBack();
+    await clickCompanionNav(page, 'Jobs');
+    await page.getByRole('button', { name: /Pending regression role/ }).click();
     const reopenedJob = page.locator('dialog.job-drawer');
-    await reopenedJob.getByRole('heading', { name: 'Pending regression role', exact: true }).waitFor();
+    await reopenedJob.getByRole('button', { name: 'Edit job', exact: true }).click();
+    await reopenedJob.locator('[name="notes"]').fill('Discard when returning to the earlier entry for this same job');
+    const secondJobPosition = await page.evaluate(() => history.state.companion.position);
+    assert.ok(secondJobPosition > firstJobPosition);
+    let savedJobDiscard;
+    page.once('dialog', prompt => { savedJobDiscard = prompt.message(); return prompt.accept(); });
+    await page.evaluate(delta => history.go(delta), firstJobPosition - secondJobPosition);
+    await page.waitForFunction(position => history.state?.companion?.position === position, firstJobPosition);
+    await reopenedJob.getByRole('button', { name: 'Edit job', exact: true }).waitFor();
+    assert.equal(savedJobDiscard, 'Discard unsaved changes?');
+    assert.equal(await reopenedJob.locator('[name="notes"]').count(), 0);
     await jobDetailBack(reopenedJob).click();
     await reopenedJob.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('dialog:modal').count(), 0);
@@ -318,12 +341,21 @@ export async function companionRegressionsBrowser(buildRoot) {
     await page.getByRole('button', { name: 'Save facts', exact: true }).click();
     await page.getByText('Facts saved.', { exact: true }).waitFor();
     assert.equal(serialize(get(object(parse(await cli('profile-get')), 'profile'), 'ratio')), '-0.5');
+    const fallbackResumeFile = join(fixture.root, 'track-default.txt');
+    await writeFile(fallbackResumeFile, 'Synthetic fallback resume for tracks');
+    const workspaceResume = JSON.parse(await cli('resume-import', JSON.stringify({
+      id: 'tracks-workspace-default', label: 'Workspace fallback resume', default: true,
+    }), '--path', fallbackResumeFile));
+    const jobTracks = await companionJobTracksBrowser(page, cli, {
+      resumeId: resume.id, defaultResumeLabel: workspaceResume.label, installed,
+    });
     assert.deepEqual(errors, []);
     return { cachedModalNavigation: true, scopedResumeReview: true, savedFactSource: true, metadataRefreshRace: true, factConflict: true,
-      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true };
+      losslessFacts: true, invalidNumberGuard: true, explicitDiscard: true, jobTracks };
   } finally {
     await browser?.close();
     await launcher?.stop();
+    await killAttempt(root);
     await fixture.cleanup();
   }
 }

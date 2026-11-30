@@ -4,9 +4,14 @@ import { emptyObject, ingestFields, safeId, statuses, validateInput, validateJob
 import { copy, get, has, set, object, string, int, integer, text, keys, same, truth, JobsError } from "../contracts/workspace/values.js";
 import type { Document, Value } from "../contracts/workspace/values.js";
 import { mayUpdate, nonempty, origin, protectMigration, stamp } from "./job-provenance.js";
+import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
+import { trackChoices } from './job-tracks.js';
 
 export interface JobsTransaction {
   document: Document;
+  profile: Document;
+  resumes: Document;
+  claimedJobId: string | null;
   requireUnclaimed?(id:string):void;
   requireResume(id: Value): Promise<void>;
   save(document: Document): Promise<void>;
@@ -14,6 +19,32 @@ export interface JobsTransaction {
 export interface JobsRepository {
   transaction<T>(operation: (transaction: JobsTransaction) => Promise<T>): Promise<T>;
 }
+interface ListOptions { status?: string; includeTrashed?: boolean; trashedOnly?: boolean; trackId?: string }
+
+const compareText = (left: string, right: string): number => {
+  const a = [...left], b = [...right];
+  for (let index = 0; index < Math.min(a.length, b.length); index++) {
+    const difference = a[index]!.codePointAt(0)! - b[index]!.codePointAt(0)!;
+    if (difference) return difference;
+  }
+  return a.length - b.length;
+};
+export const compareJobOrder = (a: Document, b: Document): number =>
+  Number((int(get(b, 'priority')) ?? 0n) - (int(get(a, 'priority')) ?? 0n))
+  || compareText(string(get(a, 'createdAt'))!, string(get(b, 'createdAt'))!)
+  || compareText(string(get(a, 'id'))!, string(get(b, 'id'))!);
+
+function listRecords(document: Document, options: ListOptions): Document[] {
+  return object(get(document, 'jobs'), 'jobs.jobs').entries().map(([, value]) => object(value, 'job record'))
+    .filter(record => {
+      const deleted = get(record, 'deletedAt') !== null;
+      return (options.includeTrashed || options.trashedOnly || !deleted) && (!options.trashedOnly || deleted)
+        && (options.status === undefined || string(get(record, 'status')) === options.status)
+        && (options.trackId === undefined || (has(record, 'track') &&
+          string(get(object(get(record, 'track'), 'job track assignment'), 'id')) === options.trackId));
+    }).sort(compareJobOrder);
+}
+
 export class JobsService {
   constructor(readonly repository: JobsRepository,
     private readonly now = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
@@ -60,25 +91,17 @@ export class JobsService {
     });
   }
 
-  async list(options: { status?: string; includeTrashed?: boolean; trashedOnly?: boolean } = {}): Promise<Document[]> {
+  async list(options: ListOptions = {}): Promise<Document[]> {
     if (options.status !== undefined && !statuses.has(options.status)) throw new JobsError("job status is unsupported");
-    return this.repository.transaction(async ({ document }) => {
-      const jobs = object(get(document, "jobs"), "jobs.jobs").entries().map(([, value]) => object(value, "job record"));
-      const compareText = (left: string, right: string): number => {
-        const a = [...left], b = [...right];
-        for (let index = 0; index < Math.min(a.length, b.length); index++) {
-          const difference = a[index]!.codePointAt(0)! - b[index]!.codePointAt(0)!;
-          if (difference) return difference;
-        }
-        return a.length - b.length;
-      };
-      return jobs.filter(record => {
-        const deleted = get(record, "deletedAt") !== null;
-        return (options.includeTrashed || options.trashedOnly || !deleted) && (!options.trashedOnly || deleted)
-          && (options.status === undefined || string(get(record, "status")) === options.status);
-      }).sort((a, b) => Number((int(get(b, "priority")) ?? 0n) - (int(get(a, "priority")) ?? 0n))
-        || compareText(string(get(a, "createdAt"))!, string(get(b, "createdAt"))!)
-        || compareText(string(get(a, "id"))!, string(get(b, "id"))!));
+    return this.repository.transaction(async ({ document }) => listRecords(document, options));
+  }
+
+  workspace(): Promise<Document> {
+    return this.repository.transaction(async ({ document, profile }) => {
+      const state = set(emptyObject(), 'jobs', listRecords(document, {}));
+      const tracks = trackChoices(document, profile);
+      if (tracks !== null) set(state, 'jobTracks', tracks);
+      return set(state, 'applicationRun', activeApplicationRun(document));
     });
   }
 

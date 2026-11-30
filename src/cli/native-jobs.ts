@@ -34,6 +34,8 @@ import { createNativeStoreBootstrap } from '../store/native-store-bootstrap.js';
 import { withStoreBootstrapLock } from './native-store-bootstrap-lock.js';
 import { activateWindowsStoreScoped, canonicalWindowsRoot, UnrecognizedStoreError } from '../store/windows-activation.js';
 import { resolvePackagedNativeLock } from '../package/native-lock-artifact.js';
+import { coverLetterRequestMaxBytes } from '../contracts/workspace/cover-letters.js';
+import { jobTrackCommands, runJobTrackCommand } from './native-job-tracks.js';
 
 function resolveStoreRoot(configured = process.env.JOB_APPLY_STORE_DIR): string {
   const expanded = configured === '~' || configured?.startsWith('~/')
@@ -50,7 +52,7 @@ async function nativeLock(options: Map<string, string>): Promise<string> {
 
 const directCommandFields: Record<string, string[]> = {
   'fixture-init': [], 'job-create': ['--input', '--origin'], 'job-get': ['--id', '--include-trashed'],
-  'job-list': ['--status', '--include-trashed', '--trashed-only'],
+  'job-list': ['--status', '--include-trashed', '--trashed-only', '--track-id'],
   'job-update': ['--id', '--input', '--expected-revision', '--origin'],
   'resume-import': ['--input', '--path'], 'resume-get': ['--id', '--include-trashed'],
   'resume-list': ['--include-trashed', '--trashed-only'], 'resume-update': ['--id', '--input', '--expected-revision'],
@@ -65,7 +67,7 @@ export const nativeJobsCommandFamilies: Array<{ owner: string; fields: Record<st
   { owner: 'job-transition', fields: jobTransitionCommands }, { owner: 'projections', fields: projectionCommands },
   { owner: 'claims', fields: claimCommands }, { owner: 'pending-answers', fields: pendingAnswerCommands },
   { owner: 'profile', fields: profileCommands }, { owner: 'answers', fields: answerCommands },
-  { owner: 'extractions', fields: extractionCommands },
+  { owner: 'extractions', fields: extractionCommands }, { owner: 'job-tracks', fields: jobTrackCommands },
   { owner: 'automation', fields: nativeAutomationCommandFields },
   { owner: 'store-state', fields: nativeStoreStateCommandFields },
   { owner: 'authority', fields: nativeAuthorityCommands },
@@ -167,6 +169,7 @@ export const storeRequiredOptions: Record<string, string[]> = {
   'application-authority-pause': ['--expected-revision'],
   'application-authority-resume': ['--expected-revision'],
   'application-authority-stop': ['--expected-revision'],
+  ...jobTrackCommands,
 };
 
 const booleanOptions = new Set([
@@ -267,7 +270,8 @@ export async function runJobsCli(args: string[], input: (limit?: number) => Prom
       // escaping and formatting overhead while keeping stdin bounded.
       // Bulk upsert accepts the same input domain through stdin and files, as Python does.
       const limit = (Object.hasOwn(jobUpsertCommands, command!) || Object.hasOwn(taskIntakeCommands, command!)) ? Infinity
-        : ["resume-proposal-create", "resume-extraction-request-complete", "resume-extraction-request-complete-scoped", "resume-facts-draft"].includes(command!) ? 2 * 1024 * 1024 : 65536;
+        : ["resume-proposal-create", "resume-extraction-request-complete", "resume-extraction-request-complete-scoped", "resume-facts-draft"].includes(command!) ? 2 * 1024 * 1024
+          : command === 'cover-letter-create' || command === 'cover-letter-update' ? coverLetterRequestMaxBytes : 65536;
       return parse(file === "-" ? await input(limit) : decodeInput(await readFile(file)));
     };
     const leafArgs = [...options.entries()].filter(([key]) => !['--root', '--native-lock', '--legacy-profile'].includes(key))
@@ -299,6 +303,7 @@ export async function runJobsCli(args: string[], input: (limit?: number) => Prom
     if (Object.hasOwn(profileCommands, command!)) return serialize(await runProfileCommand(command!, repository, options, payload));
     if (Object.hasOwn(answerCommands, command!)) return serialize(await runAnswerCommand(command!, repository, options, payload));
     if (Object.hasOwn(extractionCommands, command!)) return serialize(await runExtractionCommand(command!, repository, options, payload));
+    if (Object.hasOwn(jobTrackCommands, command!)) return serialize(await runJobTrackCommand(command!, repository, options, payload));
     if (command === "resume-import") {
       const value = await payload();
       const selectedPath = options.get("--path");
@@ -316,6 +321,7 @@ export async function runJobsCli(args: string[], input: (limit?: number) => Prom
     if (command === "job-get") return serialize(await service.get(required("--id"), options.has("--include-trashed")));
     if (command === "job-list") return serialize(await service.list({
       ...(options.has("--status") ? { status: options.get("--status")! } : {}),
+      ...(options.has("--track-id") ? { trackId: options.get("--track-id")! } : {}),
       includeTrashed: options.has("--include-trashed"), trashedOnly: options.has("--trashed-only"),
     }));
     const revision = required("--expected-revision");

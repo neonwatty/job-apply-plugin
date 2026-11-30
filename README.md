@@ -133,6 +133,10 @@ Choose Guided, Autofill to Review for one exact job, or Campaign to Review for a
 - **Non-destructive migration**: Imports an existing legacy profile once and leaves the original file untouched
 
 ### Job Search (`job-apply:job-search`)
+
+Use **Automation → Job Tracks** in Companion to save separate search criteria, reusable resumes and weekday schedules. Search and preparation use independent cadences. Jobs has an All Tracks view and each opening is saved only once. The workspace-wide approval choice controls when a clear match becomes eligible for preparation. Ask Job Apply to set up the local Codex host schedule when ready. Scheduled preparation currently supports eligible Ashby jobs and stops at Review or Needs Attention. [Job Tracks setup](skills/job-search/references/job-tracks.md)
+
+Save plain-text cover letters in **Automation → Job Tracks → Cover letter library**. A track can use the workspace default, choose a saved letter, or skip it. Scheduled preparation pastes the approved text into supported cover letter fields and records the version at Review.
 - **Preference-based search**: Searches for the titles, salary range, remote options, and time range you saved
 - **Background-aware search**: Uses approved titles as seeds and demonstrated skills and experience to find relevant roles with different titles while honoring your filters
 - **Source research**: The host researches each source directly or coordinates permitted source workers, and reports partial or unavailable sources

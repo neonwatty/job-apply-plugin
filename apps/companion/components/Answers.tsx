@@ -4,7 +4,7 @@ import { AnswerFields } from './answer-fields';
 import { AnswerCleanup } from './AnswerCleanup';
 import { PendingAnswers } from './PendingAnswers';
 import { DetailDrawer } from './DetailDrawer';
-import { string, get, has, int, object, parse, serialize } from '../../../src/contracts/workspace/values';
+import { string, get, has, int, object, parse, serialize, type Value } from '../../../src/contracts/workspace/values';
 import { answerCreateMutation, newAnswerDraft, answerDraft, answerMutation, answerPath, answerSnapshot, reapplyAnswer } from './answer-model';
 import type { AnswerClient, Document } from './answer-model';
 
@@ -307,6 +307,7 @@ export function Answers({ client, dirtyChanged, consentOnly = false, refreshKey 
           <div><dt>Status</dt><dd>{string(get(base, 'reviewStatus')) ?? 'Unknown'}</dd></div>
           <div><dt>Value</dt><dd>{get(base, 'valueRedacted') === true ? 'Sensitive value hidden' : get(base, 'hasValue') === true ? 'Value retained' : 'No retained value'}</dd></div>
           <div><dt>Scope</dt><dd>{get(base, 'scope') && object(get(base, 'scope'), 'scope').size ? 'Saved for the selected scope' : 'General'}</dd></div>
+          {has(base, 'trackNames') && <div><dt>Seen in job tracks</dt><dd>{(get(base, 'trackNames') as Value[]).map(string).join(', ')}</dd></div>}
           {get(base, 'consentIntent') && <div><dt>Purpose</dt><dd>{string(get(object(get(base, 'consentIntent'), 'intent'), 'purpose')) ?? 'Not set'}</dd></div>}
         </dl></div>
         <div className="detail-drawer-actions"><button className="primary" type="button" disabled={busy || Boolean(latest)} onClick={() => setEditing(true)}>Edit {consentOnly ? 'default' : 'answer'}</button></div>

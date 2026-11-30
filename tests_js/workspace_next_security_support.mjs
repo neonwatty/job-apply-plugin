@@ -23,7 +23,8 @@ export async function nextSecurity({ referenceParity = true } = {}) {
             'browser-native-extractions-surfaces.json', 'browser-native-projections-surfaces.json',
             'browser-native-job-transitions-surfaces.json', 'browser-native-automation-surfaces.json',
             'browser-react-trash-surfaces.json', 'resume-scoped-facts-surfaces.json',
-            'browser-agent-model-preferences-surfaces.json', 'browser-submission-lab-surfaces.json'];
+            'browser-agent-model-preferences-surfaces.json', 'browser-submission-lab-surfaces.json',
+            'browser-job-tracks-surfaces.json'];
         const surfaces = (await Promise.all(catalogs.map(async name =>
             JSON.parse(await readFile(join(root, 'config/migration', name), 'utf8')).surfaces))).flat();
         assert.deepEqual(checkBrowserBindings(discoverNextBrowserExports(components), surfaces), []);
@@ -77,7 +78,9 @@ export async function nextSecurity({ referenceParity = true } = {}) {
                 compilerOptions: {
                     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022,
                 }
-            }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"');
+            }).outputText.replace(/from "\.\/(config|routes|assets)"/g, 'from "./$1.mjs"')
+              .replace('../../../src/contracts/workspace/cover-letters',
+                new URL('../runtime/contracts/workspace/cover-letters.js', import.meta.url).href);
             await writeFile(join(temporary, `${name}.mjs`), output);
         }
         const { localConfig, validToken } = await import(pathToFileURL(join(temporary, 'config.mjs')));

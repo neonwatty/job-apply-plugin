@@ -1,18 +1,21 @@
 import { PythonObject } from '../../../src/contracts/python-object';
 import { PythonText } from '../../../src/contracts/python-text';
-import { integer, parse, serialize, text, type Value } from '../../../src/contracts/workspace/values';
+import { integer, parse, serialize, string, text, type Value } from '../../../src/contracts/workspace/values';
 
 const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
 const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
 
-function plain(value: Value, exactInteger = false): unknown {
+function plain(value: Value, exactInteger = false, jobTrackAssignment = false): unknown {
     if (value instanceof PythonText)
         return value.codePoints.map(point => String.fromCodePoint(point)).join('');
     if (value instanceof PythonObject) {
         const canonicalJob = ['id', 'url', 'status', 'revision'].every(key => value.has(text(key)));
+        const coverLetter = string(value.get(text('id')) ?? null)?.startsWith('letter-') === true
+            && value.has(text('name')) && value.has(text('revision'));
         return Object.fromEntries(value.entries().map(([key, item]) => {
             const name = String(plain(key));
-            return [name, plain(item, canonicalJob && name === 'revision')];
+            return [name, plain(item, (canonicalJob || jobTrackAssignment || coverLetter) && name === 'revision',
+                canonicalJob && name === 'track')];
         }));
     }
     if (Array.isArray(value)) return value.map(item => plain(item));
@@ -86,6 +89,7 @@ export type WorkspaceState = {
     jobs: Job[];
     resumes: Resume[];
     applicationRun: ApplicationRun | null;
+    jobTracks?: { requireApproval: boolean; tracks: { id: string; name: string; searchDigest: string }[] };
 };
 export type ApplicationRun = {
     runId: string;
@@ -152,7 +156,12 @@ export function workspaceState(value: unknown): WorkspaceState {
             return {
                 id: value.id, label: typeof value.label === 'string' ? value.label : value.id, default: value.default === true
             };
-        }), applicationRun
+        }), applicationRun,
+        ...(object(value.jobTracks) && Array.isArray(value.jobTracks.tracks) ? { jobTracks: {
+            requireApproval: value.jobTracks.requireApproval !== false,
+            tracks: value.jobTracks.tracks.flatMap(track => object(track) && typeof track.id === 'string' && typeof track.name === 'string'
+                && typeof track.searchDigest === 'string' ? [{ id: track.id, name: track.name, searchDigest: track.searchDigest }] : []),
+        }} : {})
     };
 }
 export function resume(value: unknown): ResumeRecord {

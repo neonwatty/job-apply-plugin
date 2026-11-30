@@ -44,7 +44,7 @@ export function JobHandoff({job, activity, children}: {
     <h3 id={titleId}>{title}</h3>
     {checked && review ? <>
       <p>The agent reported that required fields were complete and stopped before submission.</p>
-      <p>Return to your application tab to review the draft. {data?.submitAfterApproval
+      <p>Return to your application tab to review the draft. {data?.submitAfterApproval && !job.trackPreparation
         ? 'Submit it yourself or approve this reviewed application in chat for the agent to submit.'
         : 'Submit on the employer site when you’re ready.'}</p>
       <details open>

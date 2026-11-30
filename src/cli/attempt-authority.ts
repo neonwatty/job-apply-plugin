@@ -2,6 +2,7 @@ import type { ClaimsService } from '../workspace-core/claims.js';
 import { get, has, int, keys, object, set, string, text, type Document, type Value } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess, type AttemptLiveRequest, type AttemptResponse, type AttemptRestartRequest, type AttemptStartRequest } from './attempt-protocol.js';
 import type { ApplicationAuthorityService } from '../workspace-core/application-authority.js';
+import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
 
 interface AttemptTimers {
   every(callback: () => Promise<void>, milliseconds: number): unknown;
@@ -32,6 +33,8 @@ export class AttemptAuthority {
   #token: Value = null;
   #jobId: string | null = null;
   #revision: bigint | null = null;
+  #trackRunId: string | undefined;
+  #coverLetterPasteGranted = false;
   #closed = false;
   #pending = Promise.resolve();
   constructor(service: ClaimsService, options: AuthorityOptions = {}, private readonly application?: ApplicationAuthorityService) {
@@ -47,17 +50,23 @@ export class AttemptAuthority {
     return this.#serial(async () => {
       if (this.#closed || this.#jobId !== null) throw new Error('attempt already acquired');
       const command = string(get(request, 'command'));
-      exact(request, ['command', 'id', 'owner', 'expectedRevision', ...(command === 'restart-review' ? ['ownerConfirmedNotSubmitted'] : [])]);
+      const scheduled = command === 'start' && has(request, 'trackRunId');
+      exact(request, ['command', 'id', 'owner', 'expectedRevision', ...(command === 'restart-review' ? ['ownerConfirmedNotSubmitted'] : []),
+        ...(scheduled ? ['trackRunId'] : [])]);
       const id = string(get(request, 'id')), revision = int(get(request, 'expectedRevision'));
       if (!id || revision === null || !['start', 'restart-review'].includes(command ?? '')) throw new Error('invalid request');
+      const trackRunId = scheduled ? string(get(request, 'trackRunId')) : null;
+      if (scheduled && !/^track-run-[0-9a-f-]{36}$/u.test(trackRunId ?? '')) throw new Error('invalid request');
       const acquired = object(command === 'start'
-        ? await this.#service.acquire(id, get(request, 'owner'), revision)
+        ? await this.#service.acquire(id, get(request, 'owner'), revision, trackRunId ?? undefined)
         : await this.#service.restart(id, get(request, 'owner'), revision, get(request, 'ownerConfirmedNotSubmitted') === true), 'acquisition');
+      this.#trackRunId = trackRunId ?? undefined;
       this.#jobId = id; this.#token = get(acquired, 'token');
       this.#revision = int(get(object(get(acquired, 'job'), 'job'), 'revision'));
       const attempt = attemptDocument({});
       set(attempt, 'job', projection(get(acquired, 'job'), ['id', 'revision', 'url']));
       set(attempt, 'resume', projection(get(acquired, 'resume'), ['id', 'revision', 'contentRevision', 'digest', 'path']));
+      if (has(acquired, 'coverLetter')) set(attempt, 'coverLetter', get(acquired, 'coverLetter'));
       this.#timer = this.#timers.every(async () => {
         try { await this.#serial(() => this.#heartbeat()); }
         catch { await this.close(); this.#options.onHeartbeatFailure?.(); }
@@ -94,7 +103,11 @@ export class AttemptAuthority {
         if (incoming.size !== 5) throw new Error('invalid request');
         set(evaluation, 'jobId', text(this.#jobId!)); set(evaluation, 'claimToken', this.#token);
         const response = attemptSuccess('authority_evaluated');
-        set(response, 'decision', await this.application.evaluate(evaluation));
+        const decision = await this.application.evaluate(evaluation, this.#trackRunId);
+        const operations = get(decision, 'operations');
+        if (get(decision, 'authorized') === true && Array.isArray(operations)
+          && operations.some(operation => string(operation) === coverLetterPasteOperation)) this.#coverLetterPasteGranted = true;
+        set(response, 'decision', decision);
         return { response, complete: false };
       }
       if (command === 'handoff') {
@@ -102,7 +115,8 @@ export class AttemptAuthority {
         const status = string(get(request, 'status'));
         if (!['needs_info', 'awaiting_review'].includes(status ?? '')) throw new Error('invalid request');
         try {
-          await this.#service.handoff(this.#jobId!, this.#token, status!, object(get(request, 'session'), 'session'), this.#revision!);
+          await this.#service.handoff(this.#jobId!, this.#token, status!, object(get(request, 'session'), 'session'),
+            this.#revision!, this.#trackRunId, this.#coverLetterPasteGranted);
         } catch (error) {
           if (error instanceof Error && error.message === 'job revision conflict') {
             await this.close(); this.#options.onHeartbeatFailure?.();

@@ -64,7 +64,8 @@ function projectTrash(tx) {
         const result = item(record, 'answer', 'key', label(record, ['question'], key));
         for (const field of ['state', 'reviewStatus'])
             set(result, field, get(record, field));
-        set(result, 'blockerCounts', counts(references.get(key) ?? { sessions: 0n, history: 0n }));
+        const reference = references.get(key);
+        set(result, 'blockerCounts', counts({ sessions: reference?.sessions ?? 0n, history: reference?.history ?? 0n }));
         items.push(result);
     }
     items.sort((a, b) => {

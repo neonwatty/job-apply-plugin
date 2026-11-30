@@ -10,6 +10,7 @@ import { JobHandoff } from './JobHandoff';
 import { activityProjection, attentionGuidance, attentionProjection, attentionReasons } from './projection-model';
 import { useProjection } from './projection-view';
 import { JobTransitions } from './JobTransitions';
+import { jobTrack, TrackApproval } from './JobTracks';
 
 function jobStatusLabel(status: string) {
     if (status === 'ready') return 'Ready for agent';
@@ -17,12 +18,12 @@ function jobStatusLabel(status: string) {
     return status.replaceAll('_', ' ');
 }
 
-export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = false, showHandoff = false, creationReset, requestedJob, backLabel, openJob, prepareNewJob, closeJob, navigationBusyChanged, openAnswers, workspaceChanged, refreshKey = 0 }: {
+export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = false, showHandoff = false, editorReset, requestedJob, backLabel, openJob, prepareNewJob, closeJob, navigationBusyChanged, openAnswers, workspaceChanged, refreshKey = 0 }: {
     client: Client;
     active?: boolean;
     claimsEnabled?: boolean;
     showHandoff?: boolean;
-    creationReset: number;
+    editorReset: number;
     requestedJob?: { id: string; revision: bigint } | null;
     backLabel: string;
     openJob: (id:string) => boolean;
@@ -45,6 +46,7 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
     const [query, setQuery] = useState('');
     const [status, setStatus] = useState('');
     const [filtersOpen, setFiltersOpen] = useState(false);
+    const [trackFilter, setTrackFilter] = useState('');
     const [notice, setNotice] = useState('');
     const [editorNotice, setEditorNotice] = useState('');
     const alive = useRef(false);
@@ -141,10 +143,10 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
         return () => navigationBusyChanged(false);
     }, [active, busy, transitionBusy, navigationBusyChanged]);
     useLayoutEffect(() => {
-        if (!creationReset) return;
-        setEditor(current => current?.selected ? current : null);
+        if (!editorReset) return;
+        setEditor(null);
         setError('');
-    }, [creationReset]);
+    }, [editorReset]);
     useEffect(() => {
         if (!requestedJob) {
             if (editor?.selected) setEditor(null);
@@ -204,7 +206,7 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                 ? await client.update(current.selected.id, current.selected.revision, current.fields, controller.signal)
                 : await client.create(current.fields, controller.signal);
             if (!alive.current || version !== generation.current) return;
-            setData(previous => ({ resumes: previous?.resumes ?? [], applicationRun: previous?.applicationRun ?? null, jobs:
+            setData(previous => ({ ...previous, resumes: previous?.resumes ?? [], applicationRun: previous?.applicationRun ?? null, jobs:
                 previous?.jobs.some(job => job.id === saved.id)
                     ? previous.jobs.map(job => job.id === saved.id ? saved : job)
                     : [saved, ...(previous?.jobs ?? [])] }));
@@ -242,7 +244,11 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
         }
     }
     const visible = new Set(filterJobs(allJobs, query, status));
-    const jobs = allJobs.filter(job => visible.has(job));
+    const tracks = data?.jobTracks?.tracks ?? [];
+    const trackName = (job: Job) => tracks.find(track => track.id === jobTrack(job)?.id)?.name;
+    const selectedTrack = selectedJob && tracks.find(track => track.id === jobTrack(selectedJob)?.id);
+    const activeFilterLabel = status ? jobStatusLabel(status) : tracks.find(track => track.id === trackFilter)?.name;
+    const jobs = allJobs.filter(job => visible.has(job) && (!trackFilter || jobTrack(job)?.id === trackFilter));
     const run = data?.applicationRun ?? null;
     const runQueue = new Set(run?.queueVersions.at(-1)?.jobIds ?? []);
     const runResume = data?.resumes.find(resume => resume.id === run?.selection.resumeId);
@@ -251,25 +257,27 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
     const reviewRecordUnavailable = activity.loading || Boolean(selectedJob && activity.data
         && (activity.data.job.revision > selectedJob.revision
             || activity.data.job.revision === selectedJob.revision && activity.data.claim.state !== 'none'));
-    const transitions = editor && selectedJob && <JobTransitions key={selectedJob.id} client={client} job={selectedJob}
+    function acknowledgeJob(job: Job) {
+        refreshRequest.current?.abort();
+        listGeneration.current++;
+        setData(current => current ? { ...current, jobs: current.jobs.map(item => item.id === job.id ? job : item) } : current);
+        setEditor(current => current?.selected?.id === job.id ? openEditor(job) : current);
+        setError('');
+        void workspaceChanged?.();
+        void refresh();
+    }
+    const transitions = editor && selectedJob && <JobTransitions key={`status-${selectedJob.id}`} client={client} job={selectedJob}
         outcome={closingOutcome} onOutcomeChanged={setClosingOutcome}
         runSetup={run ? runQueue.has(selectedJob.id) ? undefined : 'add-job' : 'start-run'}
         recordInHandoff={awaitingReview && !editor.latest && !editor.missing}
         verifySubmission={activity.data?.job.revision === selectedJob.revision && Boolean(activity.data.submission)}
         disabled={busy || loading || Boolean(editor.dirty.size) || Boolean(editor.latest) || editor.missing || (awaitingReview && reviewRecordUnavailable)}
         onBusyChanged={setTransitionBusy} onChanged={job => {
-            // The write is acknowledged: replace the clean editor before a background read.
-            refreshRequest.current?.abort();
-            listGeneration.current++;
-            setData(current => current ? {...current,jobs:current.jobs.map(item=>item.id===job.id?job:item)} : current);
-            setEditor(openEditor(job));
-            setError('');
+            acknowledgeJob(job);
             if (awaitingReview) setEditorNotice(job.status === 'applied' ? 'Submission recorded in Companion.' : 'Job closed in Companion.');
             else setEditorNotice('');
-            void workspaceChanged?.();
-            void refresh();
         }} />;
-    const activityPanel = selectedJob && <JobActivity key={selectedJob.id} activity={activity} jobId={selectedJob.id} openAnswers={openAnswers} />;
+    const activityPanel = selectedJob && <JobActivity key={`activity-${selectedJob.id}`} activity={activity} jobId={selectedJob.id} openAnswers={openAnswers} />;
     return <section className="jobs-workspace" aria-labelledby="jobs-workspace-title">
         <header className="workspace-hero">
             <div className="workspace-hero-copy">
@@ -297,8 +305,10 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                     <label className="jobs-search"><span className="visually-hidden">Search jobs</span>
                         <input type="search" placeholder="Search jobs" value={query} onChange={e => setQuery(e.target.value)} />
                     </label>
-                    <button type="button" className="jobs-filter-toggle" aria-expanded={filtersOpen} aria-controls="jobs-status-filter" aria-label={status ? `Filters: ${jobStatusLabel(status)}` : 'Filters'}
-                        onClick={()=>setFiltersOpen(open=>!open)}>{status ? jobStatusLabel(status) : 'Filters'}
+                    <button type="button" className="jobs-filter-toggle" aria-expanded={filtersOpen}
+                        aria-controls={tracks.length ? 'jobs-status-filter jobs-track-filter' : 'jobs-status-filter'}
+                        aria-label={activeFilterLabel ? `Filters: ${activeFilterLabel}` : 'Filters'}
+                        onClick={()=>setFiltersOpen(open=>!open)}>{activeFilterLabel ?? 'Filters'}
                     </button>
                     <label id="jobs-status-filter" className="jobs-status-filter" data-expanded={filtersOpen}>Status
                         <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>
@@ -307,6 +317,12 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                                 <option key={value} value={value}>{jobStatusLabel(value)}</option>)}
                         </select>
                     </label>
+                    {tracks.length > 0 && <label id="jobs-track-filter" className="jobs-status-filter" data-expanded={filtersOpen}>Job track
+                        <select aria-label="Job track" value={trackFilter} onChange={e => setTrackFilter(e.target.value)}>
+                            <option value="">All tracks</option>
+                            {tracks.map(track => <option value={track.id} key={track.id}>{track.name}</option>)}
+                        </select>
+                    </label>}
                 </div>}
             </div>
             <p className="workspace-status" role="status">{loading ? (data ? 'Refreshing jobs…' : 'Loading jobs…') : notice}</p>
@@ -331,6 +347,7 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                         <span className="company-mark" aria-hidden="true">{company.trim().charAt(0).toUpperCase() || '?'}</span>
                         <span className="job-identity">
                             <strong>{role}</strong><span>{company}</span>
+                            {trackName(job) && <small>{trackName(job)}</small>}
                             {needsConfirmation && <small className="job-confirmation">{attentionReasons.pending_live_reconfirmation}</small>}
                         </span>
                         <span className="job-location">{location}</span>
@@ -342,7 +359,7 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                 })}
             </div>
             {data && !loading && !loadError && !jobs.length && <div className="workspace-empty">
-                {allJobs.length ? <><strong>No jobs match these filters.</strong><button className="text-action" onClick={() => { setQuery(''); setStatus(''); }}>Clear filters</button></>
+                {allJobs.length ? <><strong>No jobs match these filters.</strong><button className="text-action" onClick={() => { setQuery(''); setStatus(''); setTrackFilter(''); }}>Clear filters</button></>
                     : <strong>No jobs saved yet.</strong>}
             </div>}
         </div>
@@ -384,6 +401,9 @@ export function Jobs({ client, dirtyChanged, active = true, claimsEnabled = fals
                     setError('');
                 }
             }} >
+            {selectedJob && selectedTrack && <TrackApproval client={client} job={selectedJob} name={selectedTrack.name} searchDigest={selectedTrack.searchDigest}
+                requireApproval={data?.jobTracks?.requireApproval ?? true} disabled={Boolean(editor.dirty.size || editor.latest || editor.missing || busy || transitionBusy)}
+                onChanged={acknowledgeJob} onBusyChanged={setTransitionBusy} />}
             {(!awaitingReview || editor.latest || editor.missing) && transitions}
             {awaitingReview ? <details className="job-activity-details">
                 <summary>Full job activity</summary>{activityPanel}

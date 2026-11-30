@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "files": [
     {
+      "path": "source-catalog-job-tracks.json",
+      "sha256": "4524cbab60290b664ac4fd9adab067320b6657658878f411b8016f86db3df8ed"
+    },
+    {
+      "path": "browser-job-tracks-surfaces.json",
+      "sha256": "9db24bfed58a1530aca3cba5aa70e8684ff6fed3af1c1b85e11d11caabb088d6"
+    },
+    {
       "path": "browser-submission-lab-surfaces.json",
       "sha256": "9694e9cb1fa6231e2601044c794abec18ea6a7dacbab822ba2f9e5418f3e8302"
     },
@@ -395,7 +403,7 @@
     },
     {
       "path": "source-catalog-g02-next.json",
-      "sha256": "c356949e2fbbb9d6ec9c3d791a506912aa51de8652175a23fe814eff70ba0b9e"
+      "sha256": "fb04308389ae17f753e93da97e57184d19898884cdcde2cb0aab767ea5654b01"
     },
     {
       "path": "source-catalog-m01.json",

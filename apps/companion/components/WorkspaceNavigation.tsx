@@ -61,7 +61,7 @@ function destinationButton(props: NavigationProps, destination: Destination, var
 
 function WorkspaceGroups(props: NavigationProps & { secondaryOnly?: boolean }) {
     const { nativeWorkspace, submissionLabEnabled, counts, secondaryOnly = false } = props;
-    const pipeline: Destination[] = [{ tab: 'overview', label: 'Overview' }];
+    const pipeline: Destination[] = secondaryOnly ? [] : [{ tab: 'overview', label: 'Overview' }];
     if (!secondaryOnly) {
         pipeline.unshift({ tab: 'jobs', label: 'Jobs' });
         if (nativeWorkspace) pipeline.unshift({ tab: 'attention', label: 'Needs Attention', count: counts.attention });
@@ -81,7 +81,7 @@ function WorkspaceGroups(props: NavigationProps & { secondaryOnly?: boolean }) {
         { label: secondaryOnly ? 'Workspace' : 'Pipeline', links: pipeline },
         { label: 'Application data', links: applicationData },
         { label: 'Controls', links: controls },
-    ].map(group => <div className="nav-group" key={group.label} role="group" aria-label={group.label}>
+    ].filter(group => group.links.length > 0).map(group => <div className="nav-group" key={group.label} role="group" aria-label={group.label}>
         <span className="nav-group-label" aria-hidden="true">{group.label}</span>
         <div className="nav-group-links">
             {group.label === 'Controls' && props.showLegacy && <a className="nav-link" href={props.legacyHref}
@@ -123,10 +123,11 @@ export function WorkspaceNavigation(props: NavigationProps & {
             </nav>
         </header>
         <nav className="phone-navigation" aria-label="Mobile workspace sections">
+            {destinationButton(props, { tab: 'overview', label: 'Overview' })}
             {nativeWorkspace && destinationButton(props, { tab: 'attention', label: 'Needs Attention', count: counts.attention }, 'phone')}
             {destinationButton(props, { tab: 'jobs', label: 'Jobs' })}
             <button type="button" className="nav-link" disabled={!props.ready} aria-current={props.tab === 'more' ? 'page' : undefined}
-                data-selected={props.tab !== 'jobs' && props.tab !== 'attention'}
+                data-selected={props.tab !== 'overview' && props.tab !== 'jobs' && props.tab !== 'attention'}
                 onClick={() => props.navigate('more')}>
                 <SidebarIcon name="more"/><span className="nav-label">More</span>
             </button>

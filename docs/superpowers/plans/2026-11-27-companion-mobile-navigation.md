@@ -4,8 +4,8 @@ Base the work on merged `main` at `d4dbfcfc`. Keep the previous mobile QA worktr
 
 ## 1. Navigation
 
-- Replace the phone header menu with persistent Needs Attention, Jobs, and More destinations. Show the current destination, the attention count, and appropriately sized touch targets. Reserve space for the bottom bar and phone safe area.
-- Put Overview, application data, and account controls on a grouped More screen. Keep the existing access rules for native and compatibility workspaces.
+- Replace the phone header menu with persistent Overview, Needs Attention, Jobs, and More destinations. Show the current destination, the attention count, and appropriately sized touch targets. Reserve space for the bottom bar and phone safe area.
+- Put application data and account controls on a grouped More screen. Keep the existing access rules for native and compatibility workspaces.
 - Default portrait tablets to the compact rail and leave the wide desktop rail expandable and collapsible.
 
 ## 2. Needs Attention

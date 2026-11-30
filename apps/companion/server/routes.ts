@@ -39,6 +39,15 @@ export const apiRoutes = [
     "/api/automation"
   ],
   ["GET", "/api/application-authority/progress"],
+  ["GET", "/api/job-tracks"],
+  ["GET", "/api/job-tracks/{id}/jobs"],
+  ["POST", "/api/job-tracks"],
+  ["POST", "/api/job-tracks/{id}/approve"],
+  ["PATCH", "/api/job-tracks/settings"],
+  ["PATCH", "/api/job-tracks/{id}"],
+  ["GET", "/api/cover-letters"],
+  ["POST", "/api/cover-letters"],
+  ["PATCH", "/api/cover-letters/{id}"],
   [
     "GET",
     "/api/boot"

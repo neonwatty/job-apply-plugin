@@ -15,6 +15,8 @@ export function answerProjection(record, references, detail = false, reveal = fa
     const count = references.get(string(get(view, 'key'))) ?? { sessions: 0n, history: 0n };
     const counts = set(set(emptyObject(), 'sessions', integer(count.sessions)), 'history', integer(count.history));
     set(result, 'referenceCounts', set(counts, 'total', integer(count.sessions + count.history)));
+    if (count.trackNames?.size)
+        set(result, 'trackNames', [...count.trackNames].sort().map(text));
     if (detail && (!sensitiveAnswer(view) || reveal))
         set(result, 'value', get(view, 'value'));
     return result;

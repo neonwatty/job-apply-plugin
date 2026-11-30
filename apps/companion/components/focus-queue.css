@@ -177,7 +177,7 @@ input,select,textarea,.automation-form input,.automation-form select,.automation
 
 @media(max-width:760px) {
   .companion input:not([type=checkbox]):not([type=radio]),.companion select,.companion textarea { font-size:16px; }
-  .companion select { height:44px;min-width:0;max-width:100%; }
+  .companion select { height:44px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis; }
   .settings-workspace>.workspace-status:empty { display:none; }
   .settings-panel fieldset { min-inline-size:0; }
   .settings-panel .settings-actions { bottom:var(--phone-nav-size);flex-wrap:wrap;margin:1rem -18px -18px;padding-inline:18px; }
@@ -219,9 +219,9 @@ input,select,textarea,.automation-form input,.automation-form select,.automation
   .attention-workspace .workspace-hero-actions button { max-width:94px;padding:4px 8px;line-height:1.15; }
   .attention-panel>.workspace-panel-heading { padding-bottom:12px; }
   .attention-panel .workspace-panel-heading h2 { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
-  .attention-panel .attention-controls { display:flex;align-items:end;flex-direction:row;gap:8px; }
+  .attention-panel .attention-controls { display:flex;align-items:end;flex-flow:row wrap;gap:8px; }
   .attention-controls strong { flex:none;align-self:center; }
-  .attention-controls label { width:auto;min-width:0;flex:1; }
+  .attention-controls label { width:auto;min-width:0;flex:1 1 8rem; }
   .focus-review-layout { min-height:0; }
   .focus-items { max-height:none;overflow:visible;border-bottom:0;padding:6px 8px;border-radius:0 0 10px 10px; }
   .focus-item { min-height:64px;gap:4px;padding:10px 8px; }

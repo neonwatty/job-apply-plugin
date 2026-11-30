@@ -71,7 +71,7 @@
 .focus-shell[data-collapsed=true] .more-destinations .nav-count { position:static; }
 
 @media(max-width:760px) {
-  :root { --phone-nav-size:calc(64px + env(safe-area-inset-bottom,0px)); }
+  :root { --phone-nav-size:calc(76px + env(safe-area-inset-bottom,0px)); }
   html { scroll-padding-top:54px;scroll-padding-bottom:var(--phone-nav-size); }
   .focus-shell .topbar,.focus-shell[data-collapsed=true] .topbar {
     position:sticky;inset:0 0 auto;

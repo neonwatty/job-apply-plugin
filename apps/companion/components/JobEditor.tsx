@@ -57,6 +57,8 @@ export function JobEditor({ editor,resumes,busy,error,change,close,reset,save,re
     }
     const selection = object(editor.selected?.inputSelection) ? editor.selected.inputSelection : null;
     const selectedResume = selection && resumes.find(item => item.id === selection.resumeId);
+    const scheduled = editor.selected?.status === 'awaiting_review' && object(editor.selected.trackPreparation) ? editor.selected.trackPreparation : null;
+    const coverLetter = object(scheduled?.coverLetter) ? scheduled.coverLetter : null;
     const postingUrl = /^https?:\/\//i.test(editor.fields.url) ? editor.fields.url : null;
     const title = editing ? editor.selected ? 'Edit job' : 'New job'
         : String(editor.selected?.role || editor.selected?.company || 'Job details');
@@ -104,6 +106,13 @@ export function JobEditor({ editor,resumes,busy,error,change,close,reset,save,re
                     {editor.fields.compensation && <div><dt>Compensation</dt><dd>{editor.fields.compensation}</dd></div>}
                     {editor.fields.priority > 0 && <div><dt>Priority</dt><dd>{editor.fields.priority} of 5</dd></div>}
                     {editor.fields.resumeId && <div><dt>Resume</dt><dd>{resumes.find(item => item.id === editor.fields.resumeId)?.label ?? editor.fields.resumeId}</dd></div>}
+                    {scheduled && <div>
+                        <dt>Scheduled preparation resume</dt><dd>
+                            {resumes.find(item => item.id === scheduled.resumeId)?.label ?? String(scheduled.resumeId)} · revision {String(scheduled.resumeRevision)}
+                        </dd>
+                    </div>}
+                    {coverLetter && <div><dt>Scheduled preparation cover letter</dt>
+                        <dd>{String(coverLetter.name)} · revision {String(coverLetter.revision)}</dd></div>}
                 </dl>
                 {postingUrl && <a className="job-posting-link" href={postingUrl} target="_blank" rel="noopener noreferrer">Open job posting ↗</a>}
                 {editor.fields.notes && <section><h3>Notes</h3><p>{editor.fields.notes}</p></section>}

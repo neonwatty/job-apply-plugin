@@ -7,11 +7,13 @@ import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationA
 import { answerRevision, sensitiveAnswer } from '../contracts/workspace/answers.js';
 import { claimTime } from '../contracts/workspace/claim-time.js';
 import { requireClaim } from '../contracts/workspace/claims.js';
+import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
 import { safeId } from '../contracts/workspace/jobs.js';
 import { fromJSON, get, has, int, integer, keys, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord } from './job-preflight.js';
+import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
 
 export interface ApplicationAuthorityTransaction {
   authority: Document; jobs: Document; coordinator: Document; profile: Document; resumes: Document;
@@ -187,7 +189,7 @@ export class ApplicationAuthorityService {
     });
   }
 
-  evaluate(value: Value): Promise<Document> {
+  evaluate(value: Value, trackRunId?: string): Promise<Document> {
     const input = object(value, 'application authority evaluation');
     exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts'],
       'application authority evaluation');
@@ -195,10 +197,33 @@ export class ApplicationAuthorityService {
     if (interrupt !== null) return Promise.resolve(doc({ authorized: false, mode: 'guided', reasonCode: interrupt, interrupt: true }));
     const id = safeId(string(get(input, 'jobId'))), token = get(input, 'claimToken');
     const operations = strings(get(input, 'operations'), 'application authority operations');
-    if (operations.some(operation => !applicationAuthorityOperations.has(operation))) throw new JobsError('application authority operations are invalid');
+    if (operations.some(operation => !applicationAuthorityOperations.has(operation)
+      && !(trackRunId && operation === coverLetterPasteOperation))) throw new JobsError('application authority operations are invalid');
     const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
     const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
     return this.repository.applicationAuthorityTransaction(async tx => {
+      if (trackRunId) {
+        const now = this.now();
+        const deny = (reasonCode: string): Document => doc({ authorized:false, mode:'guided', reasonCode, interrupt:true });
+        try { requireClaim(tx.coordinator, tx.jobs, id, token, now); }
+        catch { return deny('claim_missing_or_expired'); }
+        const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), id), 'job');
+        if (!sameScheduledDestination(job, get(input, 'destinationUrl'))) return deny('unexpected_destination');
+        let slot: Document;
+        try { slot = scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, now); }
+        catch { return deny('canonical_data_changed'); }
+        if (operations.includes(coverLetterPasteOperation) && boundCoverLetter(tx.jobs, slot) === null)
+          return deny('cover_letter_unavailable');
+        if (get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
+          return deny('canonical_data_changed');
+        if (sensitiveRefs.length) return deny('sensitive_current_use_not_approved');
+        for (const ref of answerRefs) {
+          const answer = currentAnswer(tx.answers, ref);
+          if (answer === null || sensitiveAnswer(answer)) return deny('answer_not_confirmed_non_sensitive');
+        }
+        return set(doc({ authorized:true, mode:'autofill_to_review', reasonCode:'authorized_to_review_boundary',
+          interrupt:false, authorizationId:trackRunId, revision:null, operations }), 'revision', get(slot, 'settingsRevision'));
+      }
       const authority = validateApplicationAuthorityDocument(tx.authority), record = activeApplicationAuthority(authority), now = this.now();
       if (record === null) return doc({ authorized:false, mode:'guided', reasonCode:'granular_confirmation_required', interrupt:true });
       if (string(get(record, 'status')) !== 'active') return doc({ authorized:false, mode:'guided', reasonCode:'authority_not_active', interrupt:true });

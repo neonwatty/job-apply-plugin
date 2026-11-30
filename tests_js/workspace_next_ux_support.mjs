@@ -20,7 +20,7 @@ export async function nextSetupAndLoading(page, url) {
   const phone = page.getByRole('navigation', { name: 'Mobile workspace sections', exact: true });
   await phone.waitFor();
   assert.deepEqual(await phone.getByRole('button').allTextContents().then(labels => labels.map(label => label.trim().replace(/\d+$/, ''))),
-    ['Needs Attention', 'Jobs', 'More']);
+    ['Overview', 'Needs Attention', 'Jobs', 'More']);
   for (const button of await phone.getByRole('button').all()) {
     const bounds = await button.boundingBox();
     assert.ok(bounds.height >= 44 && bounds.y + bounds.height <= 568);

@@ -247,11 +247,14 @@ export default function Companion({ submissionLabEnabled = false }: { submission
         if(!current.route.item)scrollPositions.current.set(current.route.tab,scroll);
     }
     function applyEntry(next:WorkspaceEntry, focusMain=true, restore=false) {
-        const previous=activeEntry.current?.route.tab;
+        const previousRoute=activeEntry.current?.route;
+        const previous=previousRoute?.tab;
         const nextTab=next.route.tab;
-        // A history jump can leave a draft behind even when both entries share a tab.
-        const resetWorkspace=previous && !activeEntry.current?.route.item
-            && (dirtyRef.current || content.current?.querySelector('.workspace-page:not([hidden]) dialog:modal'));
+        // Two history entries can refer to the same job without remounting its editor.
+        const sameJob=previous==='jobs' && nextTab==='jobs' && previousRoute?.item && previousRoute.item===next.route.item;
+        const resetWorkspace=previous && (!previousRoute?.item
+            ? dirtyRef.current || content.current?.querySelector('.workspace-page:not([hidden]) dialog:modal')
+            : sameJob && dirtyRef.current);
         if(previous!==nextTab) {
             if(resetWorkspace){
                 visited.current.delete(previous);
@@ -376,8 +379,7 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             case 'attention': return nativeWorkspace && <NeedsAttention client={client} refreshKey={refreshKeys[view]??0}
                 selectedId={tab==='attention'?route.item:undefined} back={()=>closeDetail()}
                 select={id=>navigateRoute({tab:'attention',item:id},{opener:`attention:${id}`,focusMain:window.matchMedia('(max-width: 760px)').matches})}
-                openJob={job=>navigateRoute({tab:'jobs',item:job.id,revision:String(job.revision)},
-                    {opener:`attention-action:${job.id}`})}/>;
+                openJob={(job,opener)=>navigateRoute({tab:'jobs',item:job.id,revision:String(job.revision)},{opener})}/>;
             case 'facts': return <Facts client={client} dirtyChanged={markDirty} refreshKey={refreshKeys[view]??0}/>;
             case 'resumes': return <Resumes client={client} dirtyChanged={markDirty} refreshKey={refreshKeys[view]??0}
                 openExtractions={()=>navigate('extractions')}/>;
@@ -390,7 +392,7 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             case 'submission': return nativeWorkspace && submissionLabEnabled && <SubmissionLab token={token}/>;
             case 'more': return <MoreWorkspace {...navProps}/>;
             case 'jobs': return <Jobs client={client} dirtyChanged={markDirty} active={view===tab} claimsEnabled={nativeWorkspace} showHandoff={view===tab && showJobsHandoff}
-                refreshKey={refreshKeys[view]??0} creationReset={historyResets.jobs??0} requestedJob={requestedJob} backLabel={entry?.parent==='attention'?'Back to Needs Attention':'Back to Jobs'}
+                refreshKey={refreshKeys[view]??0} editorReset={historyResets.jobs??0} requestedJob={requestedJob} backLabel={entry?.parent==='attention'?'Back to Needs Attention':'Back to Jobs'}
                 openJob={id=>navigateRoute({tab:'jobs',item:id},{opener:`job:${id}`})}
                 prepareNewJob={()=>navigateRoute({tab:'jobs'},{replace:true,focusMain:false})} closeJob={closeDetail}
                 navigationBusyChanged={updateJobsBusy} openAnswers={() => navigate('answers')} workspaceChanged={refreshShellCounts}/>;

@@ -44,6 +44,7 @@ export async function runAttemptCli(args) {
                 return { output: 'Detached, Store-scoped broker for one canonical application attempt.\n'
                         + 'Usage: job-apply-attempt [--root ROOT] {start,restart-review,heartbeat,progress,authority-evaluate,handoff}\n'
                         + 'start / restart-review: --id ID --owner OWNER --expected-revision INTEGER\n'
+                        + 'scheduled start: --track-run RUN (requires a current Job Track preparation slot)\n'
                         + 'restart-review: --owner-confirmed-not-submitted\n'
                         + 'progress / authority-evaluate: --input FILE; handoff: --status {needs_info,awaiting_review} --input FILE\n', exitCode: 0 };
             }
