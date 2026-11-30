@@ -1,11 +1,12 @@
 import { JobUpsertService, type JobUpsertRepository } from '../workspace-core/job-upsert.js';
+import type { JobsRepository } from '../workspace-core/jobs.js';
 import { JobsError, type Value } from '../contracts/workspace/values.js';
 
 export const jobUpsertCommands: Record<string, string[]> = {
   'job-upsert-preview': ['--input', '--origin'],
   'job-upsert-commit': ['--input', '--origin', '--token'],
 };
-export async function runJobUpsertCommand(command: string, repository: JobUpsertRepository,
+export async function runJobUpsertCommand(command: string, repository: JobUpsertRepository & JobsRepository,
   options: Map<string, string>, payload: () => Promise<Value>): Promise<Value> {
   const required = (key: string): string => {
     const value = options.get(key);

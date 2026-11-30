@@ -267,10 +267,21 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
     assert.equal(wake.action, 'search');
     const isConsulting = wake.track.id === consulting.id;
     const jobNumber = isConsulting ? '000000000002' : '000000000001';
-    const observations = [{ job: { url: `https://jobs.ashbyhq.com/fictional/aaaaaaaa-bbbb-cccc-dddd-${jobNumber}`,
-      role: wake.track.effectiveSearch.targetTitles[0], company: 'Synthetic', source: 'linkedin', ats: 'ashby' }, compensation: null }];
-    if (isConsulting) observations.push({ job: { ...observations[0].job,
-      url: 'https://boards.greenhouse.io/fictional/jobs/3', company: 'Guided Fixture', ats: 'greenhouse' }, compensation: null });
+    const candidate = { url: `https://jobs.ashbyhq.com/fictional/aaaaaaaa-bbbb-cccc-dddd-${jobNumber}`,
+      role: wake.track.effectiveSearch.targetTitles[0], company: 'Synthetic', source: 'linkedin', ats: 'ashby' };
+    if (isConsulting) {
+      const input = { trackId: consulting.id, jobs: [{ ...candidate, source: 'go-fractional' }] };
+      const preview = await installed('store', 'job-upsert-preview', input, '--origin', 'agent');
+      assert.equal(preview.track.name, 'Consulting');
+      assert.equal(preview.summary.create, 1);
+      assert.equal((await installed('store', 'job-list', undefined, '--track-id', consulting.id)).length, 0);
+      const commit = await installed('store', 'job-upsert-commit', input, '--origin', 'agent', '--token', preview.token);
+      assert.equal(commit.committed, true);
+      assert.deepEqual(commit.decisions, preview.decisions);
+    }
+    const job = isConsulting ? { ...candidate, url: 'https://boards.greenhouse.io/fictional/jobs/3',
+      company: 'Guided Fixture', ats: 'greenhouse' } : candidate;
+    const observations = [{ job, compensation: null }];
     const result = await call('track-discover', { runId: wake.run.id, expectedRevision: wake.track.revision, searchDigest: wake.track.searchDigest,
       coverage: 'complete', observations },
       '--id', wake.track.id);
@@ -328,6 +339,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   await page.waitForFunction(() => document.activeElement?.getAttribute('data-workspace-focus')?.startsWith('attention-approval:'));
   assert.ok(await approvalRow.evaluate(button => document.activeElement === button), 'Back did not restore focus to the approval');
   await approvalRow.click();
+  await page.getByText('Added to this track from an approved selection.', { exact: true }).waitFor();
   await approveSelectedJob(page);
   const consultJobRecord = (await call('job-list', undefined, '--track-id', consulting.id)).find(job => job.company === 'Synthetic');
   assert.equal(consultJobRecord.track.decision, 'approved');

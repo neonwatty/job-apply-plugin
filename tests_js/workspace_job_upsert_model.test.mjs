@@ -51,6 +51,7 @@ test('upsert detects batch identity conflicts, invalid items and protected agent
     {url:'https://example.com/new#fragment',role:'B'},null,{url:'https://example.com/other',priority:true}]});
   const result=plain(await service.preview(batch,'human'));
   assert.deepEqual(result.summary,{create:0,update:0,noop:0,conflict:2,invalid:2});
-  await assert.rejects(service.preview(parse('{"jobs":[],"extra":1}'),'human'),/only a jobs array/);
+  await assert.rejects(service.preview(parse('{"jobs":[],"extra":1}'),'human'),
+    { message: 'job upsert input must contain only a jobs array' });
   await assert.rejects(service.preview(fromJSON({jobs:[]}), 'migration'),/human or agent/);
 });

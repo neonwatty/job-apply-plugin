@@ -32,8 +32,11 @@ export function jobTrack(job: Job, searchDigest?: string): { id: string; decisio
     if (typeof assigned.revision !== 'number' && typeof assigned.revision !== 'bigint') return null;
     const criteriaChanged = assigned.decision === 'clear' && searchDigest !== undefined && assigned.searchDigest !== searchDigest;
     const current = BigInt(assigned.revision) === job.revision && !criteriaChanged;
+    const provenance = object(job.provenance) ? job.provenance['/track'] : null;
+    const ownerAssignment = current && assigned.reason === 'criteria_changed'
+        && object(provenance) && provenance.origin === 'human';
     return { id: job.track.id as string, decision: current ? job.track.decision as string : 'uncertain',
-        reason: current ? (typeof assigned.reason === 'string' ? assigned.reason : null)
+        reason: current ? (ownerAssignment ? 'owner_assignment' : typeof assigned.reason === 'string' ? assigned.reason : null)
             : criteriaChanged ? 'search_criteria_changed' : 'criteria_changed' };
 }
 
@@ -47,6 +50,7 @@ const reasons: Record<string, string> = {
     title: 'The title needs review.', location: 'The location needs review.', workplace: 'The workplace arrangement needs review.',
     employment_type: 'The employment type is missing.', compensation: 'The compensation needs review.',
     criteria_changed: 'The job changed after its last review.',
+    owner_assignment: 'Added to this track from an approved selection.',
     search_criteria_changed: 'Track search criteria changed since this job was found.',
     managed_resume_required: 'Select a current managed resume.',
     confirmed_resume_facts_required: 'Confirm the selected resume facts.',
