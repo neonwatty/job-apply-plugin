@@ -19,4 +19,23 @@
 - Date pickers: Often format-sensitive, try MM/DD/YYYY
 - Required fields marked with asterisk or red border after validation
 
+**Legacy U.S. disability self-identification declines:**
+
+After the saved disability answer matches the visible question and exact scope, and
+current-use approval covers that answer for this form, resolve differently worded
+decline choices with the bundled helper. Use it for a legacy saved answer without a
+structured answer or consent intent. Put `fieldClass: "disability_status"`, the
+string `savedValue`, and `optionLabels` (the labels of all visible, selectable
+options in their observed order) in a private temporary JSON file. Run
+`node "<plugin-root>/apps/companion/workday-decline-option.mjs" --input <private-file>`
+and remove the file immediately. Keep the saved value and packet out of chat,
+diagnostics, and progress.
+
+An integer `optionIndex` identifies the one equivalent option in that zero-based
+list. If the control and options still match the observation, select that option and
+verify the selected state without asking for approval again. If the helper returns
+`null`, fails, or the live control changed, leave the choice untouched until the
+ambiguity is resolved. The lookup grants no permission to act on consent or
+attestation controls.
+
 ---
