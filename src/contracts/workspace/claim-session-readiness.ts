@@ -157,10 +157,8 @@ export function recomputeClaimReadiness(raw: Value, attempt: Value, ats: Value):
       }), 'invalid screening source controls');
       screeningSourceControlIds = controlIds;
       screeningSourcesByControl = get(context, 'sourcesByControl');
-      if (has(context, 'sourcesByControl')) {
-        check(screeningSourcesByControl !== null, 'invalid screening source attribution');
-        screeningSourceAttribution(screeningSourcesByControl, ids as string[]);
-      }
+      check(screeningSourcesByControl !== null, 'invalid screening source attribution');
+      screeningSourceAttribution(screeningSourcesByControl, ids as string[]);
     }
     const missing = required.filter(item => !byId.has(string(get(item,'id'))!));
     const optionalUnansweredControlIds = controls.filter(item => {

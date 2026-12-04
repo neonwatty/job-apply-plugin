@@ -40,10 +40,11 @@ export async function runAttemptCli(args: string[]): Promise<{ output: string; e
     catch (error) {
       if (error instanceof protocol.AttemptHelp) {
         return { output: 'Detached, Store-scoped broker for one canonical application attempt.\n'
-          + 'Usage: job-apply-attempt [--root ROOT] {start,restart-review,heartbeat,progress,authority-evaluate,handoff}\n'
+          + 'Usage: job-apply-attempt [--root ROOT] {start,restart-review,heartbeat,screening-sources,progress,authority-evaluate,handoff}\n'
           + 'start / restart-review: --id ID --owner OWNER --expected-revision INTEGER\n'
           + 'scheduled start: --track-run RUN (requires a current Job Track preparation slot)\n'
           + 'restart-review: --owner-confirmed-not-submitted\n'
+          + 'screening-sources: --id ID --expected-revision INTEGER (active attempt revision)\n'
           + 'progress / authority-evaluate: --input FILE; handoff: --status {needs_info,awaiting_review} --input FILE\n', exitCode: 0 };
       }
       invalid = error instanceof protocol.AttemptInvocationError; throw error;

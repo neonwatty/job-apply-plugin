@@ -101,6 +101,14 @@ export class AttemptAuthority {
                 await this.#service.progress(this.#jobId, this.#token, object(get(request, 'session'), 'session'));
                 return { response: attemptSuccess('progress_saved'), complete: false };
             }
+            if (command === 'screening-sources') {
+                exact(request, ['command', 'id', 'expectedRevision']);
+                if (string(get(request, 'id')) !== this.#jobId || int(get(request, 'expectedRevision')) !== this.#revision) {
+                    throw new Error('invalid request');
+                }
+                const context = await this.#service.screeningSources(this.#jobId, this.#token, this.#revision);
+                return { response: set(attemptSuccess('screening_sources_loaded'), 'screeningSources', context), complete: false };
+            }
             if (command === 'authority-evaluate') {
                 exact(request, ['command', 'evaluation']);
                 if (!this.application)

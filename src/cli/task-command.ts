@@ -33,9 +33,6 @@ export async function runTaskCommand(parsed: { command: string; options: Map<str
         revision('--expected-job-revision'), revision('--expected-session-revision'), revision('--expected-answer-revision'), ownerConfirmed);
       break;
     case 'semantic-lookup': operation = await new AnswersService(repository).semanticLookup(await payload()); break;
-    case 'screening-sources':
-      operation = await new ScreeningSourcesService(repository).forAttempt(option('--id'), revision('--expected-attempt-revision'));
-      break;
     case 'screening-sources-status':
       operation = await new ScreeningSourcesService(repository).status();
       break;

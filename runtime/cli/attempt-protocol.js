@@ -57,7 +57,8 @@ export function attemptSocketPath(root, uid) {
 const fields = {
     start: ['--id', '--owner', '--expected-revision', '--track-run'],
     'restart-review': ['--id', '--owner', '--expected-revision', '--owner-confirmed-not-submitted'],
-    heartbeat: [], progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
+    heartbeat: [], 'screening-sources': ['--id', '--expected-revision'],
+    progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
 };
 function optionValue(value) {
     return !value.startsWith('-') || value === '-' || value.includes(' ')
@@ -123,6 +124,9 @@ export function parseAttemptArgs(args, env, home) {
     }
     if (command === 'heartbeat')
         return { kind: command, root };
+    if (command === 'screening-sources') {
+        return { kind: command, root, id: options.get('--id'), expectedRevision: parseTaskRevision(options.get('--expected-revision')) };
+    }
     if (command === 'progress' || command === 'authority-evaluate')
         return { kind: command, root, input: options.get('--input') };
     const status = options.get('--status');
@@ -140,6 +144,9 @@ export async function attemptRequest(invocation) {
         if (invocation.kind === 'restart-review')
             set(result, 'ownerConfirmedNotSubmitted', invocation.ownerConfirmedNotSubmitted);
         return result;
+    }
+    if (invocation.kind === 'screening-sources') {
+        return set(attemptDocument({ command: invocation.kind, id: invocation.id }), 'expectedRevision', integer(invocation.expectedRevision));
     }
     if ('input' in invocation) {
         const bytes = await readFile(invocation.input);

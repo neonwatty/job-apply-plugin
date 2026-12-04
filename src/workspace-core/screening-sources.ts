@@ -1,9 +1,6 @@
-import { claimExpired } from '../contracts/workspace/claims.js';
-import { safeId } from '../contracts/workspace/jobs.js';
 import { isScreeningSource, screeningSourceAttribution, type ScreeningSource } from '../contracts/workspace/screening-sources.js';
 import { copy, fromJSON, get, has, int, integer, keys, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
-import type { ClaimRepository } from './claims.js';
 import type { ProfileRepository } from './profile.js';
 
 type Source = { content: string; enabled: boolean };
@@ -87,8 +84,16 @@ export function requireScreeningSourcesRevision(profile: Document, attestation: 
   }
 }
 
+export function enabledScreeningSources(profile: Document): Document {
+  const current = context(profile);
+  const enabled = [...current.sources].filter(([, entry]) => entry.enabled)
+    .map(([source, entry]) => [source, entry.content]);
+  return set(object(fromJSON({ sources: Object.fromEntries(enabled) }), 'private screening sources'),
+    'revision', integer(current.revision));
+}
+
 export class ScreeningSourcesService {
-  constructor(private readonly repository: ProfileRepository & ClaimRepository) {}
+  constructor(private readonly repository: ProfileRepository) {}
 
   status(): Promise<Document> {
     return this.repository.profileTransaction(async profile => {
@@ -124,28 +129,6 @@ export class ScreeningSourcesService {
       metadata.delete(text(legacyKey));
       await save(set(copy(profile), 'metadata', metadata));
       return status(revision, current.sources);
-    });
-  }
-
-  forAttempt(id: string, revision: bigint): Promise<Document> {
-    safeId(id);
-    return this.repository.claimTransaction(async ({ coordinator, jobs, profile }) => {
-      const rawClaim = get(coordinator, 'claim');
-      if (rawClaim === null) throw new JobsError('screening sources require an active application attempt');
-      const claim = object(rawClaim, 'claim');
-      if (string(get(claim, 'jobId')) !== id || claimExpired(claim, new Date().toISOString())) {
-        throw new JobsError('screening sources require an active application attempt');
-      }
-      const job = object(get(object(get(jobs, 'jobs'), 'jobs'), id), 'application job');
-      if (int(get(job, 'revision')) !== revision) throw new JobsError('application attempt revision conflict');
-      if (string(get(job, 'status')) !== 'in_progress' || get(job, 'deletedAt') !== null) {
-        throw new JobsError('screening sources require an active application attempt');
-      }
-      const current = context(profile);
-      const enabled = [...current.sources].filter(([, entry]) => entry.enabled)
-        .map(([source, entry]) => [source, entry.content]);
-      return set(object(fromJSON({ sources: Object.fromEntries(enabled) }), 'private screening sources'),
-        'revision', integer(current.revision));
     });
   }
 }

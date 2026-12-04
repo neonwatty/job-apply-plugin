@@ -10,7 +10,7 @@ import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
-import { requireScreeningSourcesRevision } from './screening-sources.js';
+import { enabledScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 
 export interface ClaimTransaction {
   jobs: Document; coordinator: Document; profile: Document; resumes: Document; facts?: Document; requests?: Document; answers: Document;
@@ -228,6 +228,13 @@ export class ClaimsService {
       if (string(get(session,'status')) !== 'active') throw new JobsError('claim progress session must remain active');
       await tx.saveSession(session);
       return session;
+    });
+  }
+  screeningSources(id: string, token: Value, expectedRevision: bigint): Promise<Document> {
+    return this.repository.claimTransaction(async tx => {
+      requireClaim(tx.coordinator, tx.jobs, id, token, this.now());
+      if (int(get(activeJob(tx.jobs, id), 'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
+      return enabledScreeningSources(tx.profile);
     });
   }
   handoff(id:string,token:Value,status:string,incoming:Document,expectedRevision:bigint,trackRunId?:string,

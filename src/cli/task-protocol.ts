@@ -16,7 +16,6 @@ export const taskCommandFields: Record<string, readonly string[]> = {
   'resolve-pending-answer': ['--id', '--reference', ...revisionFields,
     '--expected-answer-revision', '--owner-confirmed'],
   'semantic-lookup': ['--input'], 'cleanup-preview': [],
-  'screening-sources': ['--id', '--expected-attempt-revision'],
   'screening-sources-status': [], 'screening-sources-update': ['--input', '--owner-confirmed'],
   'cleanup-approve': ['--input', '--owner-confirmed'],
   'approval-preview': approvalFields,
