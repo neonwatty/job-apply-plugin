@@ -31,7 +31,8 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [conflict, setConflict] = useState(false);
+  const [rejectedRevision, setRejectedRevision] = useState<number | null>(null);
+  const conflict = saved !== null && rejectedRevision !== null && saved.revision <= rejectedRevision;
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -40,7 +41,6 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
       const status = parseStatus(await client.screeningSources(signal));
       if (signal?.aborted) return;
       setSaved(current => latestStatus(current, status));
-      setConflict(false);
     } catch {
       if (!signal?.aborted) setError('Could not load your screening sources.');
     } finally {
@@ -65,8 +65,7 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
       setNotice('content' in change ? `${label} removed.` : `${label} ${change.enabled ? 'enabled' : 'turned off'}.`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
-        setConflict(true);
-        setError('Screening sources changed elsewhere. Refresh to load the latest choices.');
+        setRejectedRevision(saved.revision);
       } else setError('Could not save your screening source setting.');
     } finally {
       setBusy(false);
@@ -80,6 +79,7 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
     <button className="secondary" type="button" disabled={loading || busy} onClick={() => void load()}>Refresh sources</button>
     {loading ? <p role="status">Loading screening sources…</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
+    {conflict ? <p role="alert" className="error">Screening sources changed elsewhere. Refresh to load the latest choices.</p> : null}
     {error ? <p role="alert" className="error">{error}</p> : null}
     {saved?.sources.length === 0 && !loading ? <p>No additional sources saved.</p> : null}
     {saved && saved.sources.length > 0 ? <ul className="screening-sources-list">
