@@ -5,6 +5,7 @@ import { PendingAnswersService } from '../workspace-core/pending-answers.js';
 import { AnswersService } from '../workspace-core/answers.js';
 import { AnswerMergeService } from '../workspace-core/answer-merges.js';
 import { GroupedApprovalsService } from '../workspace-core/grouped-approvals.js';
+import { ScreeningSourcesService } from '../workspace-core/screening-sources.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { get, keys, object, set, text } from '../contracts/workspace/values.js';
 import { parseTaskRevision, TaskRequestError } from './task-protocol.js';
@@ -33,6 +34,17 @@ export async function runTaskCommand(parsed, repository, payload) {
             break;
         case 'semantic-lookup':
             operation = await new AnswersService(repository).semanticLookup(await payload());
+            break;
+        case 'screening-sources':
+            operation = await new ScreeningSourcesService(repository).forAttempt(option('--id'), revision('--expected-attempt-revision'));
+            break;
+        case 'screening-sources-status':
+            operation = await new ScreeningSourcesService(repository).status();
+            break;
+        case 'screening-sources-update':
+            if (!ownerConfirmed)
+                throw new TaskRequestError();
+            operation = await new ScreeningSourcesService(repository).update(await payload(), true);
             break;
         case 'cleanup-preview':
             operation = await new AnswersService(repository).cleanupPreview();

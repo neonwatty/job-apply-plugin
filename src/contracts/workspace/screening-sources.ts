@@ -1,0 +1,35 @@
+import { get, object, string, JobsError } from './values.js';
+import type { Value } from './values.js';
+
+export const screeningSourceLabels = {
+  linkedin: 'LinkedIn profile',
+  portfolio: 'Portfolio or blog',
+  github: 'GitHub',
+  document: 'Career document',
+} as const;
+
+export type ScreeningSource = keyof typeof screeningSourceLabels;
+
+export function isScreeningSource(value: string | null): value is ScreeningSource {
+  return value !== null && Object.hasOwn(screeningSourceLabels, value);
+}
+
+/** Keep only known source names, keyed by the controls supported in this review. */
+export function screeningSourceAttribution(raw: Value, controlIds: string[]): Map<string, ScreeningSource[]> {
+  const attribution = new Map<string, ScreeningSource[]>();
+  if (raw === null) return attribution;
+  const sourceMap = object(raw, 'screening source attribution');
+  if (!controlIds.length || sourceMap.size !== controlIds.length) throw new JobsError('screening source attribution is invalid');
+  for (const id of controlIds) {
+    const values = get(sourceMap, id);
+    if (!Array.isArray(values) || !values.length || values.length > Object.keys(screeningSourceLabels).length) {
+      throw new JobsError('screening source attribution is invalid');
+    }
+    const sources = values.map(string);
+    if (!sources.every(isScreeningSource) || new Set(sources).size !== sources.length) {
+      throw new JobsError('screening source attribution is invalid');
+    }
+    attribution.set(id, sources);
+  }
+  return attribution;
+}

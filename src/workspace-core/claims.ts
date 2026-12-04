@@ -10,6 +10,7 @@ import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
+import { requireScreeningSourcesRevision } from './screening-sources.js';
 
 export interface ClaimTransaction {
   jobs: Document; coordinator: Document; profile: Document; resumes: Document; facts?: Document; requests?: Document; answers: Document;
@@ -243,6 +244,13 @@ export class ClaimsService {
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
       const now = this.now(), session = this.session(tx,job,incoming,now);
       validateClaimHandoff(session,incoming,status,get(job,'revision'));
+      if (status === 'awaiting_review') {
+        const packet = object(get(incoming, 'readinessInput'), 'readiness input');
+        if (has(packet, 'screeningSources')) {
+          const context = object(get(packet, 'screeningSources'), 'screening sources attestation');
+          requireScreeningSourcesRevision(tx.profile, context);
+        }
+      }
       const op = operation('handoff',job,now,status === 'needs_info' ? 'job-blocked' : 'reviewed',status,null);
       if (slot !== null) {
         const letter = reviewedCoverLetter(tx.jobs, slot, incoming, coverLetterPasteGranted);

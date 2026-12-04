@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { answerStates, fallback } from './answers.js';
 import { canonicalJson } from './canonical-json.js';
 import { validateHandoffChecklist } from './handoff-checklist.js';
+import { screeningSourceAttribution } from './screening-sources.js';
 import { casefold } from './casefold.js';
 import { copy, fromJSON, get, has, int, object, parse, same, serialize, set, string, text, JobsError } from './values.js';
 import type { Document, Value } from './values.js';
@@ -19,18 +20,26 @@ function validateReadiness(value: Value, attempt: Value): void {
   const readiness = object(value, 'session readiness');
   const required = ['status', 'evidenceKind', 'attemptRevision', 'observationRevision', 'controlSetFingerprint',
     'requiredControlCount', 'assertions', 'blockerCodes', 'fallbackCode'];
-  check(fields(readiness, [...required, 'optionalUnansweredControlIds'])
+  check(fields(readiness, [...required, 'optionalUnansweredControlIds', 'screeningSourceControlIds', 'linkedinControlIds', 'screeningSourcesByControl'])
     && required.every(field => has(readiness,field)), 'session readiness contains unsupported fields');
   check(member(get(readiness, 'status'), ['ready', 'blocked']) && member(get(readiness, 'evidenceKind'), ['agent_attested_current_attempt', 'repository_replay']), 'session readiness is invalid');
   check(same(get(readiness, 'attemptRevision'), attempt), 'session readiness is not bound to this attempt');
   check(positive(get(readiness, 'observationRevision')), 'session readiness observation revision is invalid');
   check(matches(get(readiness, 'controlSetFingerprint'), /^sha256:[0-9a-f]{64}$/u) && positive(get(readiness, 'requiredControlCount')), 'session readiness form manifest is invalid');
-  if (has(readiness, 'optionalUnansweredControlIds')) {
-    const optional = get(readiness, 'optionalUnansweredControlIds');
-    check(Array.isArray(optional) && optional.length <= 256, 'session readiness optional controls are invalid');
-    const ids = (optional as Value[]).map(string);
+  for (const field of ['optionalUnansweredControlIds', 'screeningSourceControlIds', 'linkedinControlIds']) {
+    if (!has(readiness, field)) continue;
+    const controls = get(readiness, field);
+    check(Array.isArray(controls) && controls.length <= 256, 'session readiness control list is invalid');
+    const ids = (controls as Value[]).map(string);
+    if (field !== 'optionalUnansweredControlIds') check(ids.length > 0 && string(get(readiness, 'evidenceKind')) === 'agent_attested_current_attempt',
+      'session screening source controls require live evidence');
     check(ids.every(id => id !== null && /^[a-z][a-z0-9._-]{0,127}$/u.test(id))
-      && ids.every((id,index) => index === 0 || ids[index-1]! < id!), 'session readiness optional controls are invalid');
+      && ids.every((id,index) => index === 0 || ids[index-1]! < id!), 'session readiness control list is invalid');
+  }
+  if (has(readiness, 'screeningSourcesByControl')) {
+    const sources = get(readiness, 'screeningSourcesByControl');
+    check(sources !== null && has(readiness, 'screeningSourceControlIds'), 'session screening source attribution requires controls');
+    screeningSourceAttribution(sources, (get(readiness, 'screeningSourceControlIds') as Value[]).map(value => string(value)!));
   }
   const assertions = object(get(readiness, 'assertions'), 'session readiness assertions');
   check(fields(assertions, ['observation-current', 'adapter-accessible', 'required-controls-complete', 'required-uploads-accepted', 'validation-clear', 'final-control-available', 'final-action-untouched'], true) && assertions.entries().every(([, item]) => member(item, ['passed', 'failed'])), 'session readiness assertions are invalid');

@@ -5,6 +5,7 @@ import { readAgentModelPreferences, validAgentModelId, validCodexReasoningEffort
 import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
 import { submitAfterApprovalEnabled } from '../../../src/contracts/workspace/submission-preference';
+import { ScreeningSourcesSettings } from './ScreeningSourcesSettings';
 import './submission-lab.css';
 
 const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
@@ -109,6 +110,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0}:{client:C
           onChange={event=>void changeSubmissionMode(event.target.checked)}/>
       </label>
     </div>}
+    <ScreeningSourcesSettings client={client} refreshKey={refreshKey} />
     {base&&draft&&models&&<form className="workspace-panel settings-panel" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy||loading}><legend className="visually-hidden">Application and agent defaults</legend>
       <fieldset className="settings-group"><legend>Browser preferences</legend>
       <label>Preferred Codex browser<select value={draft.preferredBrowser} onChange={event=>setDraft({...draft,preferredBrowser:event.target.value as ApplicationPreferences['preferredBrowser']})}><option value="codex_browser">Codex built-in browser</option><option value="chrome">Chrome</option></select><span className="field-help">Claude Code continues to use Claude in Chrome.</span></label>

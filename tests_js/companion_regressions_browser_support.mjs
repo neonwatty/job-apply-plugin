@@ -99,6 +99,25 @@ export async function companionRegressionsBrowser(buildRoot) {
     const pageTransitions = page.getByRole('combobox', { name: 'Page transitions', exact: true });
     await pageTransitions.waitFor();
     assert.equal(await pageTransitions.getAttribute('aria-describedby'), 'page-transition-help');
+    const sources = page.getByRole('region', { name: 'Screening sources', exact: true });
+    await sources.getByText('No additional sources saved.', { exact: true }).waitFor();
+    assert.equal(await sources.locator('textarea, input[type="file"]').count(), 0);
+    await installed('task', 'screening-sources-update', {
+      expectedRevision: 0,
+      sources: { linkedin: { content: 'Synthetic production ML experience.' }, github: { content: 'Synthetic project evidence.' } },
+    }, '--owner-confirmed');
+    await sources.getByRole('button', { name: 'Refresh sources', exact: true }).click();
+    const linkedinSwitch = sources.getByRole('switch', { name: 'Use LinkedIn profile for screening questions' });
+    const githubSwitch = sources.getByRole('switch', { name: 'Use GitHub for screening questions' });
+    await linkedinSwitch.waitFor();
+    assert.equal(await linkedinSwitch.isChecked(), true);
+    await linkedinSwitch.click();
+    await sources.getByText('LinkedIn profile turned off.', { exact: true }).waitFor();
+    assert.equal(await linkedinSwitch.isChecked(), false);
+    assert.equal(await githubSwitch.isChecked(), true);
+    await sources.getByRole('button', { name: 'Remove LinkedIn profile', exact: true }).click();
+    await sources.getByText('LinkedIn profile removed.', { exact: true }).waitFor();
+    await linkedinSwitch.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.goBack();
     await settings.waitFor();

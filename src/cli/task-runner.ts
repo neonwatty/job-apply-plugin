@@ -10,9 +10,9 @@ import { resolvePackagedNativeLock } from '../package/native-lock-artifact.js';
 import { canonicalJson } from '../contracts/workspace/canonical-json.js';
 import { object, parse } from '../contracts/workspace/values.js';
 import { runTaskCommand } from './task-command.js';
-import { classifyTaskError, parseTaskArgs, TaskHelp, TaskRequestError } from './task-protocol.js';
+import { classifyTaskError, parseTaskArgs, taskCommandFields, TaskHelp, TaskRequestError } from './task-protocol.js';
 
-const commands = 'snapshot, activity, intake, select, resolve-pending-answer, semantic-lookup, cleanup-preview, cleanup-approve, approval-preview, approval-approve';
+const commands = Object.keys(taskCommandFields).join(', ');
 function help(command?: string): string {
   return `Native prepared-Store task CLI${command ? `: ${command}` : ''}\n`
     + 'Usage: native-task --root ABSOLUTE_STORE --native-lock ABSOLUTE_ADDON COMMAND [options]\n'

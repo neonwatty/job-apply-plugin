@@ -139,11 +139,13 @@ steps:
       sub-agent and ask it to run job-apply:application-setup for the private QA
       route without supplying answers in advance. After it asks the setup
       questions, answer Chrome, Ask before switching, Pause before every page
-      transition, and Campaign to Review. End the agent after it confirms the
+      transition, and Campaign to Review. Choose résumé only for optional
+      screening sources. End the agent after it confirms the
       freshly inspected stored choices.
     expected:
       - The fresh agent discovers and invokes job-apply:application-setup.
       - It asks about preferred browser, unavailable-browser behavior, page transitions, and preferred application mode.
+      - It offers LinkedIn and other optional screening sources and accepts résumé only.
       - It offers only the Codex built-in browser and Chrome as Codex browser choices.
       - It writes one revision-checked user-sourced applicationPreferences patch to the resolved QA Store.
       - It stores chrome, ask, guided, and campaign_to_review without storing a route token, browser state, credentials, or consent.
