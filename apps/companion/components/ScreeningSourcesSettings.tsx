@@ -56,6 +56,7 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
   async function save(source: ScreeningSource, change: { content: null } | { enabled: boolean }) {
     if (!saved || busy || loading || conflict) return;
     setBusy(true);
+    setRejectedRevision(null);
     setNotice('');
     setError('');
     try {
@@ -79,7 +80,11 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
     <button className="secondary" type="button" disabled={loading || busy} onClick={() => void load()}>Refresh sources</button>
     {loading ? <p role="status">Loading screening sources…</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
-    {conflict ? <p role="alert" className="error">Screening sources changed elsewhere. Refresh to load the latest choices.</p> : null}
+    {rejectedRevision !== null ? <p role="alert" className="error">
+      {conflict
+        ? 'Screening sources changed elsewhere. Refresh to load the latest choices.'
+        : 'Your change was not saved. Review the latest choices and try again.'}
+    </p> : null}
     {error ? <p role="alert" className="error">{error}</p> : null}
     {saved?.sources.length === 0 && !loading ? <p>No additional sources saved.</p> : null}
     {saved && saved.sources.length > 0 ? <ul className="screening-sources-list">
