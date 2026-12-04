@@ -57,7 +57,8 @@ export function attemptSocketPath(root, uid) {
 const fields = {
     start: ['--id', '--owner', '--expected-revision', '--track-run'],
     'restart-review': ['--id', '--owner', '--expected-revision', '--owner-confirmed-not-submitted'],
-    heartbeat: [], progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
+    heartbeat: [], 'screening-sources': ['--id', '--expected-revision', '--expected-source-revision', '--sources'],
+    progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
 };
 function optionValue(value) {
     return !value.startsWith('-') || value === '-' || value.includes(' ')
@@ -95,7 +96,7 @@ export function parseAttemptArgs(args, env, home) {
         const value = equals < 0 ? args[++index] : arg.slice(equals + 1);
         if (value === undefined || (equals < 0 && !optionValue(value)))
             throw new AttemptInvocationError();
-        if (key === '--expected-revision') {
+        if (key === '--expected-revision' || key === '--expected-source-revision') {
             try {
                 parseTaskRevision(value);
             }
@@ -123,6 +124,12 @@ export function parseAttemptArgs(args, env, home) {
     }
     if (command === 'heartbeat')
         return { kind: command, root };
+    if (command === 'screening-sources') {
+        return { kind: command, root, id: options.get('--id'),
+            expectedRevision: parseTaskRevision(options.get('--expected-revision')),
+            expectedSourceRevision: parseTaskRevision(options.get('--expected-source-revision')),
+            sources: options.get('--sources').split(',') };
+    }
     if (command === 'progress' || command === 'authority-evaluate')
         return { kind: command, root, input: options.get('--input') };
     const status = options.get('--status');
@@ -140,6 +147,11 @@ export async function attemptRequest(invocation) {
         if (invocation.kind === 'restart-review')
             set(result, 'ownerConfirmedNotSubmitted', invocation.ownerConfirmedNotSubmitted);
         return result;
+    }
+    if (invocation.kind === 'screening-sources') {
+        const result = attemptDocument({ command: invocation.kind, id: invocation.id, sources: invocation.sources });
+        set(result, 'expectedRevision', integer(invocation.expectedRevision));
+        return set(result, 'expectedSourceRevision', integer(invocation.expectedSourceRevision));
     }
     if ('input' in invocation) {
         const bytes = await readFile(invocation.input);

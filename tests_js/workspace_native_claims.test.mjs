@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { setup, plain, read, write, snapshot, readyPacket, cli } from './workspace_native_claims_support.mjs';
@@ -11,6 +12,7 @@ import { AnswerMergeService } from '../runtime/workspace-core/answer-merges.js';
 import { PendingAnswersService } from '../runtime/workspace-core/pending-answers.js';
 import { jobsHttp } from '../runtime/workspace-core/jobs-http.js';
 import { fromJSON, text } from '../runtime/contracts/workspace/values.js';
+import { makeLiveFormManifest, makeLiveReadinessObservation } from '../runtime/contracts/workspace/claim-session-readiness.js';
 
 async function acquire(state,id='job') {
   const selected=plain(await state.claims.select(id,1n,true));
@@ -22,6 +24,110 @@ async function unchangedFailure(root,operation,pattern) {
   await assert.rejects(async()=>operation(),pattern);
   assert.deepEqual(await snapshot(root),before);
 }
+
+test('setup saves selected screening sources privately and review checks their live revision', {timeout:60000}, async () => {
+  const fixture = await nativeFixture();
+  try {
+    const {root, repository, claims, jobs, clock} = await setup(fixture, 'screening-sources');
+    clock.now = new Date().toISOString();
+    const source = 'I have at least eight years of production ML experience.';
+    const github = 'I maintained a synthetic project.';
+    const call = async (method, path, body) => {
+      const response = await jobsHttp(jobs, repository, method, path, body === undefined ? '' : JSON.stringify(body));
+      return { status: response.status, value: JSON.parse(response.body) };
+    };
+    const path = '/api/screening-sources';
+    const context = body => call(body === undefined ? 'GET' : 'PATCH', path, body);
+    const task = (...args) => JSON.parse(execFileSync(process.execPath, [
+      'runtime/cli/native-task.js', '--root', root, '--native-lock', fixture.receipt.artifact,
+      ...args,
+    ], { encoding: 'utf8', env: { PATH: '' }, timeout: 15_000 }));
+    const input = join(fixture.root, 'private-source-input.json');
+    const setupSources = async (body, confirmed = true) => {
+      await writeFile(input, JSON.stringify(body), { mode: 0o600 });
+      return task('screening-sources-update', '--input', input, ...(confirmed ? ['--owner-confirmed'] : []));
+    };
+
+    assert.deepEqual((await context()).value, { sources: [], revision: 0 });
+    assert.equal((await context({ expectedRevision: 0, sources: { linkedin: { enabled: true } } })).status, 400);
+    const initial = { expectedRevision: 0, sources: { linkedin: { content: source }, github: { content: github } } };
+    assert.equal((await context(initial)).status, 400, 'source text enters through approved setup');
+    await assert.rejects(setupSources(initial, false), error => JSON.parse(error.stdout).error.code === 'invalid_request');
+    await assert.rejects(setupSources({ expectedRevision: 0, sources: { linkedin: { content: 'é'.repeat(6_001) } } }),
+      error => JSON.parse(error.stdout).error.code === 'invalid_request');
+    const saved = await setupSources(initial);
+    assert.deepEqual(saved.sources, [{ source: 'github', enabled: true }, { source: 'linkedin', enabled: true }]);
+    assert.equal(saved.revision, 1);
+    assert.ok(!JSON.stringify(saved).includes(source));
+    assert.deepEqual(task('screening-sources-status').sources, saved.sources);
+    assert.equal((await context({ expectedRevision: 0, sources: { linkedin: { enabled: false } } })).status, 409);
+    assert.ok(!JSON.stringify(await context()).includes(source));
+    const profile = await call('GET', '/api/profile');
+    assert.ok(!JSON.stringify(profile).includes(source));
+    assert.equal((await call('PATCH', '/api/profile', { patch: { applicationPreferences: { progressionMode: 'guided' } }, expectedRevision: profile.value.revision })).status, 200);
+    const active = await acquire({ claims });
+    const attempt = active.job.revision, oldToken = text(active.token);
+    assert.throws(() => task('screening-sources'), error =>
+      error.status === 2 && JSON.parse(error.stdout).error.code === 'invalid_request' && !error.stdout.includes(source));
+    clock.now = new Date(Date.parse(clock.now) + 10 * 60_000).toISOString();
+    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt), 1n, ['linkedin']), /claim has expired/);
+    const recovered = plain(await claims.recover('job', text('Recovery owner')));
+    assert.equal(recovered.job.revision, attempt);
+    const token = text(recovered.token);
+    const privateRead = async (id = 'job', revision = attempt, sourceRevision = 1n, keys = ['linkedin']) =>
+      plain(await claims.screeningSources(id, token, BigInt(revision), sourceRevision, keys));
+    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt), 1n, ['linkedin']), /claim token is invalid/);
+    await assert.rejects(privateRead('other'), /job is not held by this claim/);
+    await assert.rejects(privateRead('job', attempt - 1), /job revision conflict/);
+    assert.deepEqual(await privateRead(), {
+      revision: 1, sources: { linkedin: source },
+    });
+    const controlId = 'screening.production-ml';
+    const observedForm = { schemaVersion: 1, platformFamily: 'greenhouse', observationRevision: 1, complete: true,
+      controls: [{ id: 'resume.file', role: 'file', required: true }, { id: controlId, role: 'combobox', required: true }] };
+    const form = fromJSON(observedForm), observationRevision = fromJSON(1);
+    const review = { status: 'review', readinessInput: {
+      attemptRevision: attempt, evidenceKind: 'agent_attested_current_attempt', observedForm, expectedObservationRevision: 1,
+      formManifest: plain(makeLiveFormManifest(form, observationRevision)),
+      observation: plain(makeLiveReadinessObservation(form, { 'resume.file': 'accepted', [controlId]: 'complete' }, observationRevision,
+        { adapterState: 'accessible', uploadCapability: 'available', validationErrorControlIds: [], finalControlState: 'available' })),
+      screeningSources: { revision: 1, controlIds: [controlId], sourcesByControl: { [controlId]: ['linkedin'] } },
+    } };
+    const handoff = (packet = review) => claims.handoff('job', token, 'awaiting_review', fromJSON(packet), BigInt(attempt));
+    const forged = structuredClone(review);
+    forged.readinessInput.screeningSources.controlIds = ['resume.file'];
+    await unchangedFailure(root, () => handoff(forged), /readiness evidence is invalid/);
+    forged.readinessInput.screeningSources = { revision: 1, controlIds: [controlId], sourcesByControl: { [controlId]: ['https://example.invalid/private'] } };
+    await unchangedFailure(root, () => handoff(forged), /readiness evidence is invalid/);
+    assert.equal((await context({ expectedRevision: 1, sources: { linkedin: { enabled: false } } })).value.revision, 2);
+    await assert.rejects(privateRead(), /screening sources revision conflict/);
+    await assert.rejects(privateRead('job', attempt, 2n), /requested screening source is unavailable/);
+    assert.deepEqual((await privateRead('job', attempt, 2n, ['github'])).sources, { github });
+    await unchangedFailure(root, () => handoff(), /screening sources revision conflict/);
+    const disabledAttribution = structuredClone(review);
+    disabledAttribution.readinessInput.screeningSources.revision = 2;
+    await unchangedFailure(root, () => handoff(disabledAttribution), /reported screening source is unavailable/);
+    delete disabledAttribution.readinessInput.screeningSources.sourcesByControl;
+    await unchangedFailure(root, () => handoff(disabledAttribution), /readiness evidence is invalid/);
+    const refreshed = await setupSources({ expectedRevision: 2, sources: { linkedin: { content: source + ' I deployed a production model.' } } });
+    assert.deepEqual(refreshed.sources.find(entry => entry.source === 'linkedin'), { source: 'linkedin', enabled: false });
+    assert.equal((await context({ expectedRevision: 3, sources: { linkedin: { enabled: true } } })).value.revision, 4);
+    await unchangedFailure(root, () => handoff(), /screening sources revision conflict/);
+    review.readinessInput.screeningSources.revision = 4;
+    const completed = plain(await handoff());
+    assert.equal(completed.job.status, 'awaiting_review');
+    assert.deepEqual(completed.session.readiness.screeningSourceControlIds, [controlId]);
+    assert.deepEqual(completed.session.readiness.screeningSourcesByControl, { [controlId]: ['linkedin'] });
+    assert.ok(!JSON.stringify(completed).includes(source));
+    assert.ok(!JSON.stringify(completed).includes('"screeningSources"'));
+    assert.ok(!(await readFile(join(root, 'applications.jsonl'), 'utf8')).includes(source));
+    await assert.rejects(privateRead(), /job is not held by this claim/);
+    assert.deepEqual((await context({ expectedRevision: 4, sources: { linkedin: { content: null } } })).value,
+      { sources: [{ source: 'github', enabled: true }], revision: 5 });
+    assert.ok(!(await readFile(join(root, 'profile.json'), 'utf8')).includes(source));
+    assert.equal((await call('GET', '/api/profile')).value.profile.applicationPreferences.progressionMode, 'guided');
+  } finally { await fixture.cleanup(); }
+});
 
 test('native active claims persist complete lifecycle, exact expiry and safe recovery', {timeout:60000}, async t=>{
   const fixture=await nativeFixture();

@@ -5,6 +5,7 @@ import { PendingAnswersService } from '../workspace-core/pending-answers.js';
 import { AnswersService } from '../workspace-core/answers.js';
 import { AnswerMergeService } from '../workspace-core/answer-merges.js';
 import { GroupedApprovalsService } from '../workspace-core/grouped-approvals.js';
+import { ScreeningSourcesService } from '../workspace-core/screening-sources.js';
 import type { NativeJobsRepository } from '../store/native-jobs.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { get, keys, object, set, text } from '../contracts/workspace/values.js';
@@ -32,6 +33,13 @@ export async function runTaskCommand(parsed: { command: string; options: Map<str
         revision('--expected-job-revision'), revision('--expected-session-revision'), revision('--expected-answer-revision'), ownerConfirmed);
       break;
     case 'semantic-lookup': operation = await new AnswersService(repository).semanticLookup(await payload()); break;
+    case 'screening-sources-status':
+      operation = await new ScreeningSourcesService(repository).status();
+      break;
+    case 'screening-sources-update':
+      if (!ownerConfirmed) throw new TaskRequestError();
+      operation = await new ScreeningSourcesService(repository).update(await payload(), true);
+      break;
     case 'cleanup-preview': operation = await new AnswersService(repository).cleanupPreview(); break;
     case 'cleanup-approve': operation = await new AnswerMergeService(repository).approve(await payload(), ownerConfirmed); break;
     case 'approval-preview':

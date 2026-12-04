@@ -4,9 +4,17 @@ import { PythonObject } from '../contracts/python-object.js';
 import { get, has, int, keys, object, parse, serialize, set, string, JobsError } from '../contracts/workspace/values.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { topKey } from './profile-patch.js';
+import { ScreeningSourcesService } from './screening-sources.js';
 const named = new Set(['firstName', 'lastName', 'email', 'phone', 'location', 'linkedInUrl', 'portfolioUrl', 'githubUrl', 'workHistory', 'education', 'skills', 'preferences', 'applicationPreferences', 'agentModelPreferences']);
 const response = (value) => ({ status: 200, body: serialize(value) });
 export async function profileHttp(repository, method, path, body) {
+    if (path === '/api/screening-sources') {
+        const context = new ScreeningSourcesService(repository);
+        if (method === 'GET')
+            return response(await context.status());
+        if (method === 'PATCH')
+            return response(await context.update(parse(body)));
+    }
     const profile = new ProfileService(repository), groups = new FactGroupsService(repository);
     if (method === 'GET' && path === '/api/profile')
         return response(await profile.inspect());

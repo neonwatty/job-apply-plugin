@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../apps/companion/components/projection-model.ts', import.meta.url), 'utf8');
 const emitted = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText
-  .replaceAll('../../../src/contracts/workspace/values', new URL('../runtime/contracts/workspace/values.js', import.meta.url).href);
+  .replaceAll('../../../src/contracts/workspace/values', new URL('../runtime/contracts/workspace/values.js', import.meta.url).href)
+  .replaceAll('../../../src/contracts/workspace/screening-sources', new URL('../runtime/contracts/workspace/screening-sources.js', import.meta.url).href);
 const model = await import(`data:text/javascript;base64,${Buffer.from(emitted).toString('base64')}`);
 const row = {jobId:'job/a',status:'needs_info',revision:1,priority:0,reasonCode:'needs_information',attentionAt:'2026-09-01T00:00:00Z',missingInformationCount:2,sessionRevision:null,session:null};
 test('attention preserves canonical server order and lossless revisions', () => {
@@ -40,6 +41,15 @@ test('Companion distinguishes recorded optional blanks from older reports',()=>{
  assert.equal(projected({status:'ready'}).optionalUnansweredRecorded,false);
  assert.throws(()=>projected({status:'ready',optionalUnansweredControlIds:['social.x','social.x']}));
  assert.throws(()=>projected({status:'ready',optionalUnansweredControlIds:['private value']}));
+});
+test('Companion projects only known source names recorded for reviewed fields',()=>{
+ const projected=readiness=>model.activityProjection(JSON.stringify({job:{status:'awaiting_review',revision:2},
+   session:{revision:3,readiness},claim:{state:'none'},history:[]})).session;
+ const id='screening.project';
+ const review=projected({status:'ready',screeningSourceControlIds:[id],screeningSourcesByControl:{[id]:['github','portfolio']}});
+ assert.deepEqual(review.screeningSourcesByControl.get(id),['github','portfolio']);
+ assert.deepEqual(projected({status:'ready',linkedinControlIds:[id]}).screeningSourcesByControl.get(id),['linkedin']);
+ assert.throws(()=>projected({status:'ready',screeningSourceControlIds:[id],screeningSourcesByControl:{[id]:['https://example.invalid/private']}}));
 });
 test('malformed attention fails without silently producing an empty queue',()=>{
  for(const items of [null,[{...row,revision:0}],[{...row,missingInformationCount:-1}],[{...row,reasonCode:'secret'}],[row,row]]) assert.throws(()=>model.attentionProjection(JSON.stringify({items,snapshotSignature:'x'})));

@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "files": [
     {
+      "path": "browser-screening-sources-surfaces.json",
+      "sha256": "9818d58e74581fb90f1397abc45eb13f6dc696d78d8d3f7d32eb00e584830df0"
+    },
+    {
       "path": "source-catalog-job-tracks.json",
       "sha256": "4524cbab60290b664ac4fd9adab067320b6657658878f411b8016f86db3df8ed"
     },

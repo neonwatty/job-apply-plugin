@@ -10,6 +10,8 @@ import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
+import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
+import type { ScreeningSource } from '../contracts/workspace/screening-sources.js';
 
 export interface ClaimTransaction {
   jobs: Document; coordinator: Document; profile: Document; resumes: Document; facts?: Document; requests?: Document; answers: Document;
@@ -229,6 +231,14 @@ export class ClaimsService {
       return session;
     });
   }
+  screeningSources(id: string, token: Value, expectedRevision: bigint,
+    expectedSourceRevision: bigint, approvedKeys: ScreeningSource[]): Promise<Document> {
+    return this.repository.claimTransaction(async tx => {
+      requireClaim(tx.coordinator, tx.jobs, id, token, this.now());
+      if (int(get(activeJob(tx.jobs, id), 'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
+      return approvedScreeningSources(tx.profile, expectedSourceRevision, approvedKeys);
+    });
+  }
   handoff(id:string,token:Value,status:string,incoming:Document,expectedRevision:bigint,trackRunId?:string,
     coverLetterPasteGranted = false):Promise<Value> {
     if (!['needs_info','awaiting_review'].includes(status)) throw new JobsError('claimed handoff status is unsupported');
@@ -243,6 +253,13 @@ export class ClaimsService {
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
       const now = this.now(), session = this.session(tx,job,incoming,now);
       validateClaimHandoff(session,incoming,status,get(job,'revision'));
+      if (status === 'awaiting_review') {
+        const packet = object(get(incoming, 'readinessInput'), 'readiness input');
+        if (has(packet, 'screeningSources')) {
+          const context = object(get(packet, 'screeningSources'), 'screening sources attestation');
+          requireScreeningSourcesRevision(tx.profile, context);
+        }
+      }
       const op = operation('handoff',job,now,status === 'needs_info' ? 'job-blocked' : 'reviewed',status,null);
       if (slot !== null) {
         const letter = reviewedCoverLetter(tx.jobs, slot, incoming, coverLetterPasteGranted);

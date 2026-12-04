@@ -1,4 +1,5 @@
 import { snapshot } from './facts-model';
+import type { ScreeningSource } from '../../../src/contracts/workspace/screening-sources';
 import { boot, job, object, overview, resume, resumeList, workspaceState, type JobFields } from './contracts';
 export class ApiError extends Error {
     constructor(public status: number, public code: string, message: string) {
@@ -60,6 +61,9 @@ export function createClient(token: string, onMutation?: () => void) {
         answerRequest: async (path: string, method: string, body: string | undefined, signal: AbortSignal) => request(path, method, body, signal, true) as Promise<string>,
         profile: async (signal?: AbortSignal) => snapshot(await request('/api/profile', 'GET', undefined, signal, true) as string),
         patchProfile: async (body: string, signal?: AbortSignal) => snapshot(await request('/api/profile', 'PATCH', body, signal, true) as string),
+        screeningSources: async (signal?: AbortSignal) => request('/api/screening-sources', 'GET', undefined, signal),
+        updateScreeningSource: async (expectedRevision: number, source: ScreeningSource, change: { content: null } | { enabled: boolean }) =>
+            request('/api/screening-sources', 'PATCH', { expectedRevision, sources: { [source]: change } }),
         groups: async (signal?: AbortSignal) => request('/api/fact-groups', 'GET', undefined, signal),
         createGroup: async (group: unknown, signal?: AbortSignal) => request('/api/fact-groups', 'POST', { group }, signal),
         updateGroup: async (id: string, expectedRevision: number, patch: unknown, signal?: AbortSignal) => request(`/api/fact-groups/${encodeURIComponent(id)}`, 'PATCH', { patch, expectedRevision }, signal),

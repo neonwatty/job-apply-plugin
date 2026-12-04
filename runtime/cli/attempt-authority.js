@@ -1,6 +1,7 @@
 import { get, has, int, keys, object, set, string, text } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess } from './attempt-protocol.js';
 import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
+import { screeningSourceKeys } from '../contracts/workspace/screening-sources.js';
 const defaultTimers = {
     every: (callback, milliseconds) => setInterval(() => { void callback(); }, milliseconds),
     cancel: handle => clearInterval(handle),
@@ -100,6 +101,17 @@ export class AttemptAuthority {
                 exact(request, ['command', 'session']);
                 await this.#service.progress(this.#jobId, this.#token, object(get(request, 'session'), 'session'));
                 return { response: attemptSuccess('progress_saved'), complete: false };
+            }
+            if (command === 'screening-sources') {
+                exact(request, ['command', 'id', 'expectedRevision', 'expectedSourceRevision', 'sources']);
+                const sourceRevision = int(get(request, 'expectedSourceRevision'));
+                if (string(get(request, 'id')) !== this.#jobId || int(get(request, 'expectedRevision')) !== this.#revision
+                    || sourceRevision === null || sourceRevision < 1n) {
+                    throw new Error('invalid request');
+                }
+                const sources = screeningSourceKeys(get(request, 'sources'));
+                const context = await this.#service.screeningSources(this.#jobId, this.#token, this.#revision, sourceRevision, sources);
+                return { response: set(attemptSuccess('screening_sources_loaded'), 'screeningSources', context), complete: false };
             }
             if (command === 'authority-evaluate') {
                 exact(request, ['command', 'evaluation']);

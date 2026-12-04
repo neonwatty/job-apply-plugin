@@ -48,6 +48,8 @@ export const apiRoutes = [
   ["GET", "/api/cover-letters"],
   ["POST", "/api/cover-letters"],
   ["PATCH", "/api/cover-letters/{id}"],
+  ["GET", "/api/screening-sources"],
+  ["PATCH", "/api/screening-sources"],
   [
     "GET",
     "/api/boot"

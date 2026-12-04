@@ -24,7 +24,15 @@ language.
      through final review
    - `campaign_to_review`: offer one bounded grant to process selected prepared jobs
      sequentially through final review
-5. **Optional task models and Codex reasoning effort** — `agentModelPreferences`
+5. **Optional screening sources** — “Besides your résumé, which sources may Job
+   Apply use to answer factual screening questions? I can read your LinkedIn
+   profile in your browser, or use a portfolio, blog, GitHub profile, or career
+   document you select.” Explain that the résumé and LinkedIn are the primary
+   career-history sources. Other sources add project evidence. Allow any
+   supported combination, including résumé only.
+   Follow [screening source setup](../../job-apply/references/screening-sources.md#set-up-sources-with-the-owner)
+   after the owner chooses. Source choices do not affect basic setup completion.
+6. **Optional task models and Codex reasoning effort** — `agentModelPreferences`
    - `codex.search` and `codex.application` propose models for owner-requested,
      top-level local Codex tasks for Job Search and one exact-job Job Apply run.
      `claudeCode.search` selects source research workers and

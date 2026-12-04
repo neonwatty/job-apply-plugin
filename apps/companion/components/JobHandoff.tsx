@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { screeningSourceLabels } from '../../../src/contracts/workspace/screening-sources';
 import type { Job } from './contracts';
 import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, type ActivityProjection } from './projection-model';
 import { formatActivityTime, humanize, type ProjectionState } from './projection-view';
@@ -52,6 +53,15 @@ export function JobHandoff({job, activity, children}: {
         <ul>
           <li>Required fields reported complete</li>
           <li>No validation errors reported</li>
+          {session.screeningSourceControlIds.length > 0 && <li>
+            <span>Fields filled using additional screening sources</span>
+            <ul>{session.screeningSourceControlIds.map(id => {
+              const sources = session.screeningSourcesByControl.get(id);
+              return <li key={id}>{humanize(id).replaceAll('.', ' ')}
+                {sources ? <span> ({sources.map(source => screeningSourceLabels[source]).join(', ')})</span> : null}
+              </li>;
+            })}</ul>
+          </li>}
           {session.optionalUnansweredControlIds.length > 0 && <li>
             <span>Optional fields left blank</span>
             <ul>{session.optionalUnansweredControlIds.map(id => <li key={id}>{humanize(id).replaceAll('.', ' ')}</li>)}</ul>

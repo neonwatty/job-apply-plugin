@@ -26,6 +26,8 @@ import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { initializeJobsFixture, NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 import { NativeLiveSubmissionLedger } from '../runtime/store/native-live-submission-ledger.js';
+import { ScreeningSourcesService } from '../runtime/workspace-core/screening-sources.js';
+import { fromJSON, get, int } from '../runtime/contracts/workspace/values.js';
 import { LiveSubmissionService, liveSubmissionJobKey } from '../runtime/workspace-core/live-submission.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 const execute = promisify(execFile);
@@ -235,6 +237,14 @@ export async function nativeJobsBrowser(buildRoot) {
       jobId: job.id,
       readJob: async () => JSON.parse(await readFile(join(root, 'jobs.json'), 'utf8')).jobs[job.id],
       confirmInputs: async latest => ({ jobRevision: latest.revision }),
+      seedScreeningSources: async () => {
+        const service = new ScreeningSourcesService(submissionRepository);
+        const saved = await service.update(fromJSON({ expectedRevision: 0, sources: {
+          github: { content: 'The synthetic project has a local inference option.' },
+          portfolio: { content: 'I led development of the synthetic project.' },
+        } }), true);
+        return Number(int(get(saved, 'revision')));
+      },
       seedSubmissionAttempt: revision => submissionRepository.claimTransaction(() =>
         submissionLedger.write(liveSubmissionJobKey(job.id), { ...syntheticClaim, jobRevision: String(revision) })),
       confirmSubmissionAttempt: () => liveSubmission.outcome({

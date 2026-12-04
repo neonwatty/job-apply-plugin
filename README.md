@@ -100,7 +100,7 @@ app. See the [workspace details](skills/job-workspace/references/workspace.md).
 |-------|-------------|
 | `job-apply:job-apply` | Prepare applications for Review and handle exact submission approval when enabled |
 | `job-apply:answer-memory` | Safely manage your local profile, reusable answers, application history, and resumable sessions |
-| `job-apply:application-setup` | Choose the browser surface, fallback behavior, page-transition pace, and preferred review-bounded automation mode |
+| `job-apply:application-setup` | Choose browser and review defaults, plus optional sources for factual screening answers |
 | `job-apply:account-setup` | Classify supported account flows and manage only redacted metadata; passwords, email values, verification codes, and live sign-in remain outside the skill |
 | `job-apply:job-search` | Research current jobs across LinkedIn, Hacker News, and Twitter/X using saved titles and demonstrated skills |
 | `job-apply:saved-jobs` | Read and filter canonical saved jobs without changing them |
@@ -110,6 +110,8 @@ app. See the [workspace details](skills/job-workspace/references/workspace.md).
 
 Invoke skills with `$job-apply:...` in Codex or `/job-apply:...` in Claude Code.
 The [workflow map](skills/answer-memory/references/workflow-map.md) shows how first use, job search, and one application move between these skills and the shared Store.
+
+Ask Job Apply to **set up screening sources** to add LinkedIn, GitHub, a portfolio or blog, or a career document. Job Apply reads the sources you choose. In a Guided filling pass that includes those sources, it uses your résumé and LinkedIn first for career history and the other sources for supported project details. Manage them in **Companion → Settings → Screening sources**. Review identifies fields filled from those sources. [Screening source setup](skills/job-apply/references/screening-sources.md#set-up-sources-with-the-owner)
 
 Choose Guided, Autofill to Review for one exact job, or Campaign to Review for a bounded application-run queue. All three filling modes end at Review. Autofill and Campaign grants can expire or be revoked and are bound to the current job, run, destination, résumé, facts, answer revisions, and live attempt claim. Final submission is personal by default. The separate [Submit after approval](#submit-after-approval) switch lets the agent send an exact reviewed application after you approve it. Authentication, verification, and legal consent still involve the user.
 

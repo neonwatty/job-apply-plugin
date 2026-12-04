@@ -9,6 +9,7 @@ flowchart LR
   AM[Answer Memory<br/>Store routing and private data]
   AS[Application Setup] -->|browser and pacing defaults| Store
   AS -->|optional host-specific task or worker models| Store
+  AS -->|optional screening sources chosen by the owner| Store
   AC[Account Setup<br/>redacted sign-in metadata] -->|classified realm configuration| Store
   JP[Job Preferences] -->|saved criteria| JS[Job Search]
   TD[Job Title Discovery<br/>browser evidence and result packet] -->|owner reviews exact titles in Companion| JP
@@ -39,7 +40,7 @@ extraction use the active host task model. The host agent launches workers;
 Companion and the TypeScript CLI do not dispatch agents. A model choice never
 creates an application run or grants browser authority.
 
-## 1. First use and resume facts
+## 1. First use, resume facts, and optional screening sources
 
 ```mermaid
 flowchart LR
@@ -57,6 +58,10 @@ flowchart LR
   StaleRequest -->|new request unless owner opts out| Queue
   Draft -->|owner edits| Draft
   Draft -->|owner reviews and confirms exact revision| Confirmed[Confirmed facts]
+  Confirmed -->|first-use source choice| Sources[Application Setup offers screening sources]
+  Sources -->|owner chooses a source and it is readable| SavedSources[Source saved for approved filling]
+  Sources -->|owner skips or cancels LinkedIn sign-in| Continue[Continue with available evidence]
+  SavedSources --> Continue
   Confirmed -->|owner edits facts| Draft
   Confirmed -->|resume file replaced| Stale[Prior facts stale]
   Draft -->|resume file replaced| Stale
@@ -68,6 +73,7 @@ flowchart LR
 | Initialize and import | Answer Memory commands or Job Workspace → Resumes | Private managed file and `resumes.json` record. Companion queues a scoped request by default unless the owner opts out; after CLI import or replacement the agent makes a separate request unless the owner opted out. Replacement closes an open request as stale. |
 | Process request | Job Apply extraction route | Exact requested resume and revision; completion writes a draft to that resume's `resume-facts.json` history. The UI cannot perform extraction. |
 | Review and confirm | Job Workspace → Resumes → Facts, or Answer Memory owner-directed command | The owner reviews draft revision N; confirmation appends a distinct, immutable confirmed revision N+1. Job selection uses the confirmed revision. Editing appends a new draft; replacement makes older content-bound facts stale. |
+| Offer optional screening sources | [Application Setup](../../application-setup/SKILL.md) after initial résumé fact review | Job Apply reads only sources the owner chooses. It reads LinkedIn in the owner's signed-in browser and saves successful sources privately. If the owner skips or cancels, setup continues with the résumé and any other available sources. |
 
 Legacy applicant-wide profile facts and reusable application answers remain separate. A confirmed fact revision is necessary for the new scoped application route, but does not choose a job or authorize browser work.
 
