@@ -79,11 +79,17 @@ export function requireScreeningSourcesRevision(profile, attestation) {
             throw new JobsError('reported screening source is unavailable');
     }
 }
-export function enabledScreeningSources(profile) {
+export function approvedScreeningSources(profile, expectedRevision, approvedKeys) {
     const current = context(profile);
-    const enabled = [...current.sources].filter(([, entry]) => entry.enabled)
-        .map(([source, entry]) => [source, entry.content]);
-    return set(object(fromJSON({ sources: Object.fromEntries(enabled) }), 'private screening sources'), 'revision', integer(current.revision));
+    if (current.revision !== expectedRevision)
+        throw new JobsError('screening sources revision conflict');
+    const sources = approvedKeys.map(key => {
+        const entry = current.sources.get(key);
+        if (!entry?.enabled)
+            throw new JobsError('requested screening source is unavailable');
+        return [key, entry.content];
+    });
+    return set(object(fromJSON({ sources: Object.fromEntries(sources) }), 'private screening sources'), 'revision', integer(expectedRevision));
 }
 export class ScreeningSourcesService {
     repository;

@@ -21,6 +21,10 @@ function parseStatus(value: unknown): SourcesStatus {
   throw new Error('Screening sources status is unavailable.');
 }
 
+function latestStatus(current: SourcesStatus | null, incoming: SourcesStatus): SourcesStatus {
+  return current && current.revision > incoming.revision ? current : incoming;
+}
+
 export function ScreeningSourcesSettings({ client, refreshKey }: { client: Client; refreshKey: number }) {
   const [saved, setSaved] = useState<SourcesStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +39,7 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
     try {
       const status = parseStatus(await client.screeningSources(signal));
       if (signal?.aborted) return;
-      setSaved(status);
+      setSaved(current => latestStatus(current, status));
       setConflict(false);
     } catch {
       if (!signal?.aborted) setError('Could not load your screening sources.');
@@ -56,7 +60,7 @@ export function ScreeningSourcesSettings({ client, refreshKey }: { client: Clien
     setError('');
     try {
       const status = parseStatus(await client.updateScreeningSource(saved.revision, source, change));
-      setSaved(status);
+      setSaved(current => latestStatus(current, status));
       const label = screeningSourceLabels[source];
       setNotice('content' in change ? `${label} removed.` : `${label} ${change.enabled ? 'enabled' : 'turned off'}.`);
     } catch (cause) {

@@ -18,11 +18,15 @@ test('installed detached broker supports independent clients and review restart 
     const executable=await installAttempt(fixture),state=await setup(fixture,'store'); root=state.root;
     await state.claims.select('job',1n,true);
     const evidence = 'I deployed a synthetic production model.';
-    await new ScreeningSourcesService(state.repository).update(fromJSON({
+    const sources = new ScreeningSourcesService(state.repository);
+    await sources.update(fromJSON({
       expectedRevision: 0, sources: { linkedin: { content: evidence } },
     }), true);
     const call=args=>nativeCli(executable,root,args);
-    const screening = (id = 'job', revision = 3) => call(['screening-sources', '--id', id, '--expected-revision', String(revision)]);
+    const screening = (id = 'job', revision = 3, sourceRevision = 1) => call([
+      'screening-sources', '--id', id, '--expected-revision', String(revision),
+      '--expected-source-revision', String(sourceRevision), '--sources', 'linkedin',
+    ]);
     assert.equal((await screening()).exitCode, 2);
     const acquired=await call(start); assert.equal(acquired.exitCode,0);assert.equal(acquired.value.event,'acquired');
     assert.equal(acquired.stdout.trim().split('\n').length,1); assert.equal(acquired.stderr,'');
@@ -35,6 +39,13 @@ test('installed detached broker supports independent clients and review restart 
     assert.deepEqual((await screening('job', 2)).value, rejected);
     assert.deepEqual((await screening()).value, {
       ok: true, event: 'screening_sources_loaded', screeningSources: { revision: 1, sources: { linkedin: evidence } },
+    });
+    await sources.update(fromJSON({
+      expectedRevision: 1, sources: { github: { content: 'Synthetic project evidence.' } },
+    }), true);
+    assert.deepEqual((await screening()).value, rejected);
+    assert.deepEqual((await screening('job', 3, 2)).value, {
+      ok: true, event: 'screening_sources_loaded', screeningSources: { revision: 2, sources: { linkedin: evidence } },
     });
     for(const bytes of [Buffer.from('{}\n{}'),Buffer.from('[]\n'),Buffer.from('{'),Buffer.from([0xff,10]),Buffer.alloc(1024*1024+1,32)]) {
       assert.deepEqual(await rawAttempt(root,bytes),rejected);

@@ -70,16 +70,17 @@ test('setup saves selected screening sources privately and review checks their l
     assert.throws(() => task('screening-sources'), error =>
       error.status === 2 && JSON.parse(error.stdout).error.code === 'invalid_request' && !error.stdout.includes(source));
     clock.now = new Date(Date.parse(clock.now) + 10 * 60_000).toISOString();
-    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt)), /claim has expired/);
+    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt), 1n, ['linkedin']), /claim has expired/);
     const recovered = plain(await claims.recover('job', text('Recovery owner')));
     assert.equal(recovered.job.revision, attempt);
     const token = text(recovered.token);
-    const privateRead = async (id = 'job', revision = attempt) => plain(await claims.screeningSources(id, token, BigInt(revision)));
-    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt)), /claim token is invalid/);
+    const privateRead = async (id = 'job', revision = attempt, sourceRevision = 1n, keys = ['linkedin']) =>
+      plain(await claims.screeningSources(id, token, BigInt(revision), sourceRevision, keys));
+    await assert.rejects(claims.screeningSources('job', oldToken, BigInt(attempt), 1n, ['linkedin']), /claim token is invalid/);
     await assert.rejects(privateRead('other'), /job is not held by this claim/);
     await assert.rejects(privateRead('job', attempt - 1), /job revision conflict/);
     assert.deepEqual(await privateRead(), {
-      revision: 1, sources: { github, linkedin: source },
+      revision: 1, sources: { linkedin: source },
     });
     const controlId = 'screening.production-ml';
     const observedForm = { schemaVersion: 1, platformFamily: 'greenhouse', observationRevision: 1, complete: true,
@@ -99,7 +100,9 @@ test('setup saves selected screening sources privately and review checks their l
     forged.readinessInput.screeningSources = { revision: 1, controlIds: [controlId], sourcesByControl: { [controlId]: ['https://example.invalid/private'] } };
     await unchangedFailure(root, () => handoff(forged), /readiness evidence is invalid/);
     assert.equal((await context({ expectedRevision: 1, sources: { linkedin: { enabled: false } } })).value.revision, 2);
-    assert.deepEqual((await privateRead()).sources, { github });
+    await assert.rejects(privateRead(), /screening sources revision conflict/);
+    await assert.rejects(privateRead('job', attempt, 2n), /requested screening source is unavailable/);
+    assert.deepEqual((await privateRead('job', attempt, 2n, ['github'])).sources, { github });
     await unchangedFailure(root, () => handoff(), /screening sources revision conflict/);
     const disabledAttribution = structuredClone(review);
     disabledAttribution.readinessInput.screeningSources.revision = 2;

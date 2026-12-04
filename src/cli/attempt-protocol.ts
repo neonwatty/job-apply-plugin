@@ -12,7 +12,7 @@ export type AttemptInvocation =
   | { kind: 'start'; root: string; id: string; owner: string; expectedRevision: bigint; trackRunId?: string }
   | { kind: 'restart-review'; root: string; id: string; owner: string; expectedRevision: bigint; ownerConfirmedNotSubmitted: boolean }
   | { kind: 'heartbeat'; root: string }
-  | { kind: 'screening-sources'; root: string; id: string; expectedRevision: bigint }
+  | { kind: 'screening-sources'; root: string; id: string; expectedRevision: bigint; expectedSourceRevision: bigint; sources: string[] }
   | { kind: 'progress'; root: string; input: string }
   | { kind: 'authority-evaluate'; root: string; input: string }
   | { kind: 'handoff'; root: string; status: 'needs_info' | 'awaiting_review'; input: string };
@@ -57,7 +57,7 @@ export function attemptSocketPath(root: string, uid: number): string {
 const fields: Record<string, string[]> = {
   start: ['--id', '--owner', '--expected-revision', '--track-run'],
   'restart-review': ['--id', '--owner', '--expected-revision', '--owner-confirmed-not-submitted'],
-  heartbeat: [], 'screening-sources': ['--id', '--expected-revision'],
+  heartbeat: [], 'screening-sources': ['--id', '--expected-revision', '--expected-source-revision', '--sources'],
   progress: ['--input'], 'authority-evaluate': ['--input'], handoff: ['--status', '--input'],
 };
 function optionValue(value: string): boolean {
@@ -89,7 +89,7 @@ export function parseAttemptArgs(args: string[], env: NodeJS.ProcessEnv, home: s
     }
     const value = equals < 0 ? args[++index] : arg.slice(equals + 1);
     if (value === undefined || (equals < 0 && !optionValue(value))) throw new AttemptInvocationError();
-    if (key === '--expected-revision') {
+    if (key === '--expected-revision' || key === '--expected-source-revision') {
       try { parseTaskRevision(value); } catch { throw new AttemptInvocationError(); }
     }
     if (key === '--track-run' && !/^track-run-[0-9a-f-]{36}$/u.test(value)) throw new AttemptInvocationError();
@@ -108,7 +108,10 @@ export function parseAttemptArgs(args: string[], env: NodeJS.ProcessEnv, home: s
   }
   if (command === 'heartbeat') return { kind: command, root };
   if (command === 'screening-sources') {
-    return { kind: command, root, id: options.get('--id')!, expectedRevision: parseTaskRevision(options.get('--expected-revision')!) };
+    return { kind: command, root, id: options.get('--id')!,
+      expectedRevision: parseTaskRevision(options.get('--expected-revision')!),
+      expectedSourceRevision: parseTaskRevision(options.get('--expected-source-revision')!),
+      sources: options.get('--sources')!.split(',') };
   }
   if (command === 'progress' || command === 'authority-evaluate') return { kind: command, root, input: options.get('--input')! };
   const status = options.get('--status');
@@ -125,8 +128,9 @@ export async function attemptRequest(invocation: AttemptInvocation): Promise<Doc
     return result;
   }
   if (invocation.kind === 'screening-sources') {
-    return set(attemptDocument({ command: invocation.kind, id: invocation.id }),
-      'expectedRevision', integer(invocation.expectedRevision));
+    const result = attemptDocument({ command: invocation.kind, id: invocation.id, sources: invocation.sources });
+    set(result, 'expectedRevision', integer(invocation.expectedRevision));
+    return set(result, 'expectedSourceRevision', integer(invocation.expectedSourceRevision));
   }
   if ('input' in invocation) {
     const bytes = await readFile(invocation.input);

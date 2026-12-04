@@ -8,7 +8,7 @@ import { copy, fromJSON, get, has, int, integer, object, set, string, text, Jobs
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
-import { enabledScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
+import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 const doc = (value) => object(fromJSON(value), 'claim result');
 function activeJob(jobs, id, error = 'job does not exist') {
     const value = get(object(get(jobs, 'jobs'), 'jobs'), id);
@@ -272,12 +272,12 @@ export class ClaimsService {
             return session;
         });
     }
-    screeningSources(id, token, expectedRevision) {
+    screeningSources(id, token, expectedRevision, expectedSourceRevision, approvedKeys) {
         return this.repository.claimTransaction(async (tx) => {
             requireClaim(tx.coordinator, tx.jobs, id, token, this.now());
             if (int(get(activeJob(tx.jobs, id), 'revision')) !== expectedRevision)
                 throw new JobsError('job revision conflict');
-            return enabledScreeningSources(tx.profile);
+            return approvedScreeningSources(tx.profile, expectedSourceRevision, approvedKeys);
         });
     }
     handoff(id, token, status, incoming, expectedRevision, trackRunId, coverLetterPasteGranted = false) {
