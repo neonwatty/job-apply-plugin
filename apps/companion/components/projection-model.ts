@@ -1,5 +1,6 @@
 import { get, has, int, object, parse, string } from '../../../src/contracts/workspace/values';
 import type { Document, Value } from '../../../src/contracts/workspace/values';
+import { screeningSourceAttribution, type ScreeningSource } from '../../../src/contracts/workspace/screening-sources';
 export const attentionReasons = {
   expired_agent_attempt: 'Expired agent attempt', claimless_interrupted_attempt: 'Interrupted agent attempt',
   awaiting_human_review: 'Awaiting your review', browser_action_required: 'Browser action required', needs_information: 'Needs information',
@@ -67,6 +68,17 @@ function nullableRecord(value: Value | undefined): Document | null {
 export interface SessionSummary {
   readiness: string; reviewChecksRecorded: boolean; blockers: {type:string;code:string}[]; handoff: string; handoffReason: string; handoffChecklist:string[]; handoffChecklistRecorded:boolean;
   optionalUnansweredControlIds:string[]; optionalUnansweredRecorded:boolean; attemptRevision?: bigint;
+  screeningSourceControlIds:string[];
+  screeningSourcesByControl:Map<string,ScreeningSource[]>;
+}
+function readinessControlIds(readiness: Document | null, field: string): string[] {
+  const ids = readiness ? array(readiness, field, true).map(value => {
+    const id = string(value);
+    if (id === null || !/^[a-z][a-z0-9._-]{0,127}$/u.test(id)) throw Error('Invalid review control id');
+    return id;
+  }) : [];
+  if (ids.some((id, index) => index > 0 && ids[index - 1]! >= id)) throw Error('Invalid review control order');
+  return ids;
 }
 function summary(d: Document | null): SessionSummary {
   const readiness = d && nullableRecord(get(d,'readiness'));
@@ -81,17 +93,13 @@ function summary(d: Document | null): SessionSummary {
       .every(key => str(assertions,key,'') === 'passed')
     && handoff !== null && str(handoff,'state','') === 'ready_for_owner'
     && str(handoff,'reasonCode','') === 'final-review-required';
-  const optionalUnansweredControlIds = readiness ? array(readiness,'optionalUnansweredControlIds',true).map(value=>{
-    const id=string(value);
-    if(id===null || !/^[a-z][a-z0-9._-]{0,127}$/u.test(id)) throw Error('Invalid optional control id');
-    return id;
-  }) : [];
-  if(optionalUnansweredControlIds.some((id,index)=>index>0 && optionalUnansweredControlIds[index-1]!>=id)) throw Error('Invalid optional control order');
   const checklist = d ? array(d,'handoffChecklist',true).map(value=>{
     const code=string(value);
     if (code===null || !Object.hasOwn(handoffActionLabels,code)) throw Error('Invalid handoff checklist');
     return code;
   }) : [];
+  const legacyLinkedIn = readiness !== null && has(readiness, 'linkedinControlIds') && !has(readiness, 'screeningSourceControlIds');
+  const screeningSourceControlIds = readinessControlIds(readiness, legacyLinkedIn ? 'linkedinControlIds' : 'screeningSourceControlIds');
   return {
     readiness: readiness ? str(readiness,'status','Not recorded') : 'Not recorded',
     reviewChecksRecorded,
@@ -100,8 +108,12 @@ function summary(d: Document | null): SessionSummary {
     handoffReason: handoff ? str(handoff,'reasonCode','') : '',
     handoffChecklist:checklist,
     handoffChecklistRecorded:d !== null && has(d,'handoffChecklist'),
-    optionalUnansweredControlIds,
+    optionalUnansweredControlIds:readinessControlIds(readiness,'optionalUnansweredControlIds'),
     optionalUnansweredRecorded:readiness !== null && has(readiness,'optionalUnansweredControlIds'),
+    screeningSourceControlIds,
+    screeningSourcesByControl:legacyLinkedIn
+      ? new Map(screeningSourceControlIds.map(id => [id, ['linkedin']]))
+      : screeningSourceAttribution(readiness ? get(readiness, 'screeningSourcesByControl') : null, screeningSourceControlIds),
     ...(d && has(d,'attemptRevision') && get(d,'attemptRevision') !== null ? {attemptRevision:revision(d,'attemptRevision')} : {}),
   };
 }

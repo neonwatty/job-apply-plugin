@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "path": "apps/companion/components/ScreeningSourcesSettings.tsx",
+      "sha256": "6ef79d3591bd2a82f9a326f458d6c8179eb2b4bc905f82d74da2213c4e930570",
+      "classification": "unreviewed"
+    }
+  ]
+}

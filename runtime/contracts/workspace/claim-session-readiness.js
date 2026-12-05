@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from './canonical-json.js';
 import { fields, matches, member, positive, requireCondition as check } from './answer-session-fields.js';
-import { get, object, parse, same, set, string, integer, fromJSON, JobsError } from './values.js';
+import { screeningSourceAttribution } from './screening-sources.js';
+import { get, has, object, parse, same, set, string, integer, fromJSON, JobsError } from './values.js';
 const kindByRole = { textbox: 'text', combobox: 'selection', radiogroup: 'selection', checkbox: 'toggle', file: 'upload' };
 const livePlatforms = ['ashby', 'greenhouse', 'lever', 'linkedin-easy-apply', 'rippling', 'workday'];
 const normalizedAts = (value) => string(value)?.trim().toLowerCase().replace(/[ _]+/gu, '-') ?? null;
@@ -110,7 +111,9 @@ export function recomputeClaimReadiness(raw, attempt, ats) {
         throw new JobsError('readiness input must be a JSON object');
     }
     const legacy = get(packet, 'fixture') !== null;
-    check(fields(packet, ['attemptRevision', 'evidenceKind', legacy ? 'fixture' : 'observedForm', 'observation', 'expectedObservationRevision', 'formManifest'], true), 'readiness input contains unsupported fields');
+    const requiredFields = ['attemptRevision', 'evidenceKind', legacy ? 'fixture' : 'observedForm', 'observation', 'expectedObservationRevision', 'formManifest'];
+    check(fields(packet, legacy ? requiredFields : [...requiredFields, 'screeningSources'])
+        && requiredFields.every(field => has(packet, field)), 'readiness input contains unsupported fields');
     check(same(get(packet, 'attemptRevision'), attempt), 'readiness input is not bound to the current attempt');
     check(member(get(packet, 'evidenceKind'), ['agent_attested_current_attempt', 'repository_replay']), 'readiness evidence kind is unsupported');
     try {
@@ -140,6 +143,25 @@ export function recomputeClaimReadiness(raw, attempt, ats) {
         const observation = object(get(packet, 'observation'), 'observation');
         const observed = validateObservation(observation, platform, controls);
         const byId = new Map(observed.map(item => [string(get(item, 'controlId')), item]));
+        let screeningSourceControlIds;
+        let screeningSourcesByControl = null;
+        if (has(packet, 'screeningSources')) {
+            const context = object(get(packet, 'screeningSources'), 'screening sources attestation');
+            const controlIds = get(context, 'controlIds');
+            check(fields(context, ['revision', 'controlIds', 'sourcesByControl']) && positive(get(context, 'revision'))
+                && Array.isArray(controlIds) && controlIds.length > 0 && controlIds.length <= controls.length, 'invalid screening sources attestation');
+            const ids = controlIds.map(string);
+            check(ids.every((id, index) => {
+                const item = id === null ? undefined : byId.get(id);
+                return item !== undefined && (index === 0 || ids[index - 1] < id)
+                    && ['text', 'selection', 'toggle'].includes(string(get(item, 'kind')))
+                    && string(get(item, 'state')) === 'complete' && same(get(item, 'observationRevision'), revision);
+            }), 'invalid screening source controls');
+            screeningSourceControlIds = controlIds;
+            screeningSourcesByControl = get(context, 'sourcesByControl');
+            check(screeningSourcesByControl !== null, 'invalid screening source attribution');
+            screeningSourceAttribution(screeningSourcesByControl, ids);
+        }
         const missing = required.filter(item => !byId.has(string(get(item, 'id'))));
         const optionalUnansweredControlIds = controls.filter(item => {
             if (get(item, 'required') !== false || string(get(item, 'role')) === 'file')
@@ -204,6 +226,10 @@ export function recomputeClaimReadiness(raw, attempt, ats) {
             optionalUnansweredControlIds }), 'readiness');
         set(result, 'attemptRevision', attempt);
         set(result, 'observationRevision', get(observation, 'observationRevision'));
+        if (screeningSourceControlIds !== undefined)
+            set(result, 'screeningSourceControlIds', screeningSourceControlIds);
+        if (screeningSourcesByControl !== null)
+            set(result, 'screeningSourcesByControl', screeningSourcesByControl);
         return set(result, 'evidenceKind', get(packet, 'evidenceKind'));
     }
     catch {

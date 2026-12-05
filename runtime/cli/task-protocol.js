@@ -18,6 +18,7 @@ export const taskCommandFields = {
     'resolve-pending-answer': ['--id', '--reference', ...revisionFields,
         '--expected-answer-revision', '--owner-confirmed'],
     'semantic-lookup': ['--input'], 'cleanup-preview': [],
+    'screening-sources-status': [], 'screening-sources-update': ['--input', '--owner-confirmed'],
     'cleanup-approve': ['--input', '--owner-confirmed'],
     'approval-preview': approvalFields,
     'approval-approve': [...approvalFields, '--preview-token', '--owner-confirmed'],

@@ -1,0 +1,5 @@
+.screening-sources-settings { max-width:740px; margin-bottom:1rem; }
+.screening-sources-settings h2 { margin-top:0; }
+.screening-sources-list { display:grid; gap:.8rem; padding:0; list-style:none; }
+.screening-sources-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem 1rem; }
+.screening-sources-list .lab-toggle input { flex-shrink:0; }

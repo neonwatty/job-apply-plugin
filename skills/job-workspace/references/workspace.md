@@ -21,6 +21,10 @@ Read when explaining or troubleshooting the corresponding Companion surface.
 - Restart with the complete newly printed URL. Canonical state survives because the browser owns no workflow data. Revision conflicts preserve drafts for explicit review, interrupted attempts route to Needs Attention, and Trash restores one record at a time.
 - Unavailable, corrupt, or future-version failures recognized during read-only startup validation serve only static assets and sanitized recovery status. Canonical reads and mutations remain blocked, and no values, filesystem paths, or raw exceptions are exposed to the browser. Never automatically repair, downgrade, or overwrite the Store. If initialization fails after validation, abort startup instead of presenting degraded recovery; stop the workspace and preserve the Store before using a known-good backup or matching version.
 - The Jobs surface can create, edit, organize, preflight, mark ready, and move Jobs records to recoverable trash. The Facts surface selectively edits the canonical profile and preferences with provenance and explicit conflict choices. Its built-in sections and durable custom groups are saved views over canonical fact paths: the browser and helper can create, rename, reorder, edit membership, list, and remove groups, but group removal never moves or deletes applicant facts.
+- **Settings → Screening sources** shows which additional sources Job Apply
+  can use. Ask Job Apply to set up or refresh sources in chat. In Companion,
+  turn a saved source off or remove it. Review shows the sources used for
+  individual screening answers.
 - The Settings surface reads and revision-safely edits
   `profile.applicationPreferences`. It exposes only supported browser surfaces,
   browser fallback behavior, page-transition pace, and preferred automation mode. These choices are guidance,

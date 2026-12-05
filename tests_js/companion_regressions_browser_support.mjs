@@ -99,6 +99,95 @@ export async function companionRegressionsBrowser(buildRoot) {
     const pageTransitions = page.getByRole('combobox', { name: 'Page transitions', exact: true });
     await pageTransitions.waitFor();
     assert.equal(await pageTransitions.getAttribute('aria-describedby'), 'page-transition-help');
+    const sources = page.getByRole('region', { name: 'Screening sources', exact: true });
+    await sources.getByText('No additional sources saved.', { exact: true }).waitFor();
+    assert.equal(await sources.locator('textarea, input[type="file"]').count(), 0);
+    await installed('task', 'screening-sources-update', {
+      expectedRevision: 0,
+      sources: { linkedin: { content: 'Synthetic production ML experience.' }, github: { content: 'Synthetic project evidence.' } },
+    }, '--owner-confirmed');
+    await sources.getByRole('button', { name: 'Refresh sources', exact: true }).click();
+    const linkedinSwitch = sources.getByRole('switch', { name: 'Use LinkedIn profile for screening questions' });
+    const githubSwitch = sources.getByRole('switch', { name: 'Use GitHub for screening questions' });
+    await linkedinSwitch.waitFor();
+    assert.equal(await linkedinSwitch.isChecked(), true);
+    async function toggleDuringRefresh({ revision, notice, beforeRefresh, afterSnapshot }) {
+      const { promise: patchStarted, resolve: markPatchStarted } = Promise.withResolvers();
+      const { promise: allowPatch, resolve: finishPatch } = Promise.withResolvers();
+      const { promise: refreshCaptured, resolve: markRefreshCaptured, reject: failRefresh } = Promise.withResolvers();
+      const { promise: deliverRefresh, resolve: finishRefresh } = Promise.withResolvers();
+      const sourceRoute = '**/api/screening-sources';
+      const delaySourceResponses = async route => {
+        if (route.request().method() === 'PATCH') {
+          markPatchStarted();
+          await allowPatch;
+          await route.continue();
+        } else {
+          try {
+            const previous = await route.fetch();
+            assert.equal((await previous.json()).revision, revision);
+            markRefreshCaptured();
+            await deliverRefresh;
+            await route.fulfill({ response: previous });
+          } catch (error) { failRefresh(error); }
+        }
+      };
+      await page.route(sourceRoute, delaySourceResponses);
+      try {
+        await linkedinSwitch.click();
+        await patchStarted;
+        await beforeRefresh?.();
+        await page.evaluate(offset => {
+          const now = Date.now, later = now() + offset;
+          Date.now = () => later;
+          try { window.dispatchEvent(new Event('focus')); } finally { Date.now = now; }
+        }, 180_000 * revision);
+        await refreshCaptured;
+        await afterSnapshot?.();
+        async function completeRefresh() {
+          const observed = page.waitForResponse(response =>
+            response.url().endsWith('/api/screening-sources') && response.request().method() === 'GET');
+          finishRefresh();
+          await observed;
+          await sources.getByText('Loading screening sources…', { exact: true }).waitFor({ state: 'hidden' });
+        }
+        if (beforeRefresh) await completeRefresh();
+        finishPatch();
+        await sources.getByText(notice, { exact: true }).waitFor();
+        if (!beforeRefresh) await completeRefresh();
+      } finally {
+        finishPatch();
+        finishRefresh();
+        await page.unroute(sourceRoute, delaySourceResponses);
+      }
+    }
+    await toggleDuringRefresh({ revision: 1, notice: 'LinkedIn profile turned off.' });
+    assert.equal(await linkedinSwitch.isChecked(), false);
+    assert.equal(await githubSwitch.isChecked(), true);
+    const conflict = 'Screening sources changed elsewhere. Refresh to load the latest choices.';
+    await toggleDuringRefresh({
+      revision: 2, notice: conflict,
+      afterSnapshot: () => installed('task', 'screening-sources-update', {
+        expectedRevision: 2, sources: { github: { enabled: false } },
+      }, '--owner-confirmed'),
+    });
+    assert.equal(await sources.getByText(conflict, { exact: true }).isVisible(), true);
+    assert.equal(await linkedinSwitch.isDisabled(), true);
+    await sources.getByRole('button', { name: 'Refresh sources', exact: true }).click();
+    await sources.getByText(conflict, { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await githubSwitch.isChecked(), false);
+    await toggleDuringRefresh({
+      revision: 4, notice: 'Your change was not saved. Review the latest choices and try again.',
+      beforeRefresh: () => installed('task', 'screening-sources-update', {
+        expectedRevision: 3, sources: { github: { enabled: true } },
+      }, '--owner-confirmed'),
+    });
+    assert.equal(await linkedinSwitch.isChecked(), false);
+    assert.equal(await linkedinSwitch.isDisabled(), false);
+    assert.equal(await githubSwitch.isChecked(), true);
+    await sources.getByRole('button', { name: 'Remove LinkedIn profile', exact: true }).click();
+    await sources.getByText('LinkedIn profile removed.', { exact: true }).waitFor();
+    await linkedinSwitch.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.goBack();
     await settings.waitFor();

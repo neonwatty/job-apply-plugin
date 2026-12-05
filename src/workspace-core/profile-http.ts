@@ -6,10 +6,16 @@ import { get, has, int, keys, object, parse, serialize, set, string, JobsError }
 import type { Value } from '../contracts/workspace/values.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { topKey } from './profile-patch.js';
+import { ScreeningSourcesService } from './screening-sources.js';
 
 const named = new Set(['firstName', 'lastName', 'email', 'phone', 'location', 'linkedInUrl', 'portfolioUrl', 'githubUrl', 'workHistory', 'education', 'skills', 'preferences', 'applicationPreferences', 'agentModelPreferences']);
 const response = (value: Value) => ({ status: 200, body: serialize(value) });
 export async function profileHttp(repository: NativeJobsRepository, method: string, path: string, body: string): Promise<{ status: number; body: string } | null> {
+  if (path === '/api/screening-sources') {
+    const context = new ScreeningSourcesService(repository);
+    if (method === 'GET') return response(await context.status());
+    if (method === 'PATCH') return response(await context.update(parse(body)));
+  }
   const profile = new ProfileService(repository), groups = new FactGroupsService(repository);
   if (method === 'GET' && path === '/api/profile') return response(await profile.inspect());
   if (method === 'GET' && path === '/api/fact-groups') return response(set(emptyObject(), 'groups', await groups.list()));

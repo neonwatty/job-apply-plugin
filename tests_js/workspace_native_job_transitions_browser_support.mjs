@@ -1,9 +1,11 @@
 import { clickCompanionNav, jobDetailBack } from './workspace_companion_nav_support.mjs';
 import assert from 'node:assert/strict';
 import { readyPacket } from './workspace_native_claims_support.mjs';
+import { makeLiveFormManifest } from '../runtime/contracts/workspace/claim-session-readiness.js';
+import { fromJSON, serialize } from '../runtime/contracts/workspace/values.js';
 
 // Caller owns a disposable native fixture with a preflight-ready job and no claim.
-export async function jobTransitionsBrowser(page, { jobId, readJob, confirmInputs, prepareInterrupted,
+export async function jobTransitionsBrowser(page, { jobId, readJob, confirmInputs, prepareInterrupted, seedScreeningSources,
   seedSubmissionAttempt, confirmSubmissionAttempt }) {
   const authorization = await page.evaluate(() => `Bearer ${sessionStorage.getItem('jobApplyWorkspaceToken')}`);
   async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -160,8 +162,20 @@ export async function jobTransitionsBrowser(page, { jobId, readJob, confirmInput
   assert.equal(await activity.getByText('Attach resume',{exact:true}).count(),0);
   const activityPath = `**/api/jobs/${jobId}/activity`;
   await page.route(activityPath, route => route.fulfill({status:503, json:{}}));
-  const reviewInput = readyPacket(resumed.job.revision);
+  const { fixture, ...reviewInput } = readyPacket(resumed.job.revision);
+  const projectControl = 'screening.project';
+  const controls = fixture.steps.flatMap(step => step.controls.map(({ id, role, required }) => ({ id, role, required })));
+  controls.push({ id: projectControl, role: 'combobox', required: true });
+  controls.sort((left, right) => left.id < right.id ? -1 : Number(left.id > right.id));
+  reviewInput.observedForm = { schemaVersion: 1, platformFamily: fixture.platformFamily, complete: true,
+    controls, observationRevision: reviewInput.expectedObservationRevision };
+  reviewInput.formManifest = JSON.parse(serialize(makeLiveFormManifest(fromJSON(reviewInput.observedForm),
+    fromJSON(reviewInput.expectedObservationRevision))));
   reviewInput.observation.controls = reviewInput.observation.controls.filter(control => control.controlId !== 'profile.website');
+  reviewInput.observation.controls.push({ controlId: projectControl, kind: 'selection', state: 'complete',
+    observationRevision: reviewInput.expectedObservationRevision });
+  reviewInput.screeningSources = { revision: await seedScreeningSources(), controlIds: [projectControl],
+    sourcesByControl: { [projectControl]: ['github', 'portfolio'] } };
   const reviewed = await api('/api/claims/handoff', {
     jobId, token: resumed.token, status:'awaiting_review', expectedRevision: resumed.job.revision,
     session: { status:'review', readinessInput:reviewInput, handoffChecklist:[] },
@@ -183,6 +197,7 @@ export async function jobTransitionsBrowser(page, { jobId, readJob, confirmInput
   await handoff.getByRole('heading', {name:'Ready for your review',exact:true}).waitFor();
   await handoff.getByText('Optional fields left blank', {exact:true}).waitFor();
   await handoff.getByText('profile website', {exact:true}).waitFor();
+  await handoff.getByText('screening project (GitHub, Portfolio or blog)', {exact:true}).waitFor();
   assert.equal(await modal.evaluate(drawer =>
     Boolean(drawer.querySelector('.job-handoff').compareDocumentPosition(drawer.querySelector('.job-drawer-summary'))
       & Node.DOCUMENT_POSITION_FOLLOWING)), true);

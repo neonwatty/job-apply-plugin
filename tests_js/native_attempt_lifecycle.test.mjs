@@ -8,6 +8,7 @@ import { installAttempt, nativeCli, killAttempt, eventually, rawAttempt } from '
 import { attemptSocketPath } from '../runtime/cli/attempt-protocol.js';
 import { requestAttempt, runAttemptBroker } from '../runtime/cli/attempt-broker.js';
 import { fromJSON } from '../runtime/contracts/workspace/values.js';
+import { ScreeningSourcesService } from '../runtime/workspace-core/screening-sources.js';
 const start=['start','--id','job','--owner','owner','--expected-revision','2'];
 const rejected={ok:false,error:{code:'request_rejected'}};
 
@@ -16,7 +17,17 @@ test('installed detached broker supports independent clients and review restart 
   try {
     const executable=await installAttempt(fixture),state=await setup(fixture,'store'); root=state.root;
     await state.claims.select('job',1n,true);
+    const evidence = 'I deployed a synthetic production model.';
+    const sources = new ScreeningSourcesService(state.repository);
+    await sources.update(fromJSON({
+      expectedRevision: 0, sources: { linkedin: { content: evidence } },
+    }), true);
     const call=args=>nativeCli(executable,root,args);
+    const screening = (id = 'job', revision = 3, sourceRevision = 1) => call([
+      'screening-sources', '--id', id, '--expected-revision', String(revision),
+      '--expected-source-revision', String(sourceRevision), '--sources', 'linkedin',
+    ]);
+    assert.equal((await screening()).exitCode, 2);
     const acquired=await call(start); assert.equal(acquired.exitCode,0);assert.equal(acquired.value.event,'acquired');
     assert.equal(acquired.stdout.trim().split('\n').length,1); assert.equal(acquired.stderr,'');
     assert.doesNotMatch(acquired.stdout,/token|claim|PRIVATE-/);
@@ -24,6 +35,18 @@ test('installed detached broker supports independent clients and review restart 
     assert.equal((await stat(socket)).mode&0o777,0o600);assert.equal((await stat(dirname(socket))).mode&0o777,0o700);
     const pid=await readFile(join(root,'.job-apply-attempt.pid'),'utf8');assert.match(pid,/^\d+\n$/);
     assert.equal((await call(['heartbeat'])).value.event,'heartbeat');
+    assert.deepEqual((await screening('other')).value, rejected);
+    assert.deepEqual((await screening('job', 2)).value, rejected);
+    assert.deepEqual((await screening()).value, {
+      ok: true, event: 'screening_sources_loaded', screeningSources: { revision: 1, sources: { linkedin: evidence } },
+    });
+    await sources.update(fromJSON({
+      expectedRevision: 1, sources: { github: { content: 'Synthetic project evidence.' } },
+    }), true);
+    assert.deepEqual((await screening()).value, rejected);
+    assert.deepEqual((await screening('job', 3, 2)).value, {
+      ok: true, event: 'screening_sources_loaded', screeningSources: { revision: 2, sources: { linkedin: evidence } },
+    });
     for(const bytes of [Buffer.from('{}\n{}'),Buffer.from('[]\n'),Buffer.from('{'),Buffer.from([0xff,10]),Buffer.alloc(1024*1024+1,32)]) {
       assert.deepEqual(await rawAttempt(root,bytes),rejected);
       assert.equal((await call(['heartbeat'])).value.event,'heartbeat');
@@ -35,6 +58,7 @@ test('installed detached broker supports independent clients and review restart 
     await writeFile(input,JSON.stringify({status:'review',pendingFields:[],readinessInput:readyPacket(3)}));
     assert.equal((await call(['handoff','--status','awaiting_review','--input',input])).value.event,'handed_off');
     await eventually(async()=>!(await stat(socket).catch(()=>null)));
+    assert.equal((await screening()).exitCode, 2);
     assert.equal((await read(root,'jobs.json')).jobs.job.status,'awaiting_review');
     const restart=['restart-review','--id','job','--owner','second','--expected-revision','4'];
     assert.deepEqual((await call(restart)).value,rejected);

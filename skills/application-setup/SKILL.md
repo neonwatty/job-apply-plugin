@@ -1,7 +1,7 @@
 ---
 name: application-setup
-description: Set or review durable Job Apply browser, application-flow, task model, and Codex reasoning-effort preferences.
-allowed-tools: Read, Write, Bash
+description: Set or review Job Apply browser and application defaults, screening sources, and task model preferences.
+allowed-tools: Read, Write, Bash, mcp__claude-in-chrome__*
 ---
 
 # Application Setup
@@ -18,7 +18,14 @@ already specified one or more changes, apply those changes and ask only for miss
 choices needed to complete the requested setup. Accept partial setup and never erase
 an unrelated saved choice.
 
-Save only the changed keys beneath `applicationPreferences` or `agentModelPreferences`
+During initial setup or when asked about screening sources, ask the owner which
+additional sources may help answer factual questions. Suggest LinkedIn and offer
+the résumé alone. Follow [screening source setup](../job-apply/references/screening-sources.md#set-up-sources-with-the-owner)
+to read the selected sources for the owner and save them privately. A request to
+change only a browser, mode, or model choice does not start source setup. Use
+`task screening-sources-status` for a read-only request about saved sources.
+
+For standard preferences, save only the changed keys beneath `applicationPreferences` or `agentModelPreferences`
 with `profile-patch`, the inspected revision, and source `user`. Read
 [agent model preferences](../answer-memory/references/agent-model-preferences.md)
 before changing model IDs or Codex reasoning effort. Confirm the stored choices from a fresh
