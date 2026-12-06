@@ -1360,6 +1360,7 @@
         "tests_js/python_object_ts.test.mjs",
         "tests_js/recorder_event_budget.test.mjs",
         "tests_js/renderer_qa_replay.test.mjs",
+        "tests_js/track_auto_fixture.test.mjs",
         "tests_js/typed_json_boundary.test.mjs",
         "tests_js/typed_json_points.test.mjs",
         "tests_js/typed_json_points_compat.test.mjs",

@@ -114,7 +114,7 @@ try {
   if (!options.dev && !existsSync(standalone)) throw new Error("Build the Companion before starting it");
   const command = options.dev ? [require.resolve("next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)] : [standalone];
   const labAssets = ["runtime/cli/companion-submission-lab.js", "qa/renderer/lab.js", "qa/renderer/index.html",
-    "qa/renderer/app.js", "qa/renderer/styles.css", "qa/fixtures/greenhouse-single-page-2026-08-v1/fixture.json",
+    "qa/renderer/app.js", "qa/renderer/track-auto.js", "qa/renderer/styles.css", "qa/fixtures/greenhouse-single-page-2026-08-v1/fixture.json",
     "qa/scenarios/greenhouse-complete-profile/synthetic-resume.pdf"];
   if (!windows && labAssets.every(path => existsSync(join(options.pluginRoot, path)))) {
     submissionLabRoot = await mkdtemp(join(await realpath(tmpdir()), "job-apply-companion-lab-"));

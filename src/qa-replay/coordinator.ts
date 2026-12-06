@@ -89,12 +89,13 @@ async function validateSanitized(root: string, retained: Set<string>, prefix = '
 }
 
 export async function prepare(fixtureId: string, scenarioId: string, mode = 'review_only', jobId?: string,
-  companion = false): Promise<Record<string, unknown>> {
+  companion = false, trackAuto = false): Promise<Record<string, unknown>> {
   if (mode !== 'review_only' && mode !== submissionMode) throw new ReplayError('invalid replay mode');
   if (jobId !== undefined) {
     if (mode !== submissionMode && !companion) throw new ReplayError('synthetic job selection requires submit after approval');
     submissionJob(jobId);
   }
+  if (trackAuto && (!companion || mode !== 'review_only' || jobId === undefined)) throw new ReplayError('invalid Track Auto-submit fixture');
   const isolatedFixture = companion || mode === submissionMode;
   if (isolatedFixture && (fixtureId !== submissionFixture || scenarioId !== submissionScenario)) {
     throw new ReplayError('synthetic submission fixture is unsupported');
@@ -105,7 +106,7 @@ export async function prepare(fixtureId: string, scenarioId: string, mode = 'rev
   const scenarioDirectory = join(isolatedFixture ? submissionScenariosRoot : scenariosRoot(), scenarioId);
   await sourceDirectory(fixtureDirectory, 'invalid fixture package'); await sourceDirectory(scenarioDirectory, 'invalid scenario package');
   const fixture = validateFixture(await readJson(join(fixtureDirectory, 'fixture.json'), 'invalid fixture package'));
-  const profile = await readJson(join(scenarioDirectory, 'profile.json'), 'invalid scenario package'), expected = await readJson(join(scenarioDirectory, 'expected.json'), 'invalid scenario package');
+  const profile = trackAuto ? {} : await readJson(join(scenarioDirectory, 'profile.json'), 'invalid scenario package'), expected = await readJson(join(scenarioDirectory, 'expected.json'), 'invalid scenario package');
   if (fixture.id !== fixtureId || !platforms[fixture.platformFamily]) throw new ReplayError(fixture.id !== fixtureId ? 'invalid fixture package' : 'unsupported fixture platform');
   const controlIds = fixture.steps.flatMap(step => step.controls.map(control => control.id));
   if (typeof profile !== 'object' || profile === null || Array.isArray(profile) || typeof expected !== 'object' || expected === null || Array.isArray(expected)
@@ -120,17 +121,19 @@ export async function prepare(fixtureId: string, scenarioId: string, mode = 'rev
   runRoot = await realpath(runRoot);
   let state: RunState | null = null;
   try {
-    for (const name of ['fixture.json', 'profile.json', 'synthetic-resume.pdf', 'expected.json']) await copyRegular(
+    for (const name of ['fixture.json', 'synthetic-resume.pdf', 'expected.json', ...(trackAuto ? [] : ['profile.json'])]) await copyRegular(
       join(name === 'fixture.json' ? fixtureDirectory : scenarioDirectory, name), join(runRoot, name), name.endsWith('.pdf') ? 10 * 1024 * 1024 : 1024 * 1024,
       name === 'fixture.json' ? 'invalid fixture package' : 'invalid scenario package');
     const storeRoot = join(runRoot, 'store'); await store(storeRoot, ['fixture-init']); const inspected = await store(storeRoot, ['profile-inspect']) as Record<string, unknown>;
     if (!Number.isInteger(inspected.revision) || Number(inspected.revision) < 1) throw new ReplayError('isolated store initialization failed');
-    const prepared = { ...(profile as Record<string, unknown>), resumePath: join(runRoot, 'synthetic-resume.pdf') }, preparedPath = join(runRoot, '.prepared-profile.json');
-    await atomicJson(preparedPath, prepared); await store(storeRoot, ['profile-replace', '--input', preparedPath, '--expected-revision', String(inspected.revision), '--source', 'resume']); await unlink(preparedPath);
+    if (!trackAuto) {
+      const prepared = { ...(profile as Record<string, unknown>), resumePath: join(runRoot, 'synthetic-resume.pdf') }, preparedPath = join(runRoot, '.prepared-profile.json');
+      await atomicJson(preparedPath, prepared); await store(storeRoot, ['profile-replace', '--input', preparedPath, '--expected-revision', String(inspected.revision), '--source', 'resume']); await unlink(preparedPath);
+    }
     const shutdownToken = randomBytes(32).toString('hex'), routeToken = randomBytes(32).toString('hex');
     if (isolatedFixture) await submissionInputs(runRoot, fixture);
     const startup = await startServer(join(runRoot, 'fixture.json'), 'synthetic-resume.pdf', shutdownToken,
-      mode === submissionMode ? mode : undefined, jobId, companion);
+      mode === submissionMode ? mode : undefined, jobId, companion, trackAuto);
     state = { fixtureId, scenarioId, url: startup.url, storeRoot, fixturePath: join(runRoot, 'fixture.json'), routeToken, shutdownToken,
       lifecycleNonce: randomBytes(32).toString('hex'), createdAt: new Date().toISOString(),
       ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}) };

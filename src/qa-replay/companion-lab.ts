@@ -9,10 +9,11 @@ import {
 import { labApprovalEnabled, requireIsolatedPath, requireLoopbackOrigin, requirePrivateDirectory, runsRoot, submissionFixture,
   submissionMode, submissionScenario, withQaLock } from './submission-boundary.js';
 import { submissionJob, submissionJobs } from './submission-jobs.js';
+import { openTrackAutoStore } from './track-auto-store.js';
 
 type Run = { runId: string; jobId: string; url: string; reviewed: boolean };
 type Selection = { batchId: string; batchRevision: string };
-type Session = { runs: Run[]; batch?: Selection };
+type Session = { runs: Run[]; batch?: Selection; trackAuto?: true };
 
 function fields(input: unknown, keys: string[]): Record<string, unknown> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)
@@ -42,24 +43,29 @@ async function saveLabState(path: string, value: Session | boolean): Promise<voi
   }
 }
 
-async function startSession(path: string, input: unknown): Promise<Session> {
+async function startSession(path: string, input: unknown, trackStore?: Awaited<ReturnType<typeof openTrackAutoStore>>,
+  previous: Session | null = null): Promise<Session> {
   const { jobIds } = fields(input, ['jobIds']);
   if (!Array.isArray(jobIds) || jobIds.length < 1
     || jobIds.length > 3 || new Set(jobIds).size !== jobIds.length || jobIds.some(id => typeof id !== 'string')) {
     throw new ReplayError('Choose one to three distinct fictional jobs.');
   }
   const jobs = jobIds.map(id => submissionJob(id));
+  if (trackStore && (await trackStore.view()).jobs.some(entry => jobIds.includes(entry.jobId)))
+    throw new ReplayError('A selected job already has a Track Auto-submit run.');
   const runs: Run[] = [];
   try {
     for (const job of jobs) {
-      const result = await prepare(submissionFixture, submissionScenario, submissionMode, job.jobId, true);
+      const result = await prepare(submissionFixture, submissionScenario, trackStore ? 'review_only' : submissionMode,
+        job.jobId, true, trackStore !== undefined);
       const url = new URL(String(result.url)).origin;
       requireLoopbackOrigin(url);
       const run = { runId: String(result.runId), jobId: job.jobId, url, reviewed: false };
       runs.push(run);
       await transition(run.runId, 'started');
+      if (trackStore) await trackStore.add({ runId: run.runId, jobId: run.jobId, origin: run.url });
     }
-    const session: Session = { runs };
+    const session: Session = { runs: [...(previous?.runs ?? []), ...runs], ...(trackStore ? { trackAuto: true } : {}) };
     await saveLabState(path, session);
     return session;
   } catch (error) {
@@ -70,6 +76,7 @@ async function startSession(path: string, input: unknown): Promise<Session> {
 
 function sessionView(session: Session | null) {
   return session && {
+    ...(session.trackAuto ? { trackAuto: true } : {}),
     runs: session.runs.map(run => ({ ...run, ...submissionJob(run.jobId) })),
   };
 }
@@ -87,7 +94,9 @@ export async function companionLab(action: string, input: unknown): Promise<unkn
     fields(input, []);
     const session = await readSession(path);
     const report = session?.batch ? await submissionBatchStatus(session.batch.batchId) : null;
-    return { approvalEnabled: await labApprovalEnabled(root), jobs: submissionJobs(), session: sessionView(session), report };
+    const trackStore = await withQaLock(join(root, '.lab.lock'), () => openTrackAutoStore(root, true));
+    return { approvalEnabled: await labApprovalEnabled(root), jobs: submissionJobs(), session: sessionView(session), report,
+      trackAuto: await trackStore.view() };
   }
   if (action === 'execute' || action === 'stop') {
     const { batchId } = fields(input, ['batchId']);
@@ -107,11 +116,26 @@ export async function companionLab(action: string, input: unknown): Promise<unkn
       await saveLabState(join(root, 'lab-mode.json'), enabled);
       return { approvalEnabled: enabled, report };
     }
+    if (action === 'set-track-auto') {
+      const { enabled, trackIds, expectedGeneration } = fields(input, ['enabled', 'trackIds', 'expectedGeneration']);
+      if (typeof enabled !== 'boolean' || !Array.isArray(trackIds) || new Set(trackIds).size !== trackIds.length
+        || trackIds.some(id => typeof id !== 'string') || typeof expectedGeneration !== 'number' || !Number.isSafeInteger(expectedGeneration))
+        throw new ReplayError('Invalid Track Auto-submit settings.');
+      const store = await openTrackAutoStore(root, true);
+      await store.settings(enabled, trackIds, expectedGeneration);
+      return store.view();
+    }
+    if (action === 'start-track-auto') {
+      if (session && !session.trackAuto) throw new ReplayError('End the current lab session before switching modes.');
+      const store = await openTrackAutoStore(root, true);
+      return sessionView(await startSession(path, input, store, session));
+    }
     if (action === 'start') {
       if (session) throw new ReplayError('End the current lab session before starting another.');
       return sessionView(await startSession(path, input));
     }
     if (!session) throw new ReplayError('Start a lab session first.');
+    if (session.trackAuto && action !== 'end') throw new ReplayError('Track Auto-submit uses the fictional browser review.');
     if (action === 'check-reviews') {
       fields(input, []);
       for (const run of session.runs) {
@@ -132,6 +156,7 @@ export async function companionLab(action: string, input: unknown): Promise<unkn
         await stopSubmissionBatch(session.batch.batchId);
         await submissionBatchStatus(session.batch.batchId);
       }
+      if (session.trackAuto) await (await openTrackAutoStore(root)).retire(session.runs.map(run => run.runId));
       await Promise.all(session.runs.map(run => cleanup(run.runId)));
       await unlink(path);
       return { ended: true };

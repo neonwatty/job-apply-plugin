@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ReplayError } from './contracts.js';
-export async function startServer(fixturePath, expectedFilename, shutdownToken, mode, jobId, companion = false) {
+export async function startServer(fixturePath, expectedFilename, shutdownToken, mode, jobId, companion = false, trackAuto = false) {
     const serverPath = fileURLToPath(new URL('./server.js', import.meta.url));
     const child = spawn(process.execPath, [serverPath, '--fixture', fixturePath, '--port', '0',
         '--expected-resume-filename', expectedFilename, ...(mode ? ['--mode', mode] : []),
-        ...(jobId ? ['--job', jobId] : []), ...(companion ? ['--companion', 'true'] : [])], {
+        ...(jobId ? ['--job', jobId] : []), ...(companion ? ['--companion', 'true'] : []),
+        ...(trackAuto ? ['--track-auto', 'true'] : [])], {
         cwd: fileURLToPath(new URL('../../', import.meta.url)), detached: !companion,
         stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, JOB_APPLY_QA_SHUTDOWN_TOKEN: shutdownToken },
     });

@@ -723,6 +723,12 @@ Approval lasts five minutes and covers the exact previews in the order listed. E
 
 Run `submission-batch-stop --batch-id BATCH_ID` from a separate terminal to stop the remaining jobs. An action already in progress may settle with a receipt. Use batch status to check the outcome before evaluating and cleaning up the individual runs. The batch report contains job names, statuses, and receipt IDs. The preview displays the fictional answers locally.
 
+### Try Job Track Auto-submit in Companion
+
+In **Submission lab**, select one or more fictional Job Tracks, then turn on **Auto-submit**. Use **Prepare Track test applications** to open local Greenhouse fixtures. An eligible application can submit after it reaches Review. The opt-in covers eligible jobs prepared later in the selected tracks. The test also includes a job that stays at Review when fresh consent is needed.
+
+The switch starts off and uses a disposable native Store. The local fixture browser keeps the draft values and privately checks the form and résumé before clicking. Companion shows a receipt after the fictional portal confirms the action and asks for verification if a response is lost. **Submit after approval** remains available through the separate batch flow below.
+
 ### Try batch approval in Companion
 
 On macOS or Linux, open **Controls → Submission lab** in a Companion build that includes the QA fixtures. **Submit after approval** is one setting for all test applications. It starts off and stays where you set it across batches and page reloads while Companion runs. Choose one to three fictional jobs.

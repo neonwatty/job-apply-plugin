@@ -13,6 +13,7 @@ let submitAfterApproval = false;
 let controlFailurePending = false;
 let syntheticJob;
 let companion = false;
+let trackAuto = false;
 
 async function recordEvent(type, controlId, stepId) {
   const expectedFilenameMatched =
@@ -393,6 +394,7 @@ function renderStep(fixture, stepId) {
   form.append(infrastructureError);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (trackAuto && button.hidden) return;
     button.disabled = true;
     infrastructureError.textContent = "";
     try {
@@ -413,6 +415,13 @@ function renderStep(fixture, stepId) {
         if (submitAfterApproval) {
           form.inert = true;
           await captureSubmissionReview(step, nextStep);
+        }
+        if (trackAuto) {
+          const { beginTrackAutoReview } = await import("./track-auto.js");
+          await beginTrackAutoReview(form, step, nextStep.finalAction, button, expectedResumeFilename,
+            () => recordEvent("reviewed", "", nextStep.id));
+          heading.textContent = nextStep.title;
+          return;
         }
         await recordEvent("reviewed", "", nextStep.id);
       }
@@ -439,8 +448,9 @@ Promise.all([fetch("/__qa/fixture"), fetch("/__qa/upload-policy")])
     if (
       !policy ||
       typeof policy.expectedFilename !== "string" ||
-      Object.keys(policy).some(key => !["expectedFilename", "mode", "job", "companion"].includes(key)) ||
+      Object.keys(policy).some(key => !["expectedFilename", "mode", "job", "companion", "trackAuto"].includes(key)) ||
       (policy.mode !== undefined && policy.mode !== "submit_after_approval") ||
+      (policy.trackAuto !== undefined && (policy.trackAuto !== true || !policy.companion || policy.mode)) ||
       (policy.companion !== undefined && (policy.companion !== true || !policy.job)) ||
       (policy.job !== undefined && (!policy.mode && !policy.companion ||
         typeof policy.job?.role !== "string" || typeof policy.job?.employer !== "string"))
@@ -450,6 +460,7 @@ Promise.all([fetch("/__qa/fixture"), fetch("/__qa/upload-policy")])
     submitAfterApproval = policy.mode === "submit_after_approval";
     syntheticJob = policy.job;
     companion = policy.companion === true;
+    trackAuto = policy.trackAuto === true;
     fixtureData = fixture;
     renderStep(fixture, fixture.steps[0].id);
   })

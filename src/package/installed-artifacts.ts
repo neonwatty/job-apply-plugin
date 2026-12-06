@@ -38,6 +38,14 @@ async function includeCompanionLab(root: string, paths: Set<string>): Promise<vo
     await regularArtifactFile(root, asset);
     paths.add(asset);
   }
+  const trackAuto = "qa/renderer/track-auto.js";
+  try { await lstat(artifactBytes(constructPosixPath(root, trackAuto))); }
+  catch (error) {
+    if (artifactOSError(error) && error.code === "ENOENT") return;
+    throw error;
+  }
+  await regularArtifactFile(root, trackAuto);
+  paths.add(trackAuto);
 }
 
 function pythonStringOrder(left: string, right: string): number {

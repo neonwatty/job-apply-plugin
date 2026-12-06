@@ -7,7 +7,7 @@ import { bounded, failure } from "./forward";
 const execute = promisify(execFile);
 const path = "/api/submission-lab";
 const limit = 4096;
-const actions = new Set(["set-approval", "start", "check-reviews", "preview", "approve", "execute", "stop", "end"]);
+const actions = new Set(["set-approval", "set-track-auto", "start-track-auto", "start", "check-reviews", "preview", "approve", "execute", "stop", "end"]);
 
 export async function submissionLab(request: Request, config: LocalConfig): Promise<Response> {
   const root = process.env.COMPANION_SUBMISSION_LAB_ROOT, plugin = process.env.COMPANION_SUBMISSION_LAB_PLUGIN;

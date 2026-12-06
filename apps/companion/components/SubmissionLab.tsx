@@ -3,7 +3,7 @@ import { createSubmissionLabClient, type LabPreview, type LabReport, type LabSta
 import './submission-lab.css';
 
 const outcomeLabels: Record<string, string> = {
-    pending: 'Ready to submit', awaiting_approval: 'Awaiting approval', in_progress: 'In progress',
+    at_review: 'Awaiting Review', claimed: 'Submitting', pending: 'Ready to submit', awaiting_approval: 'Awaiting approval', in_progress: 'In progress',
     confirmed_submitted: 'Submitted', needs_attention: 'Needs attention', submission_uncertain: 'Submission uncertain',
     stopped: 'Stopped', expired: 'Approval expired',
 };
@@ -11,6 +11,12 @@ const reasons: Record<string, string> = {
     review_changed: 'The application changed after approval.',
     submission_blocked: 'The submission check blocked this application.',
     run_unavailable: 'The test form is unavailable.',
+    auto_off: 'Auto-submit is off.',
+    unselected_track: 'This Job Track is outside the selected scope.',
+    fresh_consent_required: 'Fresh consent is required.',
+    verify_previous: 'Verify the previous submission before continuing.',
+    scope_changed: 'The Auto-submit setting, Job Track, or job changed.',
+    claim_expired: 'The internal claim expired.',
 };
 
 function Preview({ preview }: { preview: LabPreview }) {
@@ -51,6 +57,8 @@ export function SubmissionLab({ token }: { token: string }) {
     const [submittingBatchId, setSubmittingBatchId] = useState<string | null>(null);
     const [stopping, setStopping] = useState(false);
     const [error, setError] = useState('');
+    const [settingTrackAuto, setSettingTrackAuto] = useState(false);
+    const autoSession = state?.session?.trackAuto === true;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -59,6 +67,35 @@ export function SubmissionLab({ token }: { token: string }) {
         });
         return () => controller.abort();
     }, [client]);
+
+    useEffect(() => {
+        if (!autoSession) return;
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout>;
+        async function poll() {
+            try {
+                const fresh = await client.load(controller.signal);
+                setState(current => current && fresh.trackAuto.generation >= current.trackAuto.generation
+                    ? { ...current, trackAuto: fresh.trackAuto } : current);
+            } catch { /* The explicit refresh remains available. */ }
+            if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 750);
+        }
+        void poll();
+        return () => { controller.abort(); clearTimeout(timer); };
+    }, [autoSession, client]);
+
+    async function changeTrackAuto(enabled: boolean, trackIds: string[]) {
+        if (!state) return;
+        setSettingTrackAuto(true);
+        setError('');
+        try {
+            const trackAuto = await client.setTrackAuto(enabled, trackIds, state.trackAuto.generation);
+            setState(current => current && { ...current, trackAuto });
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'Unable to change Track Auto-submit.');
+            await refresh().catch(() => {});
+        } finally { setSettingTrackAuto(false); }
+    }
 
     async function perform(action: string, operation: () => Promise<void>) {
         setBusy(action);
@@ -114,6 +151,7 @@ export function SubmissionLab({ token }: { token: string }) {
     }
     const session = state?.session, report = state?.report;
     const approvalEnabled = state?.approvalEnabled === true;
+    const trackAuto = state?.trackAuto;
     const settingApproval = pendingApproval !== null;
     const reviewed = Boolean(session?.runs.every(run => run.reviewed));
     const untouchedBatch = report?.status === 'stopped' && report.jobs.every(job => job.status === 'stopped');
@@ -132,7 +170,7 @@ export function SubmissionLab({ token }: { token: string }) {
     return <section className="submission-lab" aria-labelledby="lab-title">
         <header className="workspace-hero">
             <div className="workspace-hero-copy"><h1 id="lab-title">Submission lab</h1>
-                <p>Try the approval flow with fictional Greenhouse applications.</p></div>
+                <p>Try submission modes with fictional Greenhouse applications.</p></div>
             <div className="workspace-hero-actions"><button type="button" className="secondary" disabled={Boolean(busy) || stopping || settingApproval}
                 onClick={() => void perform('refresh', refresh)}>Refresh status</button></div>
         </header>
@@ -150,26 +188,74 @@ export function SubmissionLab({ token }: { token: string }) {
                     onChange={event => void changeApproval(event.target.checked)} />
             </label>
         </div>}
-        {state && !session && <form className="workspace-panel lab-panel" onSubmit={event => {
+        {trackAuto && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit">
+            <label className="lab-toggle">
+                <span><strong>Auto-submit</strong><span id="track-auto-description">Send eligible fictional applications from the selected Job Tracks, including future jobs.</span></span>
+                <input type="checkbox" role="switch" aria-label="Auto-submit" aria-describedby="track-auto-description"
+                    checked={trackAuto.enabled} disabled={settingTrackAuto || !trackAuto.trackIds.length}
+                    onChange={event => void changeTrackAuto(event.target.checked, trackAuto.trackIds)} />
+            </label>
+            <fieldset className="lab-options" disabled={settingTrackAuto}>
+                <legend>Auto-submit Job Tracks</legend>
+                {trackAuto.tracks.map(track => <label key={track.id}>
+                    <input type="checkbox" checked={trackAuto.trackIds.includes(track.id)} onChange={event => {
+                        const ids = event.target.checked ? [...trackAuto.trackIds, track.id] : trackAuto.trackIds.filter(id => id !== track.id);
+                        void changeTrackAuto(trackAuto.enabled && ids.length > 0, ids);
+                    }} /> {track.name}
+                </label>)}
+            </fieldset>
+        </section>}
+        {state && (!session || autoSession) && <form className="workspace-panel lab-panel" onSubmit={event => {
             event.preventDefault();
+            const track = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'track-auto';
             void perform('start', async () => {
-                const session = await client.start(selected);
-                setState(current => current && { ...current, session, report: null });
+                const session = track ? await client.startTrackAuto(selected) : await client.start(selected);
+                if (track) {
+                    setSelected([]);
+                    const fresh = await client.load();
+                    setState(fresh);
+                } else setState(current => current && { ...current, session, report: null });
             });
         }}>
             <fieldset className="lab-options" disabled={Boolean(busy) || settingApproval}>
                 <legend>Fictional jobs</legend>
                 <p>Select one to three jobs.</p>
-                {state.jobs.map(job => <label key={job.jobId}>
+                {state.jobs.filter(job => !autoSession || !session?.runs.some(run => run.jobId === job.jobId)).map(job => <label key={job.jobId}>
                     <input type="checkbox" checked={selected.includes(job.jobId)} onChange={event => {
                         const checked = event.target.checked;
                         setSelected(current => checked ? [...current, job.jobId] : current.filter(id => id !== job.jobId));
                     }} /> {job.role} at {job.employer}
                 </label>)}
             </fieldset>
-            <button className="primary" type="submit" disabled={Boolean(busy) || settingApproval || !selected.length}>Prepare test applications</button>
+            <div className="button-row">
+                {!autoSession && <button className="primary" type="submit" value="manual" disabled={Boolean(busy) || settingApproval || !selected.length}>Prepare test applications</button>}
+                <button className={autoSession ? 'primary' : 'secondary'} type="submit" value="track-auto"
+                    disabled={Boolean(busy) || !selected.length}>Prepare Track test applications</button>
+            </div>
         </form>}
-        {session && <>
+        {session?.trackAuto && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit outcomes">
+            <h2>Track test applications</h2>
+            <p>Open each test form, load the fictional answers and résumé, and continue to Review.</p>
+            <ol className="lab-jobs">
+                {session.runs.map(run => {
+                    const job = trackAuto?.jobs.find(entry => entry.runId === run.runId);
+                    const track = trackAuto?.tracks.find(entry => entry.id === job?.trackId);
+                    return <li key={run.runId}>
+                        <div><strong>{run.role}</strong><p>{track?.name}</p></div>
+                        <div><p>{job?.status === 'review_pending' ? 'Review pending' : outcomeLabels[job?.status ?? ''] ?? 'Checking status'}</p>
+                            {job?.reason && reasons[job.reason] && <p>{reasons[job.reason]}</p>}
+                            {job?.receiptId && <details><summary>Receipt</summary><code>{job.receiptId}</code></details>}
+                            <a href={run.url} target="_blank" rel="noreferrer" aria-label={`Open test form for ${run.role}`}>Open test form</a></div>
+                    </li>;
+                })}
+            </ol>
+            <button className="secondary" type="button" disabled={Boolean(busy)} onClick={() => void perform('end', async () => {
+                await client.end();
+                setSelected([]);
+                await refresh();
+            })}>End lab session</button>
+        </section>}
+        {session && !session.trackAuto && <>
             <section className="workspace-panel lab-panel" aria-labelledby="lab-runs">
                 <h2 id="lab-runs">Test applications</h2>
                 <p>Open each test form, load the fictional answers and résumé, then continue to Review.</p>

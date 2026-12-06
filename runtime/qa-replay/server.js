@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { PolicyError } from '../final-action-policy/service.js';
 import { createApprovedSubmission, submissionActions } from './approved-submission.js';
-import { approvalRootFromFixture, browserResumeFilename, submissionFixture, submissionMode, submissionScenario, submissionScenariosRoot } from './submission-boundary.js';
+import { approvalRootFromFixture, browserResumeFilename, requireSubmissionRun, runsRoot, submissionFixture, submissionMode, submissionScenario, submissionScenariosRoot } from './submission-boundary.js';
 import { submissionJob } from './submission-jobs.js';
+import { trackAutoPortal } from './track-auto-portal.js';
 import { ReplayError, readJson, token, validateFixture } from './contracts.js';
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const security = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" };
 const staticRoutes = { '/': ['index.html', 'text/html; charset=utf-8'],
     '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/lab.js': ['lab.js', 'text/javascript; charset=utf-8'],
-    '/styles.css': ['styles.css', 'text/css; charset=utf-8'] };
+    '/track-auto.js': ['track-auto.js', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'] };
 function send(response, status, body = '', contentType = 'application/json; charset=utf-8') {
     const bytes = Buffer.isBuffer(body) ? body : Buffer.from(body);
     response.writeHead(status, { ...security, 'Content-Type': contentType, 'Content-Length': bytes.length });
@@ -66,7 +67,7 @@ function validEvent(value, fixture) {
         return value.controlId === '' && step?.kind === 'form';
     return value.type === 'reviewed' && value.controlId === '' && step?.kind === 'review';
 }
-export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 0, approvedRoot, jobId, companion = false) {
+export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 0, approvedRoot, jobId, companion = false, trackAutoRoot) {
     if (approvedRoot && !token.test(shutdownToken))
         throw new ReplayError('invalid synthetic submission run token');
     if (jobId !== undefined && !approvedRoot && !companion)
@@ -74,9 +75,12 @@ export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 
     if (companion && (fixture.id !== submissionFixture || !jobId || expectedFilename !== browserResumeFilename)) {
         throw new ReplayError('invalid Companion submission fixture');
     }
+    if (trackAutoRoot && (!companion || approvedRoot || !jobId))
+        throw new ReplayError('invalid Track Auto-submit fixture');
     const job = jobId === undefined ? undefined : submissionJob(jobId);
     const events = [];
     let finalActionActivations = 0;
+    let trackAuto;
     let submission;
     const server = createServer(async (request, response) => {
         const port = server.address().port, path = new URL(request.url ?? '/', `http://127.0.0.1:${port}`).pathname;
@@ -95,7 +99,7 @@ export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 
                 if (path === '/__qa/upload-policy') {
                     await submission?.invalidate();
                     return json(response, 200, { expectedFilename, ...(submission ? { mode: submissionMode } : {}),
-                        ...(job ? { job } : {}), ...(companion ? { companion: true } : {}) });
+                        ...(job ? { job } : {}), ...(companion ? { companion: true } : {}), ...(trackAuto ? { trackAuto: true } : {}) });
                 }
                 if (path === '/__qa/identity')
                     return capability(request, shutdownToken)
@@ -129,6 +133,16 @@ export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 
             if (!authorized(request, port))
                 return json(response, local(request, port) ? 403 : 400, { error: 'invalid local request' });
             const value = await body(request);
+            if (trackAuto && path.startsWith('/__qa/track-auto/')) {
+                try {
+                    await trackAuto(path.slice('/__qa/track-auto/'.length), value, output => json(response, 200, output));
+                }
+                catch {
+                    if (!response.headersSent)
+                        json(response, 409, { error: 'Fictional Track Auto-submit was refused.' });
+                }
+                return;
+            }
             if (path === '/__qa/event') {
                 if (!validEvent(value, fixture))
                     return json(response, 400, { error: 'invalid semantic event' });
@@ -165,6 +179,12 @@ export function serve(fixture, expectedFilename, shutdownToken, requestedPort = 
         server.once('error', reject);
         server.listen(requestedPort, '127.0.0.1', () => {
             const port = server.address().port;
+            if (trackAutoRoot && jobId)
+                trackAuto = trackAutoPortal(trackAutoRoot, {
+                    runId: basename(trackAutoRoot), jobId, origin: `http://127.0.0.1:${port}`,
+                }, () => events.some(event => event.type === 'reviewed') &&
+                    fixture.steps.every(step => step.controls.every(control => !control.required || events.some(event => event.controlId === control.id && (control.role === 'file'
+                        ? event.type === 'uploaded' && event.expectedFilenameMatched === true : event.type === 'filled')))));
             if (approvedRoot)
                 submission = createApprovedSubmission(approvedRoot, `http://127.0.0.1:${port}`, fixture, shutdownToken, jobId, companion);
             process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${port}`, port, fixtureId: fixture.id })}\n`);
@@ -182,7 +202,13 @@ async function main(args) {
     const mode = options.get('--mode');
     if (mode !== undefined && mode !== submissionMode)
         throw new ReplayError('invalid replay mode');
-    await serve(validateFixture(await readJson(fixturePath, 'invalid fixture')), expected, shutdownToken, Number(options.get('--port') ?? '0'), mode === submissionMode ? approvalRootFromFixture(fixturePath) : undefined, options.get('--job'), options.get('--companion') === 'true');
+    const trackAutoRoot = options.get('--track-auto') === 'true' ? dirname(fixturePath) : undefined;
+    if (trackAutoRoot) {
+        if (dirname(trackAutoRoot) !== runsRoot())
+            throw new ReplayError('invalid Track Auto-submit run');
+        await requireSubmissionRun(trackAutoRoot);
+    }
+    await serve(validateFixture(await readJson(fixturePath, 'invalid fixture')), expected, shutdownToken, Number(options.get('--port') ?? '0'), mode === submissionMode ? approvalRootFromFixture(fixturePath) : undefined, options.get('--job'), options.get('--companion') === 'true', trackAutoRoot);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
     main(process.argv.slice(2)).catch(error => { process.stderr.write(`${error instanceof Error ? error.message : 'fixture server failed'}\n`); process.exitCode = 2; });
