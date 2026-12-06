@@ -7,7 +7,7 @@ export async function startServer(fixturePath, expectedFilename, shutdownToken, 
         '--expected-resume-filename', expectedFilename, ...(mode ? ['--mode', mode] : []),
         ...(jobId ? ['--job', jobId] : []), ...(companion ? ['--companion', 'true'] : []),
         ...(trackAuto ? ['--track-auto', 'true'] : [])], {
-        cwd: fileURLToPath(new URL('../../', import.meta.url)), detached: !companion,
+        cwd: fileURLToPath(new URL('../../', import.meta.url)), detached: !companion || (trackAuto && Boolean(process.env.JOB_APPLY_QA_TRACK_STORE)),
         stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, JOB_APPLY_QA_SHUTDOWN_TOKEN: shutdownToken },
     });
     return new Promise((accept, reject) => {

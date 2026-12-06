@@ -9,18 +9,24 @@ import { submissionLockProvider } from '../runtime/qa-replay/submission-boundary
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { get, object, set, text } from '../runtime/contracts/workspace/values.js';
 
+import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
+
 const first = 'greenhouse-demo', later = 'sample-ml-engineer', field = 'sample-forward-deployed-engineer';
 
-async function fixture(t) {
+async function fixture(t, fault) {
   const root = await mkdtemp(join(await realpath(tmpdir()), 'track-auto-fixture-'));
   const previous = process.env.JOB_APPLY_QA_RUNS_ROOT;
   process.env.JOB_APPLY_QA_RUNS_ROOT = root;
+  const previousFault = process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT;
+  if (fault) process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT = fault;
   const browser = await chromium.launch();
   t.after(async () => {
     try { await browser.close(); await companionLab('end', {}).catch(() => {}); }
     finally {
       if (previous === undefined) delete process.env.JOB_APPLY_QA_RUNS_ROOT;
       else process.env.JOB_APPLY_QA_RUNS_ROOT = previous;
+      if (previousFault === undefined) delete process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT;
+      else process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT = previousFault;
       await rm(root, { recursive: true, force: true });
     }
   });
@@ -63,9 +69,12 @@ test('Track Auto-submit opts in once, keeps other tracks at Review, and includes
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByText('First name is required', { exact: true }).waitFor();
   assert.equal((await f.load()).jobs.find(job => job.jobId === first).status, 'review_pending');
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
   await prepare(page);
   await shown(page, 'Auto-submit is off.');
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
   await prepare(outside);
+  assert.equal((await portalJournal(f.root, other)).requests, 0);
 
   const finished = page.waitForRequest(request => request.url().endsWith('/__qa/track-auto/finish'));
   await f.settings(true);
@@ -75,11 +84,20 @@ test('Track Auto-submit opts in once, keeps other tracks at Review, and includes
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet),
   })).status, previousEvidence);
   assert.equal(repeated, 409);
+  const firstEvidence = await portalJournal(f.root, run);
+  assert.equal(firstEvidence.requests, 1);
+  assert.equal(firstEvidence.accepted.jobId, first);
+  assert.equal(firstEvidence.accepted.runId, run.runId);
+  assert.equal(firstEvidence.accepted.attachment, firstEvidence.attachment);
   await shown(outside, 'outside the selected scope');
   const newRun = (await f.begin([later])).find(item => item.jobId === later);
   const future = await f.form(newRun);
   await prepare(future);
   await shown(future, 'Fictional application submitted.');
+  const laterEvidence = await portalJournal(f.root, newRun);
+  assert.equal(laterEvidence.requests, 1);
+  assert.notEqual(laterEvidence.accepted.confirmation, firstEvidence.accepted.confirmation);
+  assert.notEqual(laterEvidence.attachment, firstEvidence.attachment);
   const active = await f.load();
   assert.equal(active.generation, 1);
   await assert.rejects(companionLab('set-track-auto', { enabled: false, trackIds: [], expectedGeneration: 0 }), /scope changed/);
@@ -93,6 +111,7 @@ test('Track Auto-submit opts in once, keeps other tracks at Review, and includes
   await assert.rejects(f.begin([first]), /already has a Track Auto-submit run/);
   await f.settings(true, f.loaded.tracks.map(track => track.id));
   await shown(outside, 'Fresh consent is required.');
+  assert.equal((await portalJournal(f.root, other)).requests, 0);
 
   const ledger = await readFile(join(f.root, 'track-auto-store', 'live-submissions.json'), 'utf8');
   for (const value of ['avery.replay@example.com', '602-555-0142', 'synthetic-resume.pdf', 'sponsorship_select'])
@@ -128,6 +147,7 @@ for (const change of ['switch off', 'scope removed', 'membership changed', 'draf
     const entry = (await f.load()).jobs[0];
     assert.equal(entry.status, 'stopped');
     assert.equal(entry.receiptId, undefined);
+    assert.equal((await portalJournal(f.root, run)).requests, 0);
   });
 }
 
@@ -158,4 +178,44 @@ test('an activation with no portal reply is uncertain and blocks another automat
   assert.equal(uncertain.receiptId, undefined);
   assert.equal(unopened.status, 'at_review');
   assert.equal(unopened.reason, 'verify_previous');
+});
+
+for (const fault of ['wrong_bytes', 'unverified_upload']) {
+  test(`Track Auto-submit sends zero final requests with ${fault}`, { timeout: 30000 }, async t => {
+    const f = await fixture(t, fault === 'unverified_upload' ? fault : undefined);
+    await f.settings(true);
+    const [run] = await f.begin([first]);
+    const page = await f.form(run);
+    await page.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
+    await page.getByText('Fictional answers and résumé loaded.', { exact: true }).waitFor();
+    if (fault === 'wrong_bytes') await page.getByLabel('Resume', { exact: true }).setInputFiles({
+      name: 'synthetic-resume.pdf', mimeType: 'application/pdf', buffer: Buffer.from('different fictional attachment'),
+    });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'The fictional portal did not verify the résumé.' }).waitFor();
+    assert.equal((await portalJournal(f.root, run)).requests, 0);
+    assert.equal((await portalJournal(f.root, run)).attachment, null);
+    const [job] = (await f.load()).jobs;
+    assert.equal(job.status, 'review_pending');
+    assert.equal(job.receiptId, undefined);
+  });
+}
+
+test('an unrelated positive response cannot confirm this submission attempt', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'unrelated_reply');
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  await prepare(page);
+  await shown(page, 'Verify submission status.');
+  const [uncertain] = (await f.load()).jobs;
+  assert.equal(uncertain.status, 'submission_uncertain');
+  assert.equal(uncertain.receiptId, undefined);
+  const journal = await portalJournal(f.root, run);
+  assert.equal(journal.requests, 1);
+  assert.ok(journal.accepted.confirmation);
+  const verified = await verifyPortalRun(f.root, run);
+  assert.equal(verified.status, 'confirmed_submitted');
+  assert.match(verified.receiptId, /^receipt:[a-f0-9]{64}$/);
+  assert.equal((await portalJournal(f.root, run)).requests, 1);
 });

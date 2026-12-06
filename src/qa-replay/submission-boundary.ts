@@ -40,10 +40,10 @@ function within(path: string, root: string): boolean {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-export async function requireIsolatedPath(path: string): Promise<void> {
+export async function requireIsolatedPath(path: string, allowConfiguredFixture = false): Promise<void> {
   const defaultStore = join(await realpath(homedir()), '.job-apply');
   const configured = process.env.JOB_APPLY_STORE_DIR;
-  const possibleStores = [defaultStore, ...(configured ? [resolve(expandRoot(configured))] : [])];
+  const possibleStores = [defaultStore, ...(configured && !allowConfiguredFixture ? [resolve(expandRoot(configured))] : [])];
   for (const store of possibleStores) {
     const actual = await realpath(store).catch(() => store);
     if (within(path, store) || within(path, actual)) {

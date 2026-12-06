@@ -80,7 +80,7 @@ const refreshAfter: Record<WorkspaceTab,number> = {
     facts:60_000,resumes:60_000,extractions:60_000,answers:60_000,consents:60_000,
     accounts:60_000,automation:60_000,settings:120_000,submission:0,more:0
 };
-export default function Companion({ submissionLabEnabled = false }: { submissionLabEnabled?: boolean }) {
+export default function Companion({ submissionLabEnabled = false, trackAutoAvailable = false }: { submissionLabEnabled?: boolean; trackAutoAvailable?: boolean }) {
     const [client,setClient]=useState<Client|null>(null);
     const [boot,setBoot]=useState<Boot|null>(null);
     const [error,setError]=useState('');
@@ -391,8 +391,8 @@ export default function Companion({ submissionLabEnabled = false }: { submission
             case 'answers':
             case 'consents': return <Answers client={client} dirtyChanged={markDirty} refreshKey={refreshKeys[view]??0}
                 consentOnly={view==='consents'}/>;
-            case 'settings': return <ApplicationSettings client={client} dirtyChanged={markDirty} refreshKey={refreshKeys[view]??0}/>;
-            case 'submission': return nativeWorkspace && submissionLabEnabled && <SubmissionLab token={token}/>;
+            case 'settings': return <ApplicationSettings trackAutoToken={trackAutoAvailable ? token : undefined} client={client} dirtyChanged={markDirty} refreshKey={refreshKeys[view]??0}/>;
+            case 'submission': return nativeWorkspace && submissionLabEnabled && <SubmissionLab token={token} trackAutoAvailable={trackAutoAvailable}/>;
             case 'more': return <MoreWorkspace {...navProps}/>;
             case 'jobs': return <Jobs client={client} dirtyChanged={markDirty} active={view===tab} claimsEnabled={nativeWorkspace} showHandoff={view===tab && showJobsHandoff}
                 refreshKey={refreshKeys[view]??0} editorReset={historyResets.jobs??0} requestedJob={requestedJob} backLabel={entry?.parent==='attention'?'Back to Needs Attention':'Back to Jobs'}

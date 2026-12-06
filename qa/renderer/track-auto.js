@@ -26,26 +26,29 @@ function readControls(form, controls) {
     const element = form.elements.namedItem(control.id);
     const value = control.role === "file" ? [...element.files]
       : control.role === "checkbox" ? [element.checked] : [element.value];
-    return { element, value, disabled: element.disabled };
+    const structure = [element.name, element.id, element.type, element.disabled, element.required,
+      [...element.labels].map(label => label.textContent),
+      element.options ? [...element.options].map(option => [option.value, option.label, option.disabled]) : []];
+    return { element, value, structure: JSON.stringify(structure) };
   });
 }
 
 export async function beginTrackAutoReview(form, step, finalAction, continueButton, resumeName, recordReview) {
-  if (location.href !== location.origin + "/" || !finalAction?.enabled || !finalAction.tripwire)
+  if (location.href !== location.origin + "/" || !finalAction?.enabled || !finalAction.tripwire
+    || form.action !== location.href || form.method !== "get" || form.target !== "")
     throw new Error("The fictional destination or final control is unavailable");
   const prepared = readControls(form, step.controls);
+  const elements = [...form.elements];
   const destination = [form.action, form.method, form.target];
   const file = prepared.find((_, index) => step.controls[index].kind === "resume.file")?.value[0];
-  if (!file || file.name !== resumeName) throw new Error("The fictional résumé is required");
-  const response = await fetch("/__qa/lab-resume", { redirect: "error" });
-  if (!response.ok) throw new Error("The fictional résumé is unavailable");
-  const fixtureBytes = new Uint8Array(await response.arrayBuffer());
-  const uploaded = new Uint8Array(await file.arrayBuffer());
-  if (fixtureBytes.length !== uploaded.length || uploaded.some((byte, index) => byte !== fixtureBytes[index]))
-    throw new Error("Use the packaged fictional résumé");
+  if (!file || file.name !== resumeName) return false;
+  const proof = crypto.randomUUID(), url = location.href;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length > 4096) return false;
+  const upload = await request("upload", { proof, name: file.name, bytes: btoa(String.fromCharCode(...bytes)) }).catch(() => null);
+  if (upload?.status !== "attachment_verified") return false;
   await recordReview();
 
-  const proof = crypto.randomUUID(), url = location.href;
   const button = document.createElement("button"), notice = document.createElement("p");
   button.type = "button";
   button.id = finalAction.id;
@@ -69,10 +72,13 @@ export async function beginTrackAutoReview(form, step, finalAction, continueButt
     if (location.href !== url || !form.isConnected || button.form !== form || button.type !== "button"
       || button.textContent !== finalAction.label || button.id !== finalAction.id || !button.disabled
       || [form.action, form.method, form.target].some((value, index) => value !== destination[index])) return false;
+    const currentElements = [...form.elements];
+    if (currentElements.length !== elements.length + 1 || currentElements.at(-1) !== button
+      || elements.some((element, index) => element !== currentElements[index])) return false;
     const current = readControls(form, step.controls);
-    return current.every(({ element, value, disabled }, index) => {
+    return current.every(({ element, value, structure }, index) => {
       const before = prepared[index];
-      return element === before.element && disabled === before.disabled && value.length === before.value.length
+      return element === before.element && structure === before.structure && value.length === before.value.length
         && value.every((entry, offset) => entry === before.value[offset]);
     });
   };
@@ -118,4 +124,5 @@ export async function beginTrackAutoReview(form, step, finalAction, continueButt
     });
   }
   setTimeout(run, 0);
+  return true;
 }

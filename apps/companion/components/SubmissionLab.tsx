@@ -47,7 +47,7 @@ function Outcomes({ report }: { report: LabReport }) {
     </section>;
 }
 
-export function SubmissionLab({ token }: { token: string }) {
+export function SubmissionLab({ token, trackAutoAvailable }: { token: string; trackAutoAvailable: boolean }) {
     const client = useMemo(() => createSubmissionLabClient(token), [token]);
     const [state, setState] = useState<LabState | null>(null);
     const [pendingApproval, setPendingApproval] = useState<boolean | null>(null);
@@ -57,7 +57,6 @@ export function SubmissionLab({ token }: { token: string }) {
     const [submittingBatchId, setSubmittingBatchId] = useState<string | null>(null);
     const [stopping, setStopping] = useState(false);
     const [error, setError] = useState('');
-    const [settingTrackAuto, setSettingTrackAuto] = useState(false);
     const autoSession = state?.session?.trackAuto === true;
 
     useEffect(() => {
@@ -83,19 +82,6 @@ export function SubmissionLab({ token }: { token: string }) {
         void poll();
         return () => { controller.abort(); clearTimeout(timer); };
     }, [autoSession, client]);
-
-    async function changeTrackAuto(enabled: boolean, trackIds: string[]) {
-        if (!state) return;
-        setSettingTrackAuto(true);
-        setError('');
-        try {
-            const trackAuto = await client.setTrackAuto(enabled, trackIds, state.trackAuto.generation);
-            setState(current => current && { ...current, trackAuto });
-        } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Unable to change Track Auto-submit.');
-            await refresh().catch(() => {});
-        } finally { setSettingTrackAuto(false); }
-    }
 
     async function perform(action: string, operation: () => Promise<void>) {
         setBusy(action);
@@ -188,23 +174,6 @@ export function SubmissionLab({ token }: { token: string }) {
                     onChange={event => void changeApproval(event.target.checked)} />
             </label>
         </div>}
-        {trackAuto && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit">
-            <label className="lab-toggle">
-                <span><strong>Auto-submit</strong><span id="track-auto-description">Send eligible fictional applications from the selected Job Tracks, including future jobs.</span></span>
-                <input type="checkbox" role="switch" aria-label="Auto-submit" aria-describedby="track-auto-description"
-                    checked={trackAuto.enabled} disabled={settingTrackAuto || !trackAuto.trackIds.length}
-                    onChange={event => void changeTrackAuto(event.target.checked, trackAuto.trackIds)} />
-            </label>
-            <fieldset className="lab-options" disabled={settingTrackAuto}>
-                <legend>Auto-submit Job Tracks</legend>
-                {trackAuto.tracks.map(track => <label key={track.id}>
-                    <input type="checkbox" checked={trackAuto.trackIds.includes(track.id)} onChange={event => {
-                        const ids = event.target.checked ? [...trackAuto.trackIds, track.id] : trackAuto.trackIds.filter(id => id !== track.id);
-                        void changeTrackAuto(trackAuto.enabled && ids.length > 0, ids);
-                    }} /> {track.name}
-                </label>)}
-            </fieldset>
-        </section>}
         {state && (!session || autoSession) && <form className="workspace-panel lab-panel" onSubmit={event => {
             event.preventDefault();
             const track = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'track-auto';
@@ -229,8 +198,8 @@ export function SubmissionLab({ token }: { token: string }) {
             </fieldset>
             <div className="button-row">
                 {!autoSession && <button className="primary" type="submit" value="manual" disabled={Boolean(busy) || settingApproval || !selected.length}>Prepare test applications</button>}
-                <button className={autoSession ? 'primary' : 'secondary'} type="submit" value="track-auto"
-                    disabled={Boolean(busy) || !selected.length}>Prepare Track test applications</button>
+                {trackAutoAvailable && <button className={autoSession ? 'primary' : 'secondary'} type="submit" value="track-auto"
+                    disabled={Boolean(busy) || !selected.length}>Prepare Track test applications</button>}
             </div>
         </form>}
         {session?.trackAuto && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit outcomes">
@@ -242,7 +211,8 @@ export function SubmissionLab({ token }: { token: string }) {
                     const track = trackAuto?.tracks.find(entry => entry.id === job?.trackId);
                     return <li key={run.runId}>
                         <div><strong>{run.role}</strong><p>{track?.name}</p></div>
-                        <div><p>{job?.status === 'review_pending' ? 'Review pending' : outcomeLabels[job?.status ?? ''] ?? 'Checking status'}</p>
+                        <div><p>{job?.status === 'review_pending' ? 'Review pending' : job?.status === 'submission_uncertain'
+                            ? 'Verify submission status' : outcomeLabels[job?.status ?? ''] ?? 'Checking status'}</p>
                             {job?.reason && reasons[job.reason] && <p>{reasons[job.reason]}</p>}
                             {job?.receiptId && <details><summary>Receipt</summary><code>{job.receiptId}</code></details>}
                             <a href={run.url} target="_blank" rel="noreferrer" aria-label={`Open test form for ${run.role}`}>Open test form</a></div>

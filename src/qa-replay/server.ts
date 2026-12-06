@@ -8,6 +8,7 @@ import { PolicyError } from '../final-action-policy/service.js';
 import { createApprovedSubmission, submissionActions } from './approved-submission.js';
 import { approvalRootFromFixture, browserResumeFilename, requireSubmissionRun, runsRoot, submissionFixture, submissionMode, submissionScenario, submissionScenariosRoot } from './submission-boundary.js';
 import { submissionJob } from './submission-jobs.js';
+import { startTrackAcceptor } from './track-auto-acceptor-client.js';
 import { trackAutoPortal } from './track-auto-portal.js';
 import { ReplayError, readJson, token, validateFixture, type Fixture, type ReplayEvent } from './contracts.js';
 
@@ -54,7 +55,7 @@ function validEvent(value: unknown, fixture: Fixture): value is ReplayEvent {
   return value.type === 'reviewed' && value.controlId === '' && step?.kind === 'review';
 }
 
-export function serve(fixture: Fixture, expectedFilename: string, shutdownToken: string, requestedPort = 0,
+export async function serve(fixture: Fixture, expectedFilename: string, shutdownToken: string, requestedPort = 0,
   approvedRoot?: string, jobId?: string, companion = false, trackAutoRoot?: string): Promise<void> {
   if (approvedRoot && !token.test(shutdownToken)) throw new ReplayError('invalid synthetic submission run token');
   if (jobId !== undefined && !approvedRoot && !companion) throw new ReplayError('synthetic job selection requires submit after approval');
@@ -62,6 +63,7 @@ export function serve(fixture: Fixture, expectedFilename: string, shutdownToken:
     throw new ReplayError('invalid Companion submission fixture');
   }
   if (trackAutoRoot && (!companion || approvedRoot || !jobId)) throw new ReplayError('invalid Track Auto-submit fixture');
+  const acceptor = trackAutoRoot && jobId ? await startTrackAcceptor(trackAutoRoot, { jobId, runId: basename(trackAutoRoot) }) : null;
   const job = jobId === undefined ? undefined : submissionJob(jobId);
   const events: ReplayEvent[] = []; let finalActionActivations = 0;
   let trackAuto: ReturnType<typeof trackAutoPortal> | undefined;
@@ -92,6 +94,11 @@ export function serve(fixture: Fixture, expectedFilename: string, shutdownToken:
         if (!local(request, port) || !capability(request, shutdownToken)) return json(response, 404, { error: 'not found' });
         send(response, 204); setImmediate(() => server.close()); return;
       }
+      if (path === '/__qa/track-auto/verify') {
+        if (!trackAuto || !local(request, port) || request.headers.origin !== undefined || !capability(request, shutdownToken))
+          return json(response, 404, { error: 'not found' });
+        return json(response, 200, await trackAuto.verify());
+      }
       const ownerAction = submissionActions.find(action => path === `/__qa/approved-submission/${action}`);
       if (ownerAction) {
         if (!submission || !local(request, port) || request.headers.origin !== undefined || !capability(request, shutdownToken)) {
@@ -106,7 +113,7 @@ export function serve(fixture: Fixture, expectedFilename: string, shutdownToken:
       if (!authorized(request, port)) return json(response, local(request, port) ? 403 : 400, { error: 'invalid local request' });
       const value = await body(request);
       if (trackAuto && path.startsWith('/__qa/track-auto/')) {
-        try { await trackAuto(path.slice('/__qa/track-auto/'.length), value, output => json(response, 200, output)); }
+        try { await trackAuto.browser(path.slice('/__qa/track-auto/'.length), value, output => json(response, 200, output)); }
         catch {
           if (!response.headersSent) json(response, 409, { error: 'Fictional Track Auto-submit was refused.' });
         }
@@ -134,17 +141,17 @@ export function serve(fixture: Fixture, expectedFilename: string, shutdownToken:
     } catch { return json(response, 400, { error: 'invalid request body' }); }
   });
   return new Promise((resolvePromise, reject) => {
-    server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => {
+    server.once('error', error => { acceptor?.close(); reject(error); }); server.listen(requestedPort, '127.0.0.1', () => {
       const port = (server.address() as { port: number }).port;
-      if (trackAutoRoot && jobId) trackAuto = trackAutoPortal(trackAutoRoot, {
+      if (trackAutoRoot && jobId && acceptor) trackAuto = trackAutoPortal(trackAutoRoot, {
         runId: basename(trackAutoRoot), jobId, origin: `http://127.0.0.1:${port}`,
-      }, () => events.some(event => event.type === 'reviewed') &&
+      }, acceptor, () => events.some(event => event.type === 'reviewed') &&
         fixture.steps.every(step => step.controls.every(control => !control.required || events.some(event =>
           event.controlId === control.id && (control.role === 'file'
             ? event.type === 'uploaded' && event.expectedFilenameMatched === true : event.type === 'filled')))));
       if (approvedRoot) submission = createApprovedSubmission(approvedRoot, `http://127.0.0.1:${port}`, fixture, shutdownToken, jobId, companion);
       process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${port}`, port, fixtureId: fixture.id })}\n`);
-    }); server.once('close', resolvePromise);
+    }); server.once('close', () => { acceptor?.close(); resolvePromise(); });
   });
 }
 async function main(args: string[]): Promise<void> {

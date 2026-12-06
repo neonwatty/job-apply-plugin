@@ -418,9 +418,10 @@ function renderStep(fixture, stepId) {
         }
         if (trackAuto) {
           const { beginTrackAutoReview } = await import("./track-auto.js");
-          await beginTrackAutoReview(form, step, nextStep.finalAction, button, expectedResumeFilename,
+          const reviewed = await beginTrackAutoReview(form, step, nextStep.finalAction, button, expectedResumeFilename,
             () => recordEvent("reviewed", "", nextStep.id));
-          heading.textContent = nextStep.title;
+          if (reviewed) heading.textContent = nextStep.title;
+          else infrastructureError.textContent = "The fictional portal did not verify the résumé. Attach the packaged résumé and try again.";
           return;
         }
         await recordEvent("reviewed", "", nextStep.id);

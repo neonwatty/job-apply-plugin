@@ -22,6 +22,9 @@ export async function submissionLab(request: Request, config: LocalConfig): Prom
   if (url.search || url.hash || (!load && (request.method !== "POST" || !actions.has(action)))) {
     return failure(404, "not_found", "route not found");
   }
+  if ((action === "set-track-auto" || action === "start-track-auto") && !process.env.JOB_APPLY_QA_TRACK_STORE) {
+    return failure(404, "not_found", "Track Auto-submit requires a disposable Companion Store.");
+  }
   let body = "{}";
   if (!load) {
     if (request.headers.get("origin") !== config.origin) {

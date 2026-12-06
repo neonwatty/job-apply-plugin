@@ -153,28 +153,7 @@ export async function submissionLabBrowser(page, startup, store) {
   await mode.waitFor();
   assert.equal(await mode.isChecked(), false);
   await page.getByRole('button', { name: 'Prepare test applications', exact: true }).waitFor();
-  const trackSwitch = page.getByRole('switch', { name: 'Auto-submit', exact: true });
-  assert.equal(await trackSwitch.isChecked(), false);
-  const track = page.getByRole('checkbox', { name: 'Fictional Engineering', exact: true });
-  const trackSettingsSaved = () => page.waitForResponse(response => new URL(response.url()).pathname === labApi + '/set-track-auto' && response.ok());
-  await Promise.all([trackSettingsSaved(), track.click()]);
-  await Promise.all([trackSettingsSaved(), trackSwitch.click()]);
-  const trackOutcomes = page.getByRole('region', { name: 'Track Auto-submit outcomes', exact: true });
-  for (const role of fictionalJobs) {
-    await page.getByRole('checkbox', { name: new RegExp(role) }).check();
-    await page.getByRole('button', { name: 'Prepare Track test applications', exact: true }).click();
-    const form = await openForm(page, role);
-    await reviewForm(form);
-    await form.getByRole('status').filter({ hasText: 'Fictional application submitted.' }).waitFor();
-    await trackOutcomes.getByRole('listitem').filter({ hasText: role }).getByText('Submitted', { exact: true }).waitFor();
-    await form.close();
-  }
-  assert.equal(await trackOutcomes.getByText('Submitted', { exact: true }).count(), 2);
-  assert.equal(await page.getByRole('button', { name: 'Approve and submit', exact: true }).count(), 0);
-  await Promise.all([trackSettingsSaved(), trackSwitch.click()]);
-  await page.getByRole('button', { name: 'End lab session', exact: true }).click();
-  await trackOutcomes.waitFor({ state: 'hidden' });
   assert.deepEqual(await Promise.all(paths.map(path => readFile(path))), original);
   return { defaultOff: true, globalSetting: true, singleJob: true, exactPreview: true,
-    singleApprovalAction: true, splitOutcomes: true, globalOffStops: true, trackAuto: true, storeUntouched: true };
+    singleApprovalAction: true, splitOutcomes: true, globalOffStops: true, storeUntouched: true };
 }
