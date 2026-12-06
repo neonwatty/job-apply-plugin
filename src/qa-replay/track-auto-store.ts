@@ -10,7 +10,7 @@ import { NativeLiveSubmissionLedger } from '../store/native-live-submission-ledg
 import type { ClaimTransaction } from '../workspace-core/claims.js';
 import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js';
 import { JobsService } from '../workspace-core/jobs.js';
-import { ReplayError } from './contracts.js';
+import { readJson, ReplayError } from './contracts.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
 import { submissionJob } from './submission-jobs.js';
 
@@ -55,7 +55,7 @@ export async function openTrackAutoStore(lab: string, initialize = false) {
     for (const name of fixtureTracks) await service.create(fromJSON({ name }));
   }
   await requirePrivateDirectory(root);
-  return new TrackAutoStore(repository, ledger);
+  return new TrackAutoStore(repository, ledger, join(lab, 'lab-session.json'));
 }
 
 function availableTracks(tx: ClaimTransaction): Track[] {
@@ -71,12 +71,16 @@ function jobRecord(tx: ClaimTransaction, id: string) {
   return raw === null ? null : object(raw, 'fictional job');
 }
 
-async function updateStatus(tx: ClaimTransaction, job: Document, status: 'awaiting_review' | 'applied') {
+function stageStatus(tx: ClaimTransaction, job: Document, status: 'saved' | 'awaiting_review' | 'applied') {
   set(job, 'status', text(status));
   set(job, 'revision', integer(int(get(job, 'revision'))! + 1n));
   set(job, 'updatedAt', text(nowText()));
   set(object(get(tx.jobs, 'metadata'), 'jobs metadata'), 'updatedAt', get(job, 'updatedAt'));
   validateJob(string(get(job, 'id'))!, job);
+}
+
+async function updateStatus(tx: ClaimTransaction, job: Document, status: 'awaiting_review' | 'applied') {
+  stageStatus(tx, job, status);
   await tx.saveJobs(tx.jobs);
 }
 
@@ -113,11 +117,16 @@ function waitingReason(state: State, entry: Entry, trackId: string) {
   return null;
 }
 
+const neverSent = (entry: Entry, published: Set<string>) =>
+  !published.has(entry.runId) && (entry.status === 'review_pending'
+    || (entry.status === 'stopped' && ['session_ended', 'claim_expired', 'scope_changed', 'review_changed'].includes(entry.reason ?? '')));
+
 const publicEntry = ({ jobId, runId, status, reason, receiptId }: Entry) =>
   ({ jobId, runId, status: status === 'armed' ? 'claimed' : status, ...(reason ? { reason } : {}), ...(receiptId ? { receiptId } : {}) });
 
 class TrackAutoStore {
-  constructor(private readonly repo: NativeJobsRepository, private readonly ledger: NativeLiveSubmissionLedger) {}
+  constructor(private readonly repo: NativeJobsRepository, private readonly ledger: NativeLiveSubmissionLedger,
+    private readonly sessionPath: string) {}
 
   private run<T>(operation: (tx: ClaimTransaction, state: State) => Promise<T>) {
     return this.repo.claimTransaction(async tx => {
@@ -141,22 +150,26 @@ class TrackAutoStore {
   }
 
   view() {
-    return this.run(async (tx, state) => ({ enabled: state.enabled, trackIds: state.trackIds, generation: state.generation,
-      tracks: availableTracks(tx), jobs: state.entries.map(entry => {
-        const current = scope(tx, entry);
-        const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
-        const reason = ready ? waitingReason(state, entry, current.trackId) : null;
-        return { ...publicEntry(entry), trackId: current?.trackId ?? null,
-          ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
-      }) }));
+    return this.run(async (tx, state) => {
+      const tracks = availableTracks(tx);
+      return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
+        generation: state.generation, tracks, jobs: state.entries.map(entry => {
+          const current = scope(tx, entry);
+          const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
+          const reason = ready ? waitingReason(state, entry, current.trackId) : null;
+          return { ...publicEntry(entry), trackId: current?.trackId ?? null,
+            ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
+        }) };
+    });
   }
 
   settings(enabled: boolean, trackIds: string[], expectedGeneration: number) {
     return this.run(async (tx, state) => {
       if (state.generation !== expectedGeneration) throw new ReplayError('The Auto-submit scope changed. Refresh the lab.');
-      if (trackIds.some(id => !availableTracks(tx).some(track => track.id === id)) || (enabled && !trackIds.length))
+      const available = new Set(availableTracks(tx).map(track => track.id));
+      const sorted = trackIds.filter(id => available.has(id)).sort();
+      if (enabled && (!sorted.length || trackIds.some(id => !available.has(id) && !state.trackIds.includes(id))))
         throw new ReplayError('Select at least one fictional Job Track before enabling Auto-submit.');
-      const sorted = [...trackIds].sort();
       if (state.enabled === enabled && JSON.stringify(state.trackIds) === JSON.stringify(sorted)) return;
       state.enabled = enabled;
       state.trackIds = sorted;
@@ -165,28 +178,63 @@ class TrackAutoStore {
     });
   }
 
-  async add(run: AutoRun) {
-    requireLoopbackOrigin(run.origin);
-    const job = submissionJob(run.jobId);
-    const name = fixtureTracks[requiresFreshConsent(run.jobId) ? 1 : 0];
-    const track = (await this.view()).tracks.find(track => track.name === name);
-    if (!track) throw new ReplayError('Create the two fictional Job Tracks before preparing test applications.');
-    await new JobsService(this.repo).create(fromJSON({ id: run.jobId, role: job.role, company: job.employer,
-      url: run.origin + '/', ats: 'greenhouse' }));
+  prepare(runs: AutoRun[], published: Set<string>, publish: () => Promise<void>) {
     return this.run(async (tx, state) => {
-      const stored = jobRecord(tx, run.jobId)!;
-      set(stored, 'track', fromJSON({ id: track.id, decision: 'clear', revision: 1, reason: null }));
-      validateJob(run.jobId, stored);
-      await tx.saveJobs(tx.jobs);
-      state.entries.push({ ...run, status: 'review_pending' });
+      // Reuse canonical job validation and provenance while staging the entire selection under one Store lock.
+      const jobs = new JobsService({ transaction: operation => operation({
+        document: tx.jobs, profile: tx.profile, resumes: tx.resumes, claimedJobId: null,
+        requireUnclaimed: id => requireJobUnclaimed(tx.coordinator, id),
+        requireResume: async id => { if (id !== null) throw new ReplayError('Unexpected résumé on a fictional job.'); },
+        save: async () => {},
+      }) });
+      const tracks = availableTracks(tx);
+      for (const run of runs) {
+        requireLoopbackOrigin(run.origin);
+        const fictional = submissionJob(run.jobId);
+        const earlier = state.entries.filter(entry => entry.jobId === run.jobId);
+        if (alreadySubmitted(tx, run.jobId) || earlier.some(entry => !neverSent(entry, published)))
+          throw new ReplayError('A selected job already has a Track Auto-submit run.');
+        requireJobUnclaimed(tx.coordinator, run.jobId);
+        const stored = jobRecord(tx, run.jobId);
+        const url = run.origin + '/';
+        if (stored) {
+          if (get(stored, 'deletedAt') !== null || !['saved', 'awaiting_review'].includes(string(get(stored, 'status')) ?? '')
+            || string(get(stored, 'ats')) !== 'greenhouse' || string(get(stored, 'role')) !== fictional.role
+            || string(get(stored, 'company')) !== fictional.employer
+            || !earlier.some(entry => string(get(stored, 'url')) === entry.origin + '/'))
+            throw new ReplayError('A selected job already has a different canonical record.');
+          // Keep the existing job and Track membership while replacing its retired loopback destination.
+          const updated = await jobs.update(run.jobId, fromJSON({ url }), int(get(stored, 'revision'))!);
+          if (string(get(updated, 'status')) === 'awaiting_review') stageStatus(tx, updated, 'saved');
+        } else {
+          const name = fixtureTracks[requiresFreshConsent(run.jobId) ? 1 : 0];
+          const track = tracks.find(track => track.name === name);
+          if (!track) throw new ReplayError('Enable the fictional Job Tracks before preparing test applications.');
+          const job = await jobs.create(fromJSON({ id: run.jobId, role: fictional.role, company: fictional.employer, url, ats: 'greenhouse' }));
+          set(job, 'track', fromJSON({ id: track.id, decision: 'clear', revision: 1, reason: null }));
+          validateJob(run.jobId, job);
+        }
+        for (const entry of earlier) if (entry.status === 'review_pending') {
+          entry.status = 'stopped';
+          entry.reason = 'session_ended';
+        }
+      }
+      state.entries.push(...runs.map(run => ({ ...run, status: 'review_pending' as const })));
+      // Keep run identities before writing canonical jobs. An interrupted publication stays ineligible
+      // and the exact unsent job can be prepared again, even if its canonical URL was already saved.
       await this.ledger.write(key, state);
+      await tx.saveJobs(tx.jobs);
+      await publish();
     });
   }
 
   retire(runIds: string[]) {
     return this.run(async (_tx, state) => {
-      for (const entry of state.entries) {
-        if (runIds.includes(entry.runId) && (entry.status === 'review_pending' || entry.status === 'claimed')) {
+      const retiring = state.entries.filter(entry => runIds.includes(entry.runId));
+      if (retiring.some(entry => entry.status === 'armed' || entry.status === 'submission_uncertain'))
+        throw new ReplayError('Verify submission status before ending the lab session.');
+      for (const entry of retiring) {
+        if (entry.status === 'review_pending' || entry.status === 'claimed') {
           entry.status = 'stopped';
           entry.reason = 'session_ended';
           delete entry.claim;
@@ -201,6 +249,12 @@ class TrackAutoStore {
       const entry = matchRun(state, run);
       if (entry.status === 'claimed') return { status: 'waiting', reason: 'busy' };
       if (entry.status !== 'review_pending') return publicEntry(entry);
+      const session = await readJson(this.sessionPath, 'The fictional application is unpublished.') as {
+        trackAuto?: boolean; runs?: { jobId: string; runId: string; url: string }[];
+      };
+      if (session.trackAuto !== true || !session.runs?.some(item =>
+        item.runId === run.runId && item.jobId === run.jobId && item.url === run.origin))
+        throw new ReplayError('The fictional application is unpublished.');
       const current = scope(tx, entry);
       if (!current) return { status: 'waiting', reason: 'ineligible_track' };
       if (!['saved', 'awaiting_review'].includes(string(get(current.job, 'status')) ?? '') ||

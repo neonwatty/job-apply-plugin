@@ -418,6 +418,8 @@ function renderStep(fixture, stepId) {
         }
         if (trackAuto) {
           const { beginTrackAutoReview } = await import("./track-auto.js");
+          // Continue awaits fixture events. Check the live controls before capturing Review.
+          if (!validateStep(step)) return;
           const reviewed = await beginTrackAutoReview(form, step, nextStep.finalAction, button, expectedResumeFilename,
             () => recordEvent("reviewed", "", nextStep.id));
           if (reviewed) heading.textContent = nextStep.title;

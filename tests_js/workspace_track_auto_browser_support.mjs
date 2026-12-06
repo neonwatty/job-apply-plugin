@@ -58,7 +58,7 @@ async function saveSetting(page, action) {
   await Promise.all([page.waitForResponse(response => response.url().endsWith(api + '/set-track-auto') && response.ok()), action()]);
 }
 
-async function openPrepared(page, workspace, job) {
+async function openPrepared(page, workspace, job, beforeReview) {
   await clickCompanionNav(page, 'Submission lab');
   assert.equal(await autoSwitch(page).count(), 0);
   await page.getByRole('checkbox', { name: new RegExp(job.role) }).check();
@@ -68,6 +68,7 @@ async function openPrepared(page, workspace, job) {
     page.getByRole('link', { name: `Open test form for ${job.role}`, exact: true }).click(),
   ]);
   assert.match(form.url(), /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  await beforeReview?.(form);
   await form.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
   await status(form, 'Fictional answers and résumé loaded.');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -77,7 +78,7 @@ async function openPrepared(page, workspace, job) {
   return { form, run };
 }
 
-async function runScenario(buildRoot, browser, fault) {
+async function runScenario(buildRoot, browser, { fault, revokeScope = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -98,9 +99,9 @@ async function runScenario(buildRoot, browser, fault) {
     await mkdir(lab, { mode: 0o700 });
     await initializeJobsFixture(store);
     workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault);
-    const engineering = 'Fictional Engineering';
+    const engineering = 'Fictional Engineering', fieldEngineering = 'Fictional Field Engineering';
     const track = await workspace.request('/api/job-tracks', { name: engineering });
-    await workspace.request('/api/job-tracks', { name: 'Fictional Field Engineering' });
+    const fieldTrack = await workspace.request('/api/job-tracks', { name: fieldEngineering });
     const initialProfile = await readFile(join(store, 'profile.json'));
     await page.goto(workspace.url);
     await clickCompanionNav(page, 'Settings');
@@ -113,6 +114,55 @@ async function runScenario(buildRoot, browser, fault) {
     const selectedScope = (await workspace.request(api)).trackAuto;
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
+
+    if (revokeScope) {
+      await saveSetting(page, () => field(page, fieldEngineering).click());
+      await saveSetting(page, () => autoSwitch(page).click());
+      assert.deepEqual((await workspace.request(api)).trackAuto.trackIds.sort(), [track.id, fieldTrack.id].sort());
+      await clickCompanionNav(page, 'Automation');
+      const tracks = page.getByRole('region', { name: 'Job Tracks' });
+      await tracks.getByLabel('Track', { exact: true }).selectOption(fieldTrack.id);
+      await tracks.getByRole('checkbox', { name: 'Track enabled', exact: true }).uncheck();
+      const [savedTrack] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/job-tracks/' + fieldTrack.id) && response.ok()),
+        tracks.getByRole('button', { name: 'Save track', exact: true }).click(),
+      ]);
+      assert.equal((await savedTrack.json()).enabled, false);
+      await page.reload();
+      await clickCompanionNav(page, 'Settings');
+      await field(page, engineering).waitFor();
+      assert.equal(await field(page, fieldEngineering).count(), 0);
+      const release = Promise.withResolvers();
+      let issued;
+      try {
+        const draft = await openPrepared(page, workspace, firstJob, async form => {
+          issued = form.waitForRequest('**/__qa/track-auto/activate', { timeout: 10000 });
+          await form.route('**/__qa/track-auto/activate', async route => {
+            await release.promise;
+            await route.continue();
+          }, { times: 1 });
+        });
+        await issued;
+        assert.equal(await count(draft.run), 0);
+        await clickCompanionNav(page, 'Settings');
+        await field(page, engineering).waitFor();
+        assert.equal(await field(page, fieldEngineering).count(), 0);
+        assert.equal(await autoSwitch(page).isChecked(), true);
+        await saveSetting(page, () => autoSwitch(page).click());
+        const revoked = (await workspace.request(api)).trackAuto;
+        assert.equal(revoked.enabled, false);
+        assert.deepEqual(revoked.trackIds, [track.id]);
+        release.resolve();
+        await status(draft.form, 'The Auto-submit setting, Job Track, or job changed.');
+        assert.equal(await count(draft.run), 0);
+        const later = await openPrepared(page, workspace, nextJob);
+        await status(later.form, 'Auto-submit is off.');
+        assert.equal(await count(later.run), 0);
+        assert.equal(await jobStatus(firstJob.id), 'awaiting_review');
+        assert.equal(await jobStatus(nextJob.id), 'awaiting_review');
+        return;
+      } finally { release.resolve(); }
+    }
 
     if (fault) await saveSetting(page, () => autoSwitch(page).click());
     const first = await openPrepared(page, workspace, firstJob);
@@ -143,6 +193,10 @@ async function runScenario(buildRoot, browser, fault) {
       const accepted = await portalJournal(lab, first.run);
       assert.equal(accepted.requests, 1);
       assert.ok(accepted.accepted.confirmation);
+      await page.getByRole('button', { name: 'End lab session', exact: true }).click();
+      await page.getByRole('alert').filter({ hasText: 'Verify submission status before ending the lab session.' }).waitFor();
+      assert.deepEqual(await portalJournal(lab, first.run), accepted);
+      assert.equal((await workspace.request(api)).session.runs[0].runId, first.run.runId);
       await restart();
       await field(page, engineering).waitFor();
       assert.equal(await autoSwitch(page).isChecked(), true);
@@ -177,6 +231,9 @@ async function runScenario(buildRoot, browser, fault) {
       assert.equal(await jobStatus(firstJob.id), 'applied');
       assert.equal(await count(first.run), 1);
       assert.equal(await count(next.run), 1);
+      await page.getByRole('button', { name: 'End lab session', exact: true }).click();
+      await report(page).waitFor({ state: 'hidden' });
+      assert.equal((await workspace.request(api)).session, null);
     }
     assert.equal((await workspace.request(api)).report, null);
     assert.deepEqual(await readFile(join(store, 'profile.json')), initialProfile);
@@ -192,8 +249,10 @@ export async function trackAutoCompanionBrowser(buildRoot) {
   const browser = await chromium.launch({ headless: true });
   try {
     await runScenario(buildRoot, browser);
-    await runScenario(buildRoot, browser, 'drop_reply');
+    await runScenario(buildRoot, browser, { fault: 'drop_reply' });
+    await runScenario(buildRoot, browser, { revokeScope: true });
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
-      acceptedWithLostReply: 1, nextWhileHeld: 0, originalAfterVerification: 1, nextAfterVerification: 1 };
+      acceptedWithLostReply: 1, endPreservedAcceptedAttempt: true, nextWhileHeld: 0, originalAfterVerification: 1,
+      nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0 };
   } finally { await browser.close(); }
 }

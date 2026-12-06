@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import { companionLab } from '../runtime/qa-replay/companion-lab.js';
+import { cleanup } from '../runtime/qa-replay/coordinator.js';
+import { openTrackAutoStore } from '../runtime/qa-replay/track-auto-store.js';
 import { submissionLockProvider } from '../runtime/qa-replay/submission-boundary.js';
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
-import { get, object, set, text } from '../runtime/contracts/workspace/values.js';
+import { fromJSON, get, object, set, text } from '../runtime/contracts/workspace/values.js';
 
+import { JobTracksService } from '../runtime/workspace-core/job-tracks.js';
 import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
 
 const first = 'greenhouse-demo', later = 'sample-ml-engineer', field = 'sample-forward-deployed-engineer';
@@ -21,7 +24,12 @@ async function fixture(t, fault) {
   if (fault) process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT = fault;
   const browser = await chromium.launch();
   t.after(async () => {
-    try { await browser.close(); await companionLab('end', {}).catch(() => {}); }
+    try {
+      await browser.close();
+      const { session } = await companionLab('load', {});
+      if (session) await companionLab('end', {}).catch(() =>
+        Promise.allSettled(session.runs.map(run => cleanup(run.runId))));
+    }
     finally {
       if (previous === undefined) delete process.env.JOB_APPLY_QA_RUNS_ROOT;
       else process.env.JOB_APPLY_QA_RUNS_ROOT = previous;
@@ -32,6 +40,8 @@ async function fixture(t, fault) {
   });
   const load = async () => (await companionLab('load', {})).trackAuto;
   const loaded = await load();
+  const repo = new NativeJobsRepository(join(root, 'track-auto-store'), await submissionLockProvider());
+  const canonicalJobs = async () => JSON.parse(await readFile(join(root, 'track-auto-store', 'jobs.json'), 'utf8')).jobs;
   const settings = async (enabled, trackIds = [loaded.tracks[0].id]) => companionLab('set-track-auto', {
     enabled, trackIds, expectedGeneration: (await load()).generation,
   });
@@ -42,7 +52,7 @@ async function fixture(t, fault) {
     await page.goto(run.url);
     return page;
   }
-  return { root, load, loaded, settings, begin, form };
+  return { root, load, loaded, repo, canonicalJobs, settings, begin, form };
 }
 
 async function prepare(page) {
@@ -178,6 +188,8 @@ test('an activation with no portal reply is uncertain and blocks another automat
   assert.equal(uncertain.receiptId, undefined);
   assert.equal(unopened.status, 'at_review');
   assert.equal(unopened.reason, 'verify_previous');
+  await assert.rejects(f.begin([first]), /already has a Track Auto-submit run/);
+  await assert.rejects(companionLab('end', {}), /Verify submission status before ending/);
 });
 
 for (const fault of ['wrong_bytes', 'unverified_upload']) {
@@ -218,4 +230,93 @@ test('an unrelated positive response cannot confirm this submission attempt', { 
   assert.equal(verified.status, 'confirmed_submitted');
   assert.match(verified.receiptId, /^receipt:[a-f0-9]{64}$/);
   assert.equal((await portalJournal(f.root, run)).requests, 1);
+});
+
+test('a required answer cleared during Continue never enters Review or reaches the portal', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  const requested = [];
+  page.on('request', request => {
+    if (request.url().includes('/__qa/track-auto/')) requested.push(new URL(request.url()).pathname);
+  });
+  await page.route('**/track-auto.js', async route => {
+    await page.getByLabel('First name', { exact: true }).clear();
+    await route.continue();
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
+  await shown(page, 'Fictional answers and résumé loaded.');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByText('First name is required', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Application form', exact: true }).waitFor();
+  assert.deepEqual(requested, []);
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
+  assert.equal((await f.load()).jobs[0].status, 'review_pending');
+  assert.equal((await f.canonicalJobs())[first].status, 'saved');
+});
+
+for (const stage of ['unopened', 'reviewed']) {
+  test(`ending a never-sent ${stage} draft allows the same canonical job in a new session`, { timeout: 30000 }, async t => {
+    const f = await fixture(t);
+    const [original] = await f.begin([first]);
+    if (stage === 'reviewed') {
+      const oldForm = await f.form(original);
+      await prepare(oldForm);
+      await shown(oldForm, 'Auto-submit is off.');
+    }
+    const before = (await f.canonicalJobs())[first];
+    assert.equal(before.status, stage === 'reviewed' ? 'awaiting_review' : 'saved');
+    assert.equal((await portalJournal(f.root, original)).requests, 0);
+    await companionLab('end', {});
+    assert.equal((await companionLab('load', {})).session, null);
+    const [retried] = await f.begin([first]);
+    const stored = (await f.canonicalJobs())[first];
+    assert.notEqual(retried.runId, original.runId);
+    assert.deepEqual([stored.id, stored.createdAt, stored.track], [before.id, before.createdAt, before.track]);
+    assert.equal(stored.url, retried.url + '/');
+    assert.equal(stored.status, 'saved');
+    const page = await f.form(retried);
+    await f.settings(true);
+    await prepare(page);
+    await shown(page, 'Fictional application submitted.');
+    assert.equal((await portalJournal(f.root, retried)).requests, 1);
+    await companionLab('end', {});
+    await assert.rejects(f.begin([first]), /already has a Track Auto-submit run/);
+  });
+}
+
+test('failure preparing the second job leaves the first job available to prepare', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  const tracks = new JobTracksService(f.repo);
+  const fieldTrack = f.loaded.tracks.find(track => track.name === 'Fictional Field Engineering');
+  await tracks.update(fieldTrack.id, fromJSON(1), fromJSON({ enabled: false }));
+  await assert.rejects(f.begin([first, field]), /Enable the fictional Job Tracks/);
+  assert.equal((await companionLab('load', {})).session, null);
+  assert.deepEqual((await f.load()).jobs, []);
+  assert.deepEqual(await f.canonicalJobs(), {});
+
+  const [retried] = await f.begin([first]);
+  const page = await f.form(retried);
+  await f.settings(true);
+  await prepare(page);
+  await shown(page, 'Fictional application submitted.');
+  assert.equal((await portalJournal(f.root, retried)).requests, 1);
+});
+
+test('an interrupted publication cannot claim a send and its canonical job remains reusable', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  const store = await openTrackAutoStore(f.root);
+  const orphan = { runId: 'qa-run-20261206-1bad0000', jobId: first, origin: 'http://127.0.0.1:9' };
+  await assert.rejects(store.prepare([orphan], new Set(), async () => {
+    throw new Error('publication interrupted');
+  }), /publication interrupted/);
+  assert.equal((await f.canonicalJobs())[first].url, orphan.origin + '/');
+  await assert.rejects(store.claim(orphan, 'unused-proof'), /unpublished/);
+  const [run] = await f.begin([first]);
+  assert.equal((await f.canonicalJobs())[first].url, run.url + '/');
+  assert.deepEqual((await f.load()).jobs.map(({ runId, status }) => ({ runId, status })), [
+    { runId: orphan.runId, status: 'stopped' },
+    { runId: run.runId, status: 'review_pending' },
+  ]);
 });

@@ -51,8 +51,6 @@ async function startSession(path: string, input: unknown, trackStore?: Awaited<R
     throw new ReplayError('Choose one to three distinct fictional jobs.');
   }
   const jobs = jobIds.map(id => submissionJob(id));
-  if (trackStore && (await trackStore.view()).jobs.some(entry => jobIds.includes(entry.jobId)))
-    throw new ReplayError('A selected job already has a Track Auto-submit run.');
   const runs: Run[] = [];
   try {
     for (const job of jobs) {
@@ -63,10 +61,15 @@ async function startSession(path: string, input: unknown, trackStore?: Awaited<R
       const run = { runId: String(result.runId), jobId: job.jobId, url, reviewed: false };
       runs.push(run);
       await transition(run.runId, 'started');
-      if (trackStore) await trackStore.add({ runId: run.runId, jobId: run.jobId, origin: run.url });
     }
     const session: Session = { runs: [...(previous?.runs ?? []), ...runs], ...(trackStore ? { trackAuto: true } : {}) };
-    await saveLabState(path, session);
+    const publish = () => saveLabState(path, session);
+    if (trackStore) await trackStore.prepare(
+      runs.map(({ runId, jobId, url }) => ({ runId, jobId, origin: url })),
+      new Set(previous?.runs.map(run => run.runId)),
+      publish,
+    );
+    else await publish();
     return session;
   } catch (error) {
     await Promise.allSettled(runs.map(run => cleanup(run.runId)));
