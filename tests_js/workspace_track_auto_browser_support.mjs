@@ -4,12 +4,14 @@ import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';
-import { assertReplayStopped, proveManualScopeRace, proveReceiptLogRecovery, proveTrackSettingsReadOrder } from './workspace_track_auto_failure_support.mjs';
+import { assertReplayStopped, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
+  proveTrackSettingsReadOrder, writeManualClaimPause } from './workspace_track_auto_failure_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
@@ -19,10 +21,11 @@ const firstJob = { id: 'greenhouse-demo', role: 'Synthetic Greenhouse applicatio
 const manualJob = { id: 'sample-forward-deployed-engineer', role: 'Forward Deployed Engineer' };
 const nextJob = { id: 'sample-ml-engineer', role: 'ML Engineer' };
 
-async function boot(buildRoot, store, lab, lock, fault) {
+async function boot(buildRoot, store, lab, lock, fault, preload) {
   const launcher = await spawnOwnedCompanion(buildRoot, store, ['--writer', 'native-fixture', '--native-lock', lock], {
     leaseArtifact: lock, env: {
       PATH: '', JOB_APPLY_QA_PERSISTENT_LAB_ROOT: lab, JOB_APPLY_QA_TRACK_PORTAL_FAULT: fault ?? '',
+      ...(preload ? { NODE_OPTIONS: [process.env.NODE_OPTIONS, '--import=' + pathToFileURL(preload).href].filter(Boolean).join(' ') } : {}),
     },
   });
   const lines = createInterface({ input: launcher.child.stdout });
@@ -104,9 +107,13 @@ async function prepareManualBatch(page, workspace, lab, job) {
   await status(form, 'Fictional answers and résumé loaded.');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByRole('heading', { name: 'Review application', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Review batch', exact: true }).click();
+  const [previewResponse] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(api + '/preview') && response.ok()),
+    page.getByRole('button', { name: 'Review batch', exact: true }).click(),
+  ]);
   await page.getByRole('region', { name: 'Approval preview', exact: true }).waitFor();
-  const { report: preview, manualSession } = await workspace.request(api);
+  const preview = await previewResponse.json();
+  const { manualSession } = await workspace.request(api);
   const [run] = manualSession.runs;
   const acceptance = join(lab, run.runId, 'synthetic-portal-acceptance.json');
   await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }));
@@ -142,7 +149,9 @@ async function editNotesAndPriority(page) {
   return notes;
 }
 
-async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false, retainedUncertain = false, standaloneBoundary = false, scopeRace = false, receiptFailure = false, settingsRace = false } = {}) {
+async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false,
+  retainedUncertain = false, standaloneBoundary = false, scopeRace = false, receiptFailure = false, settingsRace = false,
+  cleanupOrder = false, revokeManual = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -166,7 +175,8 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     await mkdir(lab, { mode: 0o700 });
     labReady = true;
     await initializeJobsFixture(store);
-    workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault);
+    const claimPause = revokeManual ? await writeManualClaimPause(buildRoot, root) : null;
+    workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault, claimPause?.preload);
     const engineering = 'Fictional Engineering', fieldEngineering = 'Fictional Field Engineering';
     const track = await workspace.request('/api/job-tracks', { name: engineering });
     const fieldTrack = await workspace.request('/api/job-tracks', { name: fieldEngineering });
@@ -183,6 +193,16 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
 
+    if (cleanupOrder) {
+      await proveManualCleanupOrder({ buildRoot, lab, store, page, jobs: [firstJob, nextJob] });
+      return;
+    }
+    if (claimPause) {
+      await proveManualRevocation({ buildRoot, lab, store, page, workspace, jobs: [firstJob, nextJob], marker: claimPause.marker,
+        prepareManual: job => prepareManualBatch(page, workspace, lab, job),
+        submitManual: job => submitManualBatch(page, workspace, lab, job) });
+      return;
+    }
     if (settingsRace) {
       await proveTrackSettingsReadOrder(page, workspace, autoSwitch(page), action => saveSetting(page, action));
       return;
@@ -445,6 +465,8 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser, { scopeRace: true });
     await runScenario(buildRoot, browser, { receiptFailure: true });
     await runScenario(buildRoot, browser, { settingsRace: true });
+    await runScenario(buildRoot, browser, { cleanupOrder: true });
+    await runScenario(buildRoot, browser, { revokeManual: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
@@ -457,6 +479,8 @@ export async function trackAutoCompanionBrowser(buildRoot) {
       unrelatedTrackRequestsAfterStandaloneCleanup: 1, standaloneRequestsAfterTrackEnd: 0,
       racedManualRequests: 0, phantomManualHold: false, legitimateTrackRequestsAfterRace: 1,
       acceptedWithCorruptReceipt: 2, repeatRequestsAfterCorruptReceipt: 0, unrelatedManualControl: 1,
-      detachedReplayStopped: true, staleSettingsResponsesRejected: 2 };
+      detachedReplayStopped: true, staleSettingsResponsesRejected: 2,
+      deniedReportRoundTrip: true, cleanupWinnerRequests: 0, sendWinnerRequests: 1, queuedReplayStopped: true,
+      postClaimStopRequests: 0, postClaimOffRequests: 0, revokedJobsAcceptedInFreshManualRuns: 2 };
   } finally { await browser.close(); }
 }

@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runJobsCli } from '../cli/native-jobs.js';
 import { canonical, identifier, platforms, readJson, ReplayError, runIdentifier, scenarios, token, validateFixture, validateState } from './contracts.js';
-import { retainedManualFiles, submissionStatus } from './approved-submission.js';
+import { isPrePortalDenial, retainedManualFiles, submissionStatus } from './approved-submission.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submissionFixture, submissionFixturesRoot, submissionInputs, runsRoot, submissionMode, submissionScenario, submissionScenariosRoot, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
@@ -94,6 +94,8 @@ function validSubmissionSummary(value) {
         return Object.keys(summary).length === 2
             && typeof summary.receiptId === 'string' && /^receipt:[a-f0-9]{64}$/.test(summary.receiptId);
     }
+    if (isPrePortalDenial(summary))
+        return true;
     return Object.keys(summary).length === 1 && typeof summary.status === 'string'
         && ['awaiting_approval', 'approved', 'blocked', 'submission_uncertain'].includes(summary.status);
 }
@@ -328,6 +330,8 @@ export async function submissionCommand(runId, action, reviewRevision, batchId) 
         if (action === 'submit') {
             return withSubmissionLifecycle(root, async () => {
                 const reconciled = await submissionStatus(root, state.shutdownToken, scopedRevision);
+                if (isPrePortalDenial(reconciled))
+                    return reconciled;
                 if (scopedRevision ? reconciled.status !== 'confirmed_submitted' : reconciled.status === 'approved') {
                     return { status: 'submission_uncertain' };
                 }
@@ -365,7 +369,7 @@ async function finishEvaluation(root, state, fixture) {
     let authenticated = false;
     try {
         const lifecycle = await readJson(join(root, 'lifecycle.json'), 'invalid run state');
-        if (canonical(lifecycle) !== canonical({ state: 'prepared', nonce: state.lifecycleNonce }))
+        if (canonical(lifecycle) !== canonical({ state: 'prepared', nonce: state.lifecycleNonce }) || await exists(join(root, 'abandoned.json')))
             throw new ReplayError('run is abandoned');
         await identity(state);
         authenticated = true;
@@ -390,10 +394,7 @@ async function finishEvaluation(root, state, fixture) {
         await unlink(join(root, '.evaluate.lock')).catch(() => { });
     }
 }
-export async function cleanup(runId) {
-    if (!runIdentifier.test(runId))
-        throw new ReplayError('invalid run identifier');
-    const candidate = join(await realpath(runsRoot()), runId);
+async function cleanedRun(candidate, runId) {
     try {
         const existing = await readJson(join(candidate, 'tombstone.json'), 'invalid cleanup state');
         const manualFiles = Object.hasOwn(existing, 'manualEvidence') ? retainedManualFiles(existing.manualEvidence) : [];
@@ -413,26 +414,41 @@ export async function cleanup(runId) {
             return { runId, state: existing.state, reportRetained: existing.reportRetained };
     }
     catch { /* An active run has no tombstone. */ }
+}
+export async function cleanup(runId) {
+    if (!runIdentifier.test(runId))
+        throw new ReplayError('invalid run identifier');
+    const prior = await cleanedRun(join(await realpath(runsRoot()), runId), runId);
+    if (prior)
+        return prior;
     const { root, state, fixture } = await loaded(runId);
     const track = await isTrackRun(root, state);
     if (track)
         await (await openTrackAutoStore(dirname(root))).retire([runId]);
-    if (state.mode !== submissionMode)
-        return retireRun(runId, root, state, fixture);
-    return withSubmissionLifecycle(root, async () => {
-        let evidence;
-        try {
-            if (await boundTrackStore(dirname(root)))
+    const manual = state.mode === submissionMode;
+    const locked = (operation) => manual ? withSubmissionLifecycle(root, operation) : operation();
+    let fenced = false;
+    let evidence;
+    try {
+        await locked(async () => {
+            if (await cleanedRun(root, runId))
+                return;
+            if (!await exists(join(root, 'completed.json')))
+                await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
+            fenced = true;
+            if (manual && await boundTrackStore(dirname(root)))
                 await submissionStatus(root, state.shutdownToken, undefined, item => { evidence = item; });
-        }
-        catch (error) {
-            // Stop the owned server even if an unrelated reconciliation error prevents evidence cleanup.
+        });
+    }
+    finally {
+        // An authenticated request may already be waiting for the lifecycle lock.
+        // It must see the terminal marker and finish before the replay can stop.
+        if (fenced) {
             await shutdown(state, false);
             await awaitTrackProcesses(root);
-            throw error;
         }
-        return retireRun(runId, root, state, fixture, evidence);
-    });
+    }
+    return locked(async () => await cleanedRun(root, runId) ?? await retireRun(runId, root, state, fixture, evidence));
 }
 async function isTrackRun(root, state) {
     // Earlier disposable labs recorded an accepted upload before arming without a run marker.
@@ -449,11 +465,6 @@ async function retireRun(runId, root, state, fixture, manualEvidence) {
             throw new ReplayError('invalid run report');
         cleanupState = 'completed';
         reportRetained = true;
-    }
-    else {
-        await shutdown(state, false);
-        await awaitTrackProcesses(root);
-        await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
     }
     const fields = { runId, state: cleanupState, reportRetained, lifecycleNonce: state.lifecycleNonce, fixtureId: state.fixtureId, scenarioId: state.scenarioId,
         reportSha256: report === null ? null : createHash('sha256').update(canonical(report)).digest('hex'),

@@ -5,12 +5,19 @@ import { FinalActionPolicyService } from '../final-action-policy/service.js';
 import { canonical as policyCanonical, confirmationAuthorityRevision, formatTime, } from '../final-action-policy/model.js';
 import { canonical, readJson, ReplayError, validateState } from './contracts.js';
 import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs, submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
-import { batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
+import { BatchPermissionDenied, batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
 import { findTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
 import { submissionJob } from './submission-jobs.js';
 export const submissionActions = ['preview', 'approve', 'submit', 'cancel', 'batch-submit'];
 const acceptanceFile = 'synthetic-portal-acceptance.json';
 const denialFile = 'synthetic-pre-portal-denial.json';
+const denialReasons = ['track_application_exists', 'manual_application_exists', 'batch_stopped', 'approval_mode_off'];
+function isDenialReason(value) {
+    return denialReasons.some(reason => reason === value);
+}
+export function isPrePortalDenial(value) {
+    return value.status === 'blocked' && Object.keys(value).length === 2 && isDenialReason(value.reason);
+}
 class ReplayReceiptLogError extends Error {
     receipt;
     constructor(receipt, cause) {
@@ -111,7 +118,7 @@ async function readDenial(root, capability, claimId) {
     if (!await fileExists(path))
         return null;
     const record = exactObject(await readJson(path, 'invalid fictional pre-portal denial'), ['claimId', 'reason', 'proof']);
-    if (record.claimId !== claimId || (record.reason !== 'track_application_exists' && record.reason !== 'manual_application_exists')
+    if (record.claimId !== claimId || !isDenialReason(record.reason)
         || typeof record.proof !== 'string' || !/^[a-f0-9]{64}$/.test(record.proof)
         || !timingSafeEqual(Buffer.from(record.proof, 'hex'), denialProof(capability, claimId, record.reason)))
         throw new ReplayError('invalid fictional pre-portal denial');
@@ -257,7 +264,7 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
         const checkBatch = typeof batchId === 'string'
             ? async () => {
                 if (companion && !await labApprovalEnabled(dirname(root))) {
-                    throw new ReplayError('Submit after approval is off.');
+                    throw new BatchPermissionDenied('approval_mode_off');
                 }
                 await requireBatchPermission(batchId, root, job.jobId, reviewRevision);
             }
@@ -315,13 +322,13 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
                 if (fresh.reviewRevision !== reviewRevision || Date.now() >= Date.parse(lease.leaseExpiresAt)) {
                     throw new ReplayError('synthetic review or lease changed before activation');
                 }
-                await checkBatch?.();
                 const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
                 try {
+                    await checkBatch?.();
                     await withManualScope(accept, claim.claimId);
                 }
                 catch (error) {
-                    if (error instanceof TrackManualConflict) {
+                    if (error instanceof TrackManualConflict || error instanceof BatchPermissionDenied) {
                         await writeEvidence(root, denialFile, { claimId: claim.claimId, reason: error.reason,
                             proof: denialProof(capability, claim.claimId, error.reason).toString('hex') });
                     }

@@ -19,6 +19,12 @@ export type BatchResult =
   | { status: 'needs_attention'; reason: 'review_changed' | 'submission_blocked' | 'run_unavailable' }
   | { status: 'confirmed_submitted'; receiptId: string };
 
+export class BatchPermissionDenied extends ReplayError {
+  constructor(readonly reason: 'approval_mode_off' | 'batch_stopped') {
+    super(reason === 'approval_mode_off' ? 'Submit after approval is off.' : 'synthetic batch permission is unavailable');
+  }
+}
+
 async function present(path: string): Promise<boolean> {
   try {
     if (!(await lstat(path)).isFile()) throw new ReplayError('invalid synthetic batch file');
@@ -126,9 +132,10 @@ export async function requireBatchPermission(batchId: string, runRoot: string, j
   const approval = await readBatchApproval(batch);
   if (item?.jobId !== jobId || item.reviewRevision !== reviewRevision || !approval
     || (await readBatchResult(batch, item))?.status !== 'in_progress'
-    || await isBatchStopped(batch) || Date.now() >= approval.expiresAt) {
+    || Date.now() >= approval.expiresAt) {
     throw new ReplayError('synthetic batch permission is unavailable');
   }
+  if (await isBatchStopped(batch)) throw new BatchPermissionDenied('batch_stopped');
 }
 
 export async function withBatchAction<T>(batchId: string, runRoot: string, operation: () => Promise<T>): Promise<T> {

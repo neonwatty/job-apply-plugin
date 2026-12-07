@@ -8,6 +8,13 @@ const batchIdentifier = /^qa-batch-[a-f0-9]{32}$/;
 export const reviewRevisionPattern = /^sha256:[a-f0-9]{64}$/;
 const receiptIdentifier = /^receipt:[a-f0-9]{64}$/;
 export const batchApprovalDuration = 300_000;
+export class BatchPermissionDenied extends ReplayError {
+    reason;
+    constructor(reason) {
+        super(reason === 'approval_mode_off' ? 'Submit after approval is off.' : 'synthetic batch permission is unavailable');
+        this.reason = reason;
+    }
+}
 async function present(path) {
     try {
         if (!(await lstat(path)).isFile())
@@ -119,9 +126,11 @@ export async function requireBatchPermission(batchId, runRoot, jobId, reviewRevi
     const approval = await readBatchApproval(batch);
     if (item?.jobId !== jobId || item.reviewRevision !== reviewRevision || !approval
         || (await readBatchResult(batch, item))?.status !== 'in_progress'
-        || await isBatchStopped(batch) || Date.now() >= approval.expiresAt) {
+        || Date.now() >= approval.expiresAt) {
         throw new ReplayError('synthetic batch permission is unavailable');
     }
+    if (await isBatchStopped(batch))
+        throw new BatchPermissionDenied('batch_stopped');
 }
 export async function withBatchAction(batchId, runRoot, operation) {
     const batch = await readBatch(batchId, dirname(runRoot));
