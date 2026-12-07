@@ -222,11 +222,12 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                 {trackSession.runs.map(run => {
                     const job = trackAuto?.jobs.find(entry => entry.runId === run.runId);
                     const track = trackAuto?.tracks.find(entry => entry.id === job?.trackId);
+                    const reason = job?.reason === 'review_changed' ? 'The draft or résumé changed after Review.' : job?.reason && reasons[job.reason];
                     return <li key={run.runId}>
                         <div><strong>{run.role}</strong><p>{track?.name}</p></div>
                         <div><p>{job?.status === 'review_pending' ? 'Review pending' : job?.status === 'submission_uncertain'
                             ? 'Verify submission status' : outcomeLabels[job?.status ?? ''] ?? 'Checking status'}</p>
-                            {job?.reason && reasons[job.reason] && <p>{reasons[job.reason]}</p>}
+                            {reason && <p>{reason}</p>}
                             {job?.receiptId && <details><summary>Receipt</summary><code>{job.receiptId}</code></details>}
                             <a href={run.url} target="_blank" rel="noreferrer" aria-label={`Open test form for ${run.role}`}>Open test form</a></div>
                     </li>;

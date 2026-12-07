@@ -117,6 +117,8 @@ export async function beginTrackAutoReview(form, step, finalAction, continueButt
   async function poll(observeOnly) {
     const result = await request(observeOnly ? "status" : "claim", { proof });
     if (showOutcome(result)) return;
+    // Only a current, unclaimed review can resume after a transport error.
+    if (observeOnly && !activation && result.status === "review_pending") observeOnly = false;
     if (!observeOnly && result.status === "claimed") {
       const armed = await request("activate", { proof, claimId: result.claimId });
       if (armed.status === "armed") {

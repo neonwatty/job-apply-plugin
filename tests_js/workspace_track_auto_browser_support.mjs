@@ -11,7 +11,7 @@ import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './tra
 import { assertReplayStopped, assertRetained, corruptReceipts, ordinaryQa, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
   proveTrackSettingsReadOrder, writeManualClaimPause } from './workspace_track_auto_failure_support.mjs';
 import { proveManualDeadlinesAndRetirement, writeManualClockPreload } from './workspace_track_auto_manual_lifecycle_support.mjs';
-import { proveUnusedTicketAndManualReservation } from './workspace_track_auto_ticket_support.mjs';
+import { proveClaimRecovery, proveUnusedTicketAndManualReservation } from './workspace_track_auto_ticket_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
@@ -374,10 +374,11 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
       await field(page, engineering).waitFor();
       assert.equal(await autoSwitch(page).isChecked(), true);
       assert.equal(await field(page, engineering).isChecked(), true);
-      const later = await openPrepared(page, workspace, nextJob);
+      const later = await proveClaimRecovery(lab, beforeReview => openPrepared(page, workspace, nextJob, beforeReview));
       await status(later.form, 'Fictional application submitted.');
       await rowFor(page, nextJob).getByText('Submitted', { exact: true }).waitFor();
       assert.equal(await count(later.run), 1);
+      assert.match((await workspace.request(api)).trackAuto.jobs.find(job => job.runId === later.run.runId).receiptId, /^receipt:/);
       assert.equal(await jobStatus(nextJob.id), 'applied');
       assert.equal((await workspace.request(api)).trackAuto.generation, selectedScope.generation + 1);
     } else {
@@ -487,6 +488,7 @@ export async function trackAutoCompanionBrowser(buildRoot) {
       expiredAtStopReadRequests: 0, expiredAfterClaimRequests: 0, expiredLeaseRequests: 0, dispatchedBeforeDeadlineAccepted: 1,
       retiredBeforeClaimRequests: 0, freshAfterRetirementAccepted: 1, uncertainManualAcceptancesStillHeld: 1,
       unusedTicketPortalRequests: 0, unusedTicketRestartPaused: false, reservationConflictPortalRequests: 0,
-      reservationConflictManualRequests: 0, sameTrackDraftAcceptedAfterManualRetirement: 1 };
+      reservationConflictManualRequests: 0, sameTrackDraftAcceptedAfterManualRetirement: 1,
+      firstClaimAbortedBeforeReplayRequests: 0, recoveredSameReviewAccepted: 1, changedTrackDraftRequests: 0 };
   } finally { await browser.close(); }
 }

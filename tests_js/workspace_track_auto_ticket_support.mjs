@@ -47,6 +47,29 @@ async function readTrackLedger(store, run) {
   return ledger.entries.find(entry => entry.runId === run.runId);
 }
 
+export async function proveClaimRecovery(lab, openTrack) {
+  const recovered = Promise.withResolvers(), release = Promise.withResolvers();
+  try {
+    const draft = await openTrack(async form => {
+      await form.route('**/__qa/track-auto/claim', route => route.abort(), { times: 1 });
+      await form.route('**/__qa/track-auto/status', async route => {
+        const response = await route.fetch();
+        recovered.resolve(await response.json());
+        await release.promise;
+        await route.fulfill({ response });
+      }, { times: 1 });
+    });
+    await formStatus(draft.form, 'Checking submission status.');
+    const current = await recovered.promise;
+    assert.equal(current.runId, draft.run.runId);
+    assert.equal(current.status, 'review_pending');
+    assert.equal((await portalJournal(lab, draft.run)).requests, 0);
+    return draft;
+  } finally {
+    release.resolve();
+  }
+}
+
 export async function proveUnusedTicketAndManualReservation({ buildRoot, lab, store, page, jobs, openTrack, enable, restart }) {
   const [first, next] = jobs;
   await enable();
@@ -140,6 +163,18 @@ export async function proveUnusedTicketAndManualReservation({ buildRoot, lab, st
     assert.equal((await portalJournal(lab, expired.run)).requests, 0);
     assert.equal((await readTrackLedger(store, run)).status, 'confirmed_submitted');
     assert.deepEqual(await manualAttempts(store, next.id), []);
+
+    await workspace.request(api + '/end', { mode: 'track' });
+    await page.reload();
+    const changed = await openTrack(first, async form => {
+      await form.route('**/__qa/track-auto/activate', async route => {
+        await form.getByLabel('Phone number').fill('602-555-0143');
+        await route.continue();
+      }, { times: 1 });
+    });
+    await formStatus(changed.form, 'The draft or attachment changed after Review.');
+    await outcome(page, first).getByText('The draft or résumé changed after Review.', { exact: true }).waitFor();
+    assert.equal((await portalJournal(lab, changed.run)).requests, 0);
   } finally {
     await paused?.release();
     await paused?.execute.catch(() => {});
