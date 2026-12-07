@@ -49,6 +49,10 @@ export function trackAutoPortal(runRoot, run, portal, reviewed) {
         if (!attachment || !reviewed())
             throw new ReplayError('Complete the fictional review and attach a verified résumé first.');
         const store = await open();
+        if (action === 'status' && Object.keys(row).length === 1) {
+            reply(await store.status(run));
+            return;
+        }
         if (action === 'claim' && Object.keys(row).length === 1) {
             reply(await store.claim(run, row.proof));
             return;
@@ -59,13 +63,16 @@ export function trackAutoPortal(runRoot, run, portal, reviewed) {
         let sent = false;
         const result = await store.activate(run, row.proof, reference, deadline => new Promise(resolve => {
             const ticket = randomUUID();
-            const timer = setTimeout(() => finish('uncertain'), Math.max(0, deadline - Date.now()));
+            const active = { ticket, deadline, finish, reference };
+            // An unused ticket still belongs to this replay, which has not called the portal.
+            const timer = setTimeout(() => finish(pending === active ? 'expired' : 'uncertain'), Math.max(0, deadline - Date.now()));
             function finish(result) {
                 clearTimeout(timer);
-                pending = undefined;
+                if (pending === active)
+                    pending = undefined;
                 resolve(result);
             }
-            pending = { ticket, deadline, finish, reference };
+            pending = active;
             sent = true;
             reply({ status: 'armed', ticket, deadline });
         })).catch(error => {

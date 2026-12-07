@@ -20,7 +20,7 @@ export async function verifyPortalRun(lab, run) {
   return response.json();
 }
 
-export async function standaloneFictionalReview(page, command, lab, jobId) {
+export async function standaloneFictionalReview(page, command, lab, jobId, { approve = true } = {}) {
   const run = await command('prepare', '--fixture', 'greenhouse-single-page-2026-08-v1',
     '--scenario', 'greenhouse-complete-profile', '--mode', 'submit_after_approval', '--job', jobId);
   try {
@@ -41,7 +41,7 @@ export async function standaloneFictionalReview(page, command, lab, jobId) {
     await page.getByRole('heading', { name: 'Review application', exact: true }).waitFor();
     await command('reviewed', '--run-id', run.runId);
     const { reviewRevision } = await command('submission-preview', '--run-id', run.runId);
-    await command('submission-approve', '--run-id', run.runId, '--review', reviewRevision, '--owner-confirmed');
+    if (approve) await command('submission-approve', '--run-id', run.runId, '--review', reviewRevision, '--owner-confirmed');
     return { ...run, reviewRevision };
   } catch (error) {
     await command('cleanup', '--run-id', run.runId);

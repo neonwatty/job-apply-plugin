@@ -15,7 +15,7 @@ const receiptLog = (lab, run) => join(lab, run.runId, 'store', 'auto-submit', 'r
 const corruptLog = '{"schemaVersion":1,"receiptId":"interrupted';
 const submitted = page => page.getByRole('status').filter({ hasText: 'Fictional application submitted.' }).waitFor();
 
-export { acceptance, assertRetained, corruptReceipts, manualAttempts, ordinaryQa };
+export { acceptance, assertRetained, corruptReceipts, manualAttempts, ordinaryQa, waitForFile };
 
 function ordinaryQa(buildRoot, lab, preload) {
   const env = { ...process.env, JOB_APPLY_QA_RUNS_ROOT: lab };

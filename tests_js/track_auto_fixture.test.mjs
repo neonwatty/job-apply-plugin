@@ -164,7 +164,7 @@ for (const change of ['switch off', 'scope removed', 'membership changed', 'draf
   });
 }
 
-test('an activation with no portal reply is uncertain and blocks another automatic attempt', { timeout: 30000 }, async t => {
+test('an unused browser activation ticket expires without sending or pausing another job', { timeout: 30000 }, async t => {
   const f = await fixture(t);
   await f.settings(true);
   const [run, other] = await f.begin([first, later]);
@@ -175,24 +175,26 @@ test('an activation with no portal reply is uncertain and blocks another automat
     await route.abort();
   });
   await prepare(page);
-  await shown(page, 'Verify submission status.');
+  await shown(page, 'The activation expired before sending.');
   assert.equal(activationRequests, 1);
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
+  const [expired] = (await f.load()).jobs;
+  assert.equal(expired.status, 'stopped');
+  assert.equal(expired.reason, 'activation_expired');
+  assert.equal(expired.receiptId, undefined);
+  assert.equal((await verifyPortalRun(f.root, run)).status, 'stopped');
   const waiting = await f.form(other);
   await prepare(waiting);
-  await shown(waiting, 'Verify the previous submission before continuing.');
-  await f.settings(false);
-  await f.settings(true);
+  await shown(waiting, 'Fictional application submitted.');
+  assert.equal((await portalJournal(f.root, other)).requests, 1);
   await page.reload();
   await prepare(page);
-  await shown(page, 'Verify submission status.');
+  await shown(page, 'The activation expired before sending.');
   assert.equal(activationRequests, 1);
-  const [uncertain, unopened] = (await f.load()).jobs;
-  assert.equal(uncertain.status, 'submission_uncertain');
-  assert.equal(uncertain.receiptId, undefined);
-  assert.equal(unopened.status, 'at_review');
-  assert.equal(unopened.reason, 'verify_previous');
-  await assert.rejects(f.begin([first]), /already has a Track Auto-submit run/);
-  await assert.rejects(companionLab('end', {}), /Verify submission status before ending/);
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
+  assert.equal((await f.canonicalJobs())[first].status, 'awaiting_review');
+  assert.equal((await f.canonicalJobs())[later].status, 'applied');
+  assert.deepEqual(await companionLab('end', {}), { ended: true });
 });
 
 for (const fault of ['wrong_bytes', 'unverified_upload']) {

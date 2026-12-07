@@ -8,7 +8,10 @@ const reasons = {
   review_changed: "The draft or attachment changed after Review.",
   duplicate: "This job already has an application.",
   verify_previous: "Verify the previous submission before continuing.",
+  manual_in_progress: "Waiting for the manual submission check.",
+  verify_manual_submission: "Verify the manual submission before continuing.",
   claim_expired: "The internal claim expired.",
+  activation_expired: "The activation expired before sending. No application was submitted.",
   claim_unavailable: "The internal claim is no longer available.",
 };
 
@@ -82,45 +85,54 @@ export async function beginTrackAutoReview(form, step, finalAction, continueButt
         && value.every((entry, offset) => entry === before.value[offset]);
     });
   };
-  async function poll() {
-    const result = await request("claim", { proof });
+  function showOutcome(result) {
     if (result.status === "confirmed_submitted") {
       notice.textContent = "Fictional application submitted.";
-      return;
+      return true;
     }
     if (result.status === "submission_uncertain") {
       notice.textContent = "Verify submission status.";
-      return;
+      return true;
     }
     if (result.reason) notice.textContent = reasons[result.reason] ?? "Waiting for Track Auto-submit.";
-    if (result.status === "stopped") return;
-    if (result.status === "claimed") {
-      const armed = await request("activate", { proof, claimId: result.claimId });
-      if (armed.status !== "armed") {
-        notice.textContent = reasons[armed.reason] ?? "Auto-submit stopped.";
-        return;
-      }
-      if (Date.now() >= armed.deadline) throw new Error("The fictional claim expired");
-      let matches = false;
-      try { matches = unchanged(); } catch { /* A missing control also invalidates the draft. */ }
-      if (!matches) {
-        await request("finish", { ticket: armed.ticket, result: "changed" });
-        notice.textContent = reasons.review_changed;
-        return;
-      }
-      permit = armed;
-      button.disabled = false;
-      button.click();
-      button.disabled = true;
-      if (!activation) throw new Error("The fictional action did not activate");
-      await activation;
-    }
-    if (form.isConnected) setTimeout(run, 400);
+    return result.status === "stopped";
   }
-  function run() {
-    void poll().catch(() => {
+
+  async function activate(armed) {
+    if (Date.now() >= armed.deadline) throw new Error("The fictional claim expired");
+    let matches = false;
+    try { matches = unchanged(); } catch { /* A missing control also invalidates the draft. */ }
+    if (!matches) {
+      await request("finish", { ticket: armed.ticket, result: "changed" });
+      return;
+    }
+    permit = armed;
+    button.disabled = false;
+    button.click();
+    button.disabled = true;
+    if (!activation) throw new Error("The fictional action did not activate");
+    await activation;
+  }
+
+  async function poll(observeOnly) {
+    const result = await request(observeOnly ? "status" : "claim", { proof });
+    if (showOutcome(result)) return;
+    if (!observeOnly && result.status === "claimed") {
+      const armed = await request("activate", { proof, claimId: result.claimId });
+      if (armed.status === "armed") {
+        observeOnly = true;
+        await activate(armed);
+      } else if (showOutcome(armed)) {
+        return;
+      }
+    }
+    if (form.isConnected) setTimeout(() => run(observeOnly), 400);
+  }
+  function run(observeOnly = false) {
+    void poll(observeOnly).catch(() => {
       button.disabled = true;
-      notice.textContent = "Verify submission status.";
+      notice.textContent = "Checking submission status.";
+      if (form.isConnected) setTimeout(() => run(true), 400);
     });
   }
   setTimeout(run, 0);

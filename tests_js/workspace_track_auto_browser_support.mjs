@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -10,13 +8,13 @@ import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';
-import { assertReplayStopped, assertRetained, corruptReceipts, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
+import { assertReplayStopped, assertRetained, corruptReceipts, ordinaryQa, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
   proveTrackSettingsReadOrder, writeManualClaimPause } from './workspace_track_auto_failure_support.mjs';
 import { proveManualDeadlinesAndRetirement, writeManualClockPreload } from './workspace_track_auto_manual_lifecycle_support.mjs';
+import { proveUnusedTicketAndManualReservation } from './workspace_track_auto_ticket_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
-const execute = promisify(execFile);
 const api = '/api/submission-lab';
 const firstJob = { id: 'greenhouse-demo', role: 'Synthetic Greenhouse application' };
 const manualJob = { id: 'sample-forward-deployed-engineer', role: 'Forward Deployed Engineer' };
@@ -152,7 +150,7 @@ async function editNotesAndPriority(page) {
 
 async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false,
   retainedUncertain = false, standaloneBoundary = false, scopeRace = false, receiptFailure = false, settingsRace = false,
-  cleanupOrder = false, revokeManual = false, manualDeadlines = false } = {}) {
+  cleanupOrder = false, revokeManual = false, manualDeadlines = false, ticketAndReservation = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -171,6 +169,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     assert.notEqual(workspace.pid, previous.pid);
     await page.goto(workspace.url);
     await clickCompanionNav(page, 'Settings');
+    return workspace;
   }
   try {
     await mkdir(lab, { mode: 0o700 });
@@ -195,6 +194,12 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
 
+    if (ticketAndReservation) {
+      await proveUnusedTicketAndManualReservation({ buildRoot, lab, store, page, jobs: [firstJob, nextJob], restart,
+        enable: () => saveSetting(page, () => autoSwitch(page).click()),
+        openTrack: (job, route) => openPrepared(page, workspace, job, route) });
+      return;
+    }
     if (cleanupOrder) {
       await proveManualCleanupOrder({ buildRoot, lab, store, page, jobs: [firstJob, nextJob] });
       return;
@@ -232,25 +237,18 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
       return;
     }
     if (manualFirst || retainedUncertain || standaloneBoundary) {
-      const qaEnv = { ...process.env, JOB_APPLY_QA_RUNS_ROOT: lab };
-      delete qaEnv.JOB_APPLY_QA_TRACK_STORE;
-      delete qaEnv.JOB_APPLY_STORE_DIR;
-      const ordinaryQa = async (...args) => {
-        const result = await execute(process.execPath, [join(buildRoot, 'runtime/cli/native-qa-replay.js'), ...args],
-          { cwd: buildRoot, env: qaEnv, timeout: 25000 });
-        return JSON.parse(result.stdout);
-      };
+      const qa = ordinaryQa(buildRoot, lab);
       if (standaloneBoundary) {
         const form = await context.newPage();
-        const manual = await standaloneFictionalReview(form, ordinaryQa, lab, firstJob.id);
+        const manual = await standaloneFictionalReview(form, qa, lab, firstJob.id);
         try {
-          const result = await ordinaryQa('submission-submit', '--run-id', manual.runId, '--review', manual.reviewRevision);
+          const result = await qa('submission-submit', '--run-id', manual.runId, '--review', manual.reviewRevision);
           assert.equal(result.status, 'confirmed_submitted');
           assert.ok(JSON.parse(await readFile(join(lab, manual.runId, 'synthetic-portal-acceptance.json'), 'utf8')).claimId);
           assert.equal((await readdir(lab)).filter(name => name.startsWith('qa-batch-')).length, 0);
         } finally {
           await form.close();
-          await ordinaryQa('cleanup', '--run-id', manual.runId);
+          await qa('cleanup', '--run-id', manual.runId);
         }
         assert.equal((await lstat(join(lab, manual.runId, 'synthetic-portal-acceptance.json'))).size, 0);
       } else {
@@ -262,7 +260,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
           await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submission uncertain').waitFor();
           const signed = await readFile(acceptance);
           assert.ok(JSON.parse(signed).claimId);
-          await ordinaryQa('cleanup', '--run-id', run.runId);
+          await qa('cleanup', '--run-id', run.runId);
           await assertRetained(lab, run, signed);
           await assert.rejects(lstat(join(lab, preview.batchId, run.runId + '.retired.json')), { code: 'ENOENT' });
           assert.equal((await workspace.request(api)).report.jobs[0].status, 'submission_uncertain');
@@ -296,14 +294,14 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
         await restart();
         assert.equal((await workspace.request(api)).trackSession, null);
         const form = await context.newPage();
-        const alternate = await standaloneFictionalReview(form, ordinaryQa, lab, nextJob.id);
+        const alternate = await standaloneFictionalReview(form, qa, lab, nextJob.id);
         try {
-          const result = await ordinaryQa('submission-submit', '--run-id', alternate.runId, '--review', alternate.reviewRevision);
+          const result = await qa('submission-submit', '--run-id', alternate.runId, '--review', alternate.reviewRevision);
           assert.deepEqual(result, { status: 'blocked', reason: 'track_application_exists' });
           await assert.rejects(lstat(join(lab, alternate.runId, 'synthetic-portal-acceptance.json')), { code: 'ENOENT' });
         } finally {
           await form.close();
-          await ordinaryQa('cleanup', '--run-id', alternate.runId);
+          await qa('cleanup', '--run-id', alternate.runId);
         }
       }
       return;
@@ -470,6 +468,7 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser, { cleanupOrder: true });
     await runScenario(buildRoot, browser, { revokeManual: true });
     await runScenario(buildRoot, browser, { manualDeadlines: true });
+    await runScenario(buildRoot, browser, { ticketAndReservation: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
@@ -486,6 +485,8 @@ export async function trackAutoCompanionBrowser(buildRoot) {
       deniedReportRoundTrip: true, cleanupWinnerRequests: 0, sendWinnerRequests: 1, queuedReplayStopped: true,
       postClaimStopRequests: 0, postClaimOffRequests: 0, revokedJobsAcceptedInFreshManualRuns: 2,
       expiredAtStopReadRequests: 0, expiredAfterClaimRequests: 0, expiredLeaseRequests: 0, dispatchedBeforeDeadlineAccepted: 1,
-      retiredBeforeClaimRequests: 0, freshAfterRetirementAccepted: 1, uncertainManualAcceptancesStillHeld: 1 };
+      retiredBeforeClaimRequests: 0, freshAfterRetirementAccepted: 1, uncertainManualAcceptancesStillHeld: 1,
+      unusedTicketPortalRequests: 0, unusedTicketRestartPaused: false, reservationConflictPortalRequests: 0,
+      reservationConflictManualRequests: 0, sameTrackDraftAcceptedAfterManualRetirement: 1 };
   } finally { await browser.close(); }
 }

@@ -15,8 +15,11 @@ const reasons: Record<string, string> = {
     unselected_track: 'This Job Track is outside the selected scope.',
     fresh_consent_required: 'Fresh consent is required.',
     verify_previous: 'Verify the previous submission before continuing.',
+    manual_in_progress: 'Waiting for the manual submission check.',
+    verify_manual_submission: 'Verify the manual submission before continuing.',
     scope_changed: 'The Auto-submit setting, Job Track, or job changed.',
     claim_expired: 'The internal claim expired.',
+    activation_expired: 'The activation expired before sending. No application was submitted.',
 };
 
 function Preview({ preview }: { preview: LabPreview }) {

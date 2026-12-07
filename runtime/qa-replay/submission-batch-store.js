@@ -171,20 +171,26 @@ export async function recordUnactivatedBatchRetirement(lab, runId, jobId) {
     }
 }
 /** Manual outcomes survive End. An unresolved send fences only its own fictional job. */
-export async function hasManualSubmission(lab, jobIds, exceptRun) {
+export async function manualSubmissionState(lab, jobIds, exceptRun) {
+    let pending = null;
     for await (const batch of labBatches(lab)) {
         for (const item of batch.items) {
             if (item.runId === exceptRun || !jobIds.includes(item.jobId))
                 continue;
             const result = await readBatchResult(batch, item);
             if (result?.status === 'confirmed_submitted')
-                return true;
+                return result.status;
             if ((result?.status === 'submission_uncertain' || result?.status === 'in_progress')
-                && !await retiredBeforeActivation(batch, item))
-                return true;
+                && !await retiredBeforeActivation(batch, item)) {
+                if (result.status === 'submission_uncertain' || !pending)
+                    pending = result.status;
+            }
         }
     }
-    return false;
+    return pending;
+}
+export async function hasManualSubmission(lab, jobIds, exceptRun) {
+    return Boolean(await manualSubmissionState(lab, jobIds, exceptRun));
 }
 export async function requireNoManualSubmission(lab, jobIds) {
     if (await hasManualSubmission(lab, jobIds))

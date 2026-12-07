@@ -11,7 +11,7 @@ import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js
 import { JobsService } from '../workspace-core/jobs.js';
 import { readJson, ReplayError } from './contracts.js';
 import { requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
-import { hasManualSubmission, requireNoManualSubmission } from './submission-batch-store.js';
+import { hasManualSubmission, manualSubmissionState, requireNoManualSubmission } from './submission-batch-store.js';
 import { boundTrackStore } from './track-auto-binding.js';
 import { submissionJob } from './submission-jobs.js';
 const key = 'fixture-track-auto';
@@ -147,7 +147,14 @@ function waitingReason(state, entry, trackId) {
     return null;
 }
 const neverSent = (entry, published) => !published.has(entry.runId) && (entry.status === 'review_pending'
-    || (entry.status === 'stopped' && ['session_ended', 'claim_expired', 'scope_changed', 'review_changed'].includes(entry.reason ?? '')));
+    || (entry.status === 'stopped' && ['session_ended', 'claim_expired', 'activation_expired', 'scope_changed', 'review_changed'].includes(entry.reason ?? '')));
+function manualWait(status) {
+    if (status === 'in_progress')
+        return 'manual_in_progress';
+    if (status === 'submission_uncertain')
+        return 'verify_manual_submission';
+    return null;
+}
 const publicEntry = ({ jobId, runId, status, reason, receiptId }) => ({ jobId, runId, status: status === 'armed' ? 'claimed' : status, ...(reason ? { reason } : {}), ...(receiptId ? { receiptId } : {}) });
 class TrackAutoStore {
     repo;
@@ -183,15 +190,26 @@ class TrackAutoStore {
     view() {
         return this.run(async (tx, state) => {
             const tracks = availableTracks(tx);
+            const jobs = await Promise.all(state.entries.map(async (entry) => {
+                const current = scope(tx, entry);
+                const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
+                const reason = ready ? waitingReason(state, entry, current.trackId) ?? manualWait(await this.manualStatus(state, entry.jobId)) : null;
+                return { ...publicEntry(entry), trackId: current?.trackId ?? null,
+                    ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
+            }));
             return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
-                generation: state.generation, tracks, jobs: state.entries.map(entry => {
-                    const current = scope(tx, entry);
-                    const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
-                    const reason = ready ? waitingReason(state, entry, current.trackId) : null;
-                    return { ...publicEntry(entry), trackId: current?.trackId ?? null,
-                        ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
-                }) };
+                generation: state.generation, tracks, jobs };
         });
+    }
+    status(run) {
+        return this.run(async (_tx, state) => publicEntry(matchRun(state, run)));
+    }
+    async manualStatus(state, jobId) {
+        const attempt = state.manualAttempts?.find(item => item.jobId === jobId);
+        if (attempt?.receiptId)
+            return 'confirmed_submitted';
+        const batch = await manualSubmissionState(dirname(this.sessionPath), [jobId]);
+        return attempt && batch !== 'confirmed_submitted' ? 'submission_uncertain' : batch;
     }
     settings(enabled, trackIds, expectedGeneration) {
         return this.run(async (tx, state) => {
@@ -358,9 +376,9 @@ class TrackAutoStore {
             const current = scope(tx, entry);
             if (!current)
                 return { status: 'waiting', reason: 'ineligible_track' };
+            const manual = await this.manualStatus(state, run.jobId);
             if (!['saved', 'awaiting_review'].includes(string(get(current.job, 'status')) ?? '') ||
-                alreadySubmitted(tx, run.jobId) || state.manualAttempts?.some(attempt => attempt.jobId === run.jobId)
-                || await hasManualSubmission(dirname(this.sessionPath), [run.jobId])) {
+                alreadySubmitted(tx, run.jobId) || manual === 'confirmed_submitted') {
                 entry.status = 'stopped';
                 entry.reason = 'duplicate';
                 await this.ledger.write(key, state);
@@ -368,7 +386,7 @@ class TrackAutoStore {
             }
             if (string(get(current.job, 'status')) === 'saved')
                 await updateStatus(tx, current.job, 'awaiting_review');
-            const reason = waitingReason(state, entry, current.trackId);
+            const reason = waitingReason(state, entry, current.trackId) ?? manualWait(manual);
             if (reason)
                 return { status: reason === 'fresh_consent_required' ? 'stopped' : 'waiting', reason };
             requireJobUnclaimed(tx.coordinator, run.jobId);
@@ -390,15 +408,21 @@ class TrackAutoStore {
             const authorized = state.enabled && state.generation === claim.generation && current
                 && state.trackIds.includes(current.trackId) && current.trackId === claim.trackId && current.trackRevision === claim.trackRevision
                 && string(get(current.job, 'status')) === 'awaiting_review' && String(int(get(current.job, 'revision'))) === claim.jobRevision
-                && !requiresFreshConsent(run.jobId) && !alreadySubmitted(tx, run.jobId)
-                && !state.manualAttempts?.some(attempt => attempt.jobId === run.jobId)
-                && !await hasManualSubmission(dirname(this.sessionPath), [run.jobId]);
-            if (!authorized) {
+                && !requiresFreshConsent(run.jobId) && !alreadySubmitted(tx, run.jobId);
+            const manual = authorized ? await this.manualStatus(state, run.jobId) : null;
+            if (!authorized || manual === 'confirmed_submitted') {
                 entry.status = 'stopped';
                 entry.reason = 'scope_changed';
                 delete entry.claim;
                 await this.ledger.write(key, state);
                 return publicEntry(entry);
+            }
+            const waiting = manualWait(manual);
+            if (waiting) {
+                entry.status = 'review_pending';
+                delete entry.claim;
+                await this.ledger.write(key, state);
+                return { status: 'waiting', reason: waiting };
             }
             requireJobUnclaimed(tx.coordinator, run.jobId);
             claim.deadline = Math.min(claim.deadline, Date.now() + 4_000);
@@ -407,16 +431,18 @@ class TrackAutoStore {
             entry.receiptAuthority = receiptAuthority(current.job);
             await this.ledger.write(key, state);
             // Serialize the final activation with policy, Track and job changes under the canonical Store lock.
-            const outcome = Date.now() < claim.deadline ? await dispatch(claim.deadline).catch(() => 'uncertain') : 'changed';
+            const outcome = Date.now() < claim.deadline ? await dispatch(claim.deadline).catch(() => 'uncertain') : 'expired';
             delete entry.claim;
-            entry.receiptRevision = claim.jobRevision;
+            if (outcome !== 'changed' && outcome !== 'expired')
+                entry.receiptRevision = claim.jobRevision;
             if (typeof outcome === 'object') {
                 this.confirm(entry, outcome.confirmation);
             }
-            else if (outcome === 'changed') {
+            else if (outcome === 'changed' || outcome === 'expired') {
                 entry.status = 'stopped';
-                entry.reason = 'review_changed';
+                entry.reason = outcome === 'expired' ? 'activation_expired' : 'review_changed';
                 delete entry.portal;
+                delete entry.receiptAuthority;
             }
             else {
                 entry.status = 'submission_uncertain';
