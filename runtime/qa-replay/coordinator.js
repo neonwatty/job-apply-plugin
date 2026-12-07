@@ -8,6 +8,8 @@ import { submissionStatus } from './approved-submission.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submissionFixture, submissionFixturesRoot, submissionInputs, runsRoot, submissionMode, submissionScenario, submissionScenariosRoot, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
+import { awaitTrackProcesses, initializeTrackProcesses } from './track-auto-lifetime.js';
+import { openTrackAutoStore } from './track-auto-store.js';
 import { evaluateRun } from './oracle.js';
 import { identity, request, serverState, shutdown, startServer } from './server-client.js';
 const repositoryRoot = resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -211,10 +213,12 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
         const shutdownToken = randomBytes(32).toString('hex'), routeToken = randomBytes(32).toString('hex');
         if (isolatedFixture)
             await submissionInputs(runRoot, fixture);
+        if (trackAuto)
+            await initializeTrackProcesses(runRoot);
         const startup = await startServer(join(runRoot, 'fixture.json'), 'synthetic-resume.pdf', shutdownToken, mode === submissionMode ? mode : undefined, jobId, companion, trackAuto);
         state = { fixtureId, scenarioId, url: startup.url, storeRoot, fixturePath: join(runRoot, 'fixture.json'), routeToken, shutdownToken,
             lifecycleNonce: randomBytes(32).toString('hex'), createdAt: new Date().toISOString(),
-            ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}) };
+            ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}), ...(trackAuto ? { trackAuto: true } : {}) };
         if (startup.fixtureId !== fixtureId)
             throw new ReplayError('fixture server startup failed');
         await atomicJson(join(runRoot, 'run.json'), state);
@@ -226,6 +230,8 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
     catch (error) {
         if (state)
             await shutdown(state, false);
+        if (trackAuto)
+            await awaitTrackProcesses(runRoot);
         await rm(runRoot, { recursive: true, force: true });
         throw error;
     }
@@ -333,6 +339,8 @@ export async function submissionCommand(runId, action, reviewRevision, batchId) 
 }
 export async function evaluate(runId) {
     const { root, state, fixture } = await loaded(runId);
+    if (await isTrackRun(root, state))
+        throw new ReplayError('Use the Submission Lab to check Track Auto-submit outcomes.');
     const inspect = () => finishEvaluation(root, state, fixture);
     return state.mode === submissionMode ? withSubmissionLifecycle(root, inspect) : inspect();
 }
@@ -397,10 +405,17 @@ export async function cleanup(runId) {
     }
     catch { /* An active run has no tombstone. */ }
     const { root, state, fixture } = await loaded(runId);
-    const retire = () => retireRun(runId, root, state, fixture);
+    const track = await isTrackRun(root, state);
+    if (track)
+        await (await openTrackAutoStore(dirname(root))).retire([runId]);
+    const retire = () => retireRun(runId, root, state, fixture, track);
     return state.mode === submissionMode ? withSubmissionLifecycle(root, retire) : retire();
 }
-async function retireRun(runId, root, state, fixture) {
+async function isTrackRun(root, state) {
+    // Earlier disposable labs recorded an accepted upload before arming without a run marker.
+    return state.trackAuto === true || await exists(join(root, 'track-portal-journal.json'));
+}
+async function retireRun(runId, root, state, fixture, track) {
     let cleanupState = 'abandoned', reportRetained = false, report = null;
     if (await exists(join(root, 'completed.json'))) {
         const marker = await readJson(join(root, 'completed.json'), 'invalid run state');
@@ -414,6 +429,8 @@ async function retireRun(runId, root, state, fixture) {
     }
     else {
         await shutdown(state, false);
+        if (track)
+            await awaitTrackProcesses(root);
         await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
     }
     const fields = { runId, state: cleanupState, reportRetained, lifecycleNonce: state.lifecycleNonce, fixtureId: state.fixtureId, scenarioId: state.scenarioId,

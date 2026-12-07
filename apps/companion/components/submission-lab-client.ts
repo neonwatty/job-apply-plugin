@@ -15,7 +15,7 @@ export type LabReport = {
     status: 'awaiting_approval' | 'approved' | 'finished' | 'stopped' | 'expired';
     jobs: (LabJob & { runId: string; status: string; reason?: string; receiptId?: string })[];
 };
-export type LabState = { approvalEnabled: boolean; jobs: LabJob[]; session: LabSession | null; report: LabReport | null; trackAuto: TrackAutoState };
+export type LabState = { approvalEnabled: boolean; jobs: LabJob[]; manualSession: LabSession | null; trackSession: LabSession | null; report: LabReport | null; trackAuto: TrackAutoState };
 
 export function createSubmissionLabClient(token: string) {
     async function request<T>(action?: string, body: object = {}, signal?: AbortSignal): Promise<T> {
@@ -43,6 +43,6 @@ export function createSubmissionLabClient(token: string) {
         approve: ({ batchId, batchRevision }: LabPreview) => request('approve', { batchId, batchRevision, ownerConfirmed: true }),
         execute: (batchId: string) => request<LabReport>('execute', { batchId }),
         stop: (batchId: string) => request<LabReport>('stop', { batchId }),
-        end: () => request('end'),
+        end: (mode: 'manual' | 'track') => request('end', { mode }),
     };
 }

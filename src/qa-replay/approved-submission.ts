@@ -9,6 +9,7 @@ import { canonical, readJson, ReplayError, type Fixture } from './contracts.js';
 import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs,
   submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
+import { openTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
 import { submissionJob } from './submission-jobs.js';
 
 export const submissionActions = ['preview', 'approve', 'submit', 'cancel', 'batch-submit'] as const;
@@ -165,6 +166,22 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
     };
   }
 
+  async function withManualScope(operation: () => Promise<void>) {
+    const lab = dirname(root);
+    if (process.env.JOB_APPLY_QA_TRACK_STORE || await fileExists(join(lab, 'track-auto-store')))
+      return (await openTrackAutoStore(lab)).withManualScope([job.jobId], operation);
+    // Ordinary QA callers may point at a bound lab without inheriting the Store setting.
+    const path = join(lab, 'lab-session.json');
+    if (await fileExists(path)) {
+      const session = await readJson(path, 'The Track lab session is unavailable.') as {
+        trackAuto?: boolean; runs: { jobId: string }[];
+      };
+      if (session.trackAuto && session.runs.some(run => run.jobId === job.jobId))
+        throw new TrackManualConflict();
+    }
+    await operation();
+  }
+
   async function ownerAction(action: Action, input: unknown): Promise<Record<string, unknown>> {
     if (await fileExists(join(root, 'completed.json')) || await fileExists(join(root, 'abandoned.json'))) {
       throw new ReplayError('run is terminal');
@@ -228,6 +245,12 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
 
     const status = await submissionStatus(root, ownerToken, scopedRevision);
     if (status.status !== 'approved') return status;
+    try { await withManualScope(async () => {}); }
+    catch (error) {
+      if (error instanceof TrackManualConflict) return { status: 'blocked', reason: 'track_application_exists' };
+      throw error;
+    }
+
     const observed = { ...rule, resumeRevision: current.resumeRevision, answerRevisions: [] };
     const lease = await policy.authorize(observed);
     if (lease.mode !== 'auto_submit' || lease.attempt !== 1) return { status: 'blocked', reason: lease.reason };
@@ -239,7 +262,8 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
           throw new ReplayError('synthetic review or lease changed before activation');
         }
         await checkBatch?.();
-        await acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
+        const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
+        await withManualScope(accept);
       });
     } catch {
       const recovered = await submissionStatus(root, ownerToken, scopedRevision);

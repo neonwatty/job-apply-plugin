@@ -420,6 +420,10 @@ function renderStep(fixture, stepId) {
           const { beginTrackAutoReview } = await import("./track-auto.js");
           // Continue awaits fixture events. Check the live controls before capturing Review.
           if (!validateStep(step)) return;
+          if (step.controls.some(control => control.role === "file" && control.kind !== "resume.file" && controlHasValue(control))) {
+            infrastructureError.textContent = "Track Auto-submit supports only the résumé. Remove the additional attachment to continue.";
+            return;
+          }
           const reviewed = await beginTrackAutoReview(form, step, nextStep.finalAction, button, expectedResumeFilename,
             () => recordEvent("reviewed", "", nextStep.id));
           if (reviewed) heading.textContent = nextStep.title;

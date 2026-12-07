@@ -7,6 +7,7 @@ import { fromJSON } from '../contracts/workspace/values.js';
 import { atomicWritePointJson } from '../store/point-persistence.js';
 import { ReplayError } from './contracts.js';
 import { browserResumeFilename, requireSubmissionRun, submissionScenario, submissionScenariosRoot } from './submission-boundary.js';
+import { withTrackProcess } from './track-auto-lifetime.js';
 import { submissionJob } from './submission-jobs.js';
 
 export const portalNonce = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -31,7 +32,7 @@ async function packet(request: IncomingMessage): Promise<Record<string, unknown>
   return value;
 }
 
-async function serve(runRoot: string, jobId: string, runId: string, key: string, fault?: Fault) {
+async function serve(runRoot: string, jobId: string, runId: string, key: string, fault: Fault | undefined, owner: AbortSignal) {
   await requireSubmissionRun(runRoot);
   submissionJob(jobId);
   if (join(runRoot, '..', runId) !== runRoot || !/^[a-f0-9]{64}$/.test(key)) throw new ReplayError('Invalid synthetic portal identity.');
@@ -91,18 +92,28 @@ async function serve(runRoot: string, jobId: string, runId: string, key: string,
       return json(404, {});
     }).catch(() => { if (!response.headersSent) json(400, {}); });
   });
-  server.listen(0, '127.0.0.1', () => {
-    const port = (server.address() as { port: number }).port;
-    process.send?.(port);
+  await new Promise<void>((resolve, reject) => {
+    const stop = () => { server.close(); server.closeAllConnections(); };
+    server.once('error', reject);
+    server.once('close', resolve);
+    server.listen(0, '127.0.0.1', () => {
+      const port = (server.address() as { port: number }).port;
+      owner.addEventListener('abort', stop, { once: true });
+      process.once('disconnect', stop);
+      if (owner.aborted || !process.connected) stop();
+      else process.send?.(port);
+    });
   });
-  process.once('disconnect', () => server.closeAllConnections());
-  process.once('disconnect', () => server.close());
+  await pending;
+
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [root, jobId, runId] = process.argv.slice(2);
   const fault = process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT;
   if (!root || !jobId || !runId || (fault && !['drop_reply', 'unrelated_reply', 'unverified_upload'].includes(fault))) process.exit(2);
-  void serve(root, jobId, runId, process.env.JOB_APPLY_QA_PORTAL_KEY ?? '', (fault || undefined) as Fault | undefined)
+  void withTrackProcess(root, 'portal', owner =>
+    serve(root, jobId, runId, process.env.JOB_APPLY_QA_PORTAL_KEY ?? '', (fault || undefined) as Fault | undefined, owner))
+    .then(() => { if (process.connected) process.disconnect(); })
     .catch(() => process.exit(2));
 }

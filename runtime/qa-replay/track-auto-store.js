@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { requireJobUnclaimed } from '../contracts/workspace/claims.js';
-import { validateJob } from '../contracts/workspace/jobs.js';
-import { fromJSON, get, int, integer, object, set, string, text } from '../contracts/workspace/values.js';
+import { canonicalJson } from '../contracts/workspace/canonical-json.js';
+import { emptyObject, validateJob } from '../contracts/workspace/jobs.js';
+import { fromJSON, get, int, integer, keys, object, set, string, text } from '../contracts/workspace/values.js';
 import { initializeJobsFixture, NativeJobsRepository } from '../store/native-jobs.js';
 import { nativeFixtureMarker, nativeFixtureMarkerName } from '../store/native-store-layout.js';
 import { NativeLiveSubmissionLedger } from '../store/native-live-submission-ledger.js';
@@ -15,6 +16,9 @@ import { submissionJob } from './submission-jobs.js';
 const key = 'fixture-track-auto';
 const nowText = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const fixtureTracks = ['Fictional Engineering', 'Fictional Field Engineering'];
+export class TrackManualConflict extends ReplayError {
+    constructor() { super('A selected job already has a Track Auto-submit application.'); }
+}
 export function requiresFreshConsent(jobId) {
     return jobId === 'sample-forward-deployed-engineer';
 }
@@ -70,6 +74,38 @@ function stageStatus(tx, job, status) {
 async function updateStatus(tx, job, status) {
     stageStatus(tx, job, status);
     await tx.saveJobs(tx.jobs);
+}
+// The normal editor serializes absent optional inputs as empty strings or null.
+function receiptAuthority(job) {
+    const binding = emptyObject();
+    const blankInputs = ['location', 'workplaceType', 'employmentType', 'compensation', 'description']
+        .filter(field => get(job, field) === null || string(get(job, field)) === '');
+    if (get(job, 'resumeId') === null)
+        blankInputs.push('resumeId');
+    const safeEdits = ['notes', 'priority', ...blankInputs];
+    for (const field of keys(job)) {
+        if (['revision', 'updatedAt', ...safeEdits].includes(field))
+            continue;
+        const value = get(job, field);
+        if (field === 'provenance' && value !== null) {
+            const source = object(value, 'job provenance'), material = emptyObject();
+            for (const key of keys(source))
+                if (!safeEdits.some(field => key === '/' + field))
+                    set(material, key, get(source, key));
+            set(binding, field, material);
+        }
+        else
+            set(binding, field, value);
+    }
+    return revision(canonicalJson(binding));
+}
+async function applyReceipt(tx, entry) {
+    const job = jobRecord(tx, entry.jobId);
+    if (job && get(job, 'deletedAt') === null && string(get(job, 'url')) === entry.origin + '/'
+        && string(get(job, 'status')) === 'awaiting_review'
+        && (entry.receiptAuthority ? receiptAuthority(job) === entry.receiptAuthority
+            : String(int(get(job, 'revision'))) === entry.receiptRevision))
+        await updateStatus(tx, job, 'applied');
 }
 function matchRun(state, run) {
     const entry = state.entries.find(row => row.jobId === run.jobId && row.runId === run.runId && row.origin === run.origin);
@@ -134,10 +170,8 @@ class TrackAutoStore {
                     delete entry.claim;
                     await this.ledger.write(key, state);
                 }
-                const job = entry.status === 'confirmed_submitted' ? jobRecord(tx, entry.jobId) : null;
-                if (job && get(job, 'deletedAt') === null && string(get(job, 'url')) === entry.origin + '/'
-                    && string(get(job, 'status')) === 'awaiting_review' && String(int(get(job, 'revision'))) === entry.receiptRevision)
-                    await updateStatus(tx, job, 'applied');
+                if (entry.status === 'confirmed_submitted')
+                    await applyReceipt(tx, entry);
             }
             return operation(tx, state);
         });
@@ -225,6 +259,22 @@ class TrackAutoStore {
             await publish();
         });
     }
+    withManualScope(jobIds, operation) {
+        return this.run(async (_tx, state) => {
+            const active = await lstat(this.sessionPath).then(() => true, error => {
+                if (error.code === 'ENOENT')
+                    return false;
+                throw error;
+            });
+            const session = active ? await readJson(this.sessionPath, 'The Track lab session is unavailable.') : null;
+            const activeRuns = new Set(session?.trackAuto ? session.runs.map(run => run.runId) : []);
+            if (state.entries.some(entry => jobIds.includes(entry.jobId)
+                && (activeRuns.has(entry.runId) || entry.status === 'armed' || entry.status === 'claimed'
+                    || entry.status === 'submission_uncertain' || entry.status === 'confirmed_submitted')))
+                throw new TrackManualConflict();
+            return operation();
+        });
+    }
     retire(runIds) {
         return this.run(async (_tx, state) => {
             const retiring = state.entries.filter(entry => runIds.includes(entry.runId));
@@ -296,6 +346,7 @@ class TrackAutoStore {
             claim.deadline = Math.min(claim.deadline, Date.now() + 4_000);
             entry.status = 'armed';
             entry.portal = portal;
+            entry.receiptAuthority = receiptAuthority(current.job);
             await this.ledger.write(key, state);
             // Serialize the final activation with policy, Track and job changes under the canonical Store lock.
             const outcome = Date.now() < claim.deadline ? await dispatch(claim.deadline).catch(() => 'uncertain') : 'changed';
@@ -314,7 +365,7 @@ class TrackAutoStore {
             }
             await this.ledger.write(key, state);
             if (typeof outcome === 'object')
-                await updateStatus(tx, current.job, 'applied');
+                await applyReceipt(tx, entry);
             return publicEntry(entry);
         });
     }
@@ -333,10 +384,7 @@ class TrackAutoStore {
                 return publicEntry(entry);
             this.confirm(entry, confirmation);
             await this.ledger.write(key, state);
-            const job = jobRecord(tx, entry.jobId);
-            if (job && get(job, 'deletedAt') === null && string(get(job, 'url')) === entry.origin + '/'
-                && string(get(job, 'status')) === 'awaiting_review' && String(int(get(job, 'revision'))) === entry.receiptRevision)
-                await updateStatus(tx, job, 'applied');
+            await applyReceipt(tx, entry);
             return publicEntry(entry);
         });
     }

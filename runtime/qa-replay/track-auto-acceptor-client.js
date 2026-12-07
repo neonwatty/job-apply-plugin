@@ -7,6 +7,7 @@ export async function startTrackAcceptor(runRoot, run) {
     const child = fork(fileURLToPath(new URL('./track-auto-acceptor.js', import.meta.url)), [runRoot, run.jobId, run.runId], {
         stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: { ...process.env, JOB_APPLY_QA_PORTAL_KEY: key },
     });
+    const exited = new Promise(resolve => { child.once('exit', () => resolve()); child.once('error', () => resolve()); });
     const port = await new Promise((resolve, reject) => {
         const timeout = setTimeout(() => { child.kill(); fail(); }, 4000);
         function fail() { clearTimeout(timeout); reject(new ReplayError('Fictional Greenhouse portal is unavailable.')); }
@@ -23,8 +24,8 @@ export async function startTrackAcceptor(runRoot, run) {
         });
     });
     return {
-        close: () => { if (child.connected)
-            child.disconnect(); },
+        close: async () => { if (child.connected)
+            child.disconnect(); await exited; },
         async request(action, fields, timeout = 2000) {
             const result = await fetch(`http://127.0.0.1:${port}/${action}`, {
                 method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeout),

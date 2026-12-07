@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, open, readFile, realpath, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import { companionLab } from '../runtime/qa-replay/companion-lab.js';
-import { cleanup } from '../runtime/qa-replay/coordinator.js';
+import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
+import { cleanup, evaluate, prepare as prepareRun, transition } from '../runtime/qa-replay/coordinator.js';
 import { openTrackAutoStore } from '../runtime/qa-replay/track-auto-store.js';
-import { submissionLockProvider } from '../runtime/qa-replay/submission-boundary.js';
+import { approveSubmissionBatch, executeSubmissionBatch, previewSubmissionBatch } from '../runtime/qa-replay/submission-batch.js';
+import { submissionFixture, submissionLockProvider, submissionMode, submissionScenario } from '../runtime/qa-replay/submission-boundary.js';
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
-import { fromJSON, get, object, set, text } from '../runtime/contracts/workspace/values.js';
+import { fromJSON, get, int, object, set, text } from '../runtime/contracts/workspace/values.js';
 
+import { JobsService } from '../runtime/workspace-core/jobs.js';
+import { JobTransitionsService } from '../runtime/workspace-core/job-transitions.js';
+import { TrashService } from '../runtime/workspace-core/trash.js';
 import { JobTracksService } from '../runtime/workspace-core/job-tracks.js';
 import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
 
@@ -26,16 +31,14 @@ async function fixture(t, fault) {
   t.after(async () => {
     try {
       await browser.close();
-      const { session } = await companionLab('load', {});
-      if (session) await companionLab('end', {}).catch(() =>
-        Promise.allSettled(session.runs.map(run => cleanup(run.runId))));
+      await stopOwnedTrackFixture(root);
+      await rm(root, { recursive: true, force: true });
     }
     finally {
       if (previous === undefined) delete process.env.JOB_APPLY_QA_RUNS_ROOT;
       else process.env.JOB_APPLY_QA_RUNS_ROOT = previous;
       if (previousFault === undefined) delete process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT;
       else process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT = previousFault;
-      await rm(root, { recursive: true, force: true });
     }
   });
   const load = async () => (await companionLab('load', {})).trackAuto;
@@ -319,4 +322,130 @@ test('an interrupted publication cannot claim a send and its canonical job remai
     { runId: orphan.runId, status: 'stopped' },
     { runId: run.runId, status: 'review_pending' },
   ]);
+});
+
+test('selected cover letter blocks Track Auto-submit before a claim, and résumé-only Review can send', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  const attempts = [];
+  page.on('request', request => {
+    if (request.url().includes('/__qa/track-auto/')) attempts.push(new URL(request.url()).pathname);
+  });
+  await page.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
+  await shown(page, 'Fictional answers and résumé loaded.');
+  const cover = page.getByLabel('Cover letter', { exact: true });
+  await cover.setInputFiles({ name: 'fictional-cover.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Fictional cover letter') });
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Track Auto-submit supports only the résumé.' }).waitFor();
+  assert.deepEqual(attempts, []);
+  assert.equal((await portalJournal(f.root, run)).requests, 0);
+  assert.equal((await f.load()).jobs[0].receiptId, undefined);
+  assert.equal((await f.canonicalJobs())[first].status, 'saved');
+  await cover.setInputFiles([]);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await shown(page, 'Fictional application submitted.');
+  assert.equal((await portalJournal(f.root, run)).requests, 1);
+  assert.match((await f.load()).jobs[0].receiptId, /^receipt:/);
+  assert.equal((await f.canonicalJobs())[first].status, 'applied');
+});
+
+test('ordinary cleanup and evaluation preserve exact accepted evidence while the Track hold is active', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'drop_reply');
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  await prepare(page);
+  await shown(page, 'Verify submission status.');
+  const accepted = await portalJournal(f.root, run);
+  assert.equal(accepted.requests, 1);
+  await assert.rejects(cleanup(run.runId), /Verify submission status/);
+  await assert.rejects(evaluate(run.runId), /Submission Lab/);
+  assert.deepEqual(await portalJournal(f.root, run), accepted);
+  delete process.env.JOB_APPLY_QA_TRACK_PORTAL_FAULT;
+  const [next] = (await f.begin([later])).filter(entry => entry.jobId === later);
+  const waiting = await f.form(next);
+  await prepare(waiting);
+  await shown(waiting, 'Verify the previous submission before continuing.');
+  assert.equal((await portalJournal(f.root, next)).requests, 0);
+  assert.match((await verifyPortalRun(f.root, run)).receiptId, /^receipt:/);
+  await shown(waiting, 'Fictional application submitted.');
+  assert.equal((await portalJournal(f.root, run)).requests, 1);
+  assert.equal((await portalJournal(f.root, next)).requests, 1);
+});
+
+for (const change of ['status', 'destination', 'identity', 'deletion']) {
+  test(`exact evidence records a receipt and preserves an owner ${change}`, { timeout: 30000 }, async t => {
+    const f = await fixture(t, 'drop_reply');
+    await f.settings(true);
+    const [run] = await f.begin([first]);
+    const page = await f.form(run);
+    await prepare(page);
+    await shown(page, 'Verify submission status.');
+    const before = (await f.canonicalJobs())[first];
+    if (change === 'status') await new JobTransitionsService(f.repo).transition(first, 'closed', BigInt(before.revision), text('not_interested'));
+    if (change === 'destination') await new JobsService(f.repo).update(first,
+      fromJSON({ url: run.url + '/different' }), BigInt(before.revision));
+    if (change === 'identity') await new JobsService(f.repo).update(first,
+      fromJSON({ company: 'Different fictional employer' }), BigInt(before.revision));
+    if (change === 'deletion') {
+      const trash = new TrashService(f.repo);
+      const trashed = await trash.trashJob(first, BigInt(before.revision));
+      await trash.deleteJob(first, int(get(trashed, 'revision')));
+    }
+    const edited = (await f.canonicalJobs())[first];
+    assert.notDeepEqual(edited, before);
+    assert.match((await verifyPortalRun(f.root, run)).receiptId, /^receipt:/);
+    assert.deepEqual((await f.canonicalJobs())[first], edited);
+    assert.equal((await portalJournal(f.root, run)).requests, 1);
+  });
+}
+
+test('fixture owner ends both process leases before removing an uncertain run', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'drop_reply');
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  await prepare(page);
+  await shown(page, 'Verify submission status.');
+  const provider = await submissionLockProvider();
+  const handles = await Promise.all(['replay', 'portal'].map(role =>
+    open(join(f.root, run.runId, `.track-${role}-process.lock`), 'r+')));
+  try {
+    for (const handle of handles) assert.equal(provider.tryLock(handle.fd), false);
+    await stopOwnedTrackFixture(f.root);
+    for (const handle of handles) assert.equal(provider.tryLock(handle.fd), true);
+    await assert.rejects(fetch(run.url, { signal: AbortSignal.timeout(2000) }));
+    assert.equal((await portalJournal(f.root, run)).requests, 1);
+  } finally {
+    await Promise.all(handles.map(handle => handle.close()));
+  }
+});
+
+test('an alternate approved fixture form cannot send the uncertain Track job', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'drop_reply');
+  await f.settings(true);
+  const [run] = await f.begin([first]);
+  const page = await f.form(run);
+  await prepare(page);
+  await shown(page, 'Verify submission status.');
+  await companionLab('set-approval', { enabled: true });
+  const alternate = await prepareRun(submissionFixture, submissionScenario, submissionMode, first, true);
+  try {
+    const form = await f.form({ url: new URL(alternate.url).origin });
+    await transition(alternate.runId, 'started');
+    await prepare(form);
+    await transition(alternate.runId, 'reviewed');
+    const preview = await previewSubmissionBatch([alternate.runId], true);
+    await approveSubmissionBatch(preview.batchId, preview.batchRevision);
+    const result = await executeSubmissionBatch(preview.batchId);
+    assert.equal(result.jobs[0].status, 'needs_attention');
+    assert.equal(result.jobs[0].receiptId, undefined);
+    await assert.rejects(readFile(join(f.root, alternate.runId, 'synthetic-portal-acceptance.json')), { code: 'ENOENT' });
+    assert.equal((await portalJournal(f.root, run)).requests, 1);
+    assert.equal((await f.load()).jobs[0].status, 'submission_uncertain');
+  } finally {
+    await cleanup(alternate.runId);
+  }
 });

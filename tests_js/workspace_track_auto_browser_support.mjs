@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright';
+import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
@@ -11,6 +12,7 @@ import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
 const api = '/api/submission-lab';
 const firstJob = { id: 'greenhouse-demo', role: 'Synthetic Greenhouse application' };
+const manualJob = { id: 'sample-forward-deployed-engineer', role: 'Forward Deployed Engineer' };
 const nextJob = { id: 'sample-ml-engineer', role: 'ML Engineer' };
 
 async function boot(buildRoot, store, lab, lock, fault) {
@@ -74,11 +76,61 @@ async function openPrepared(page, workspace, job, beforeReview) {
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByRole('heading', { name: 'Review application', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Approve and submit', exact: true }).count(), 0);
-  const run = (await workspace.request(api)).session.runs.find(row => row.jobId === job.id);
+  const run = (await workspace.request(api)).trackSession.runs.find(row => row.jobId === job.id);
   return { form, run };
 }
 
-async function runScenario(buildRoot, browser, { fault, revokeScope = false } = {}) {
+async function submitUnrelatedManualBatch(page, workspace, lab) {
+  const mode = page.getByRole('switch', { name: 'Submit after approval', exact: true });
+  await page.getByText(/Manual test applications stop at Review.*separate Auto-submit setting/).waitFor();
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(api + '/set-approval') && response.ok()),
+    mode.click(),
+  ]);
+  await page.getByRole('checkbox', { name: new RegExp(manualJob.role) }).check();
+  await page.getByRole('button', { name: 'Prepare test applications', exact: true }).click();
+  const [form] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: `Open test form for ${manualJob.role}`, exact: true }).click(),
+  ]);
+  await form.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
+  await status(form, 'Fictional answers and résumé loaded.');
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await form.getByRole('heading', { name: 'Review application', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Review batch', exact: true }).click();
+  await page.getByRole('region', { name: 'Approval preview', exact: true }).waitFor();
+  const { report: preview, manualSession } = await workspace.request(api);
+  const [run] = manualSession.runs;
+  const acceptance = join(lab, run.runId, 'synthetic-portal-acceptance.json');
+  await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }));
+  await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
+  await page.getByRole('button', { name: 'Approve and submit', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submitted', { exact: true }).waitFor();
+  const { report: outcome } = await workspace.request(api);
+  assert.equal(outcome.jobs.length, 1);
+  assert.equal(outcome.jobs[0].jobId, manualJob.id);
+  assert.match(outcome.jobs[0].receiptId, /^receipt:/);
+  assert.ok(JSON.parse(await readFile(acceptance, 'utf8')).claimId);
+  await workspace.request(api + '/end', { mode: 'manual' });
+  await page.getByRole('button', { name: 'Refresh status', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch outcomes', exact: true }).waitFor({ state: 'hidden' });
+}
+
+async function editNotesAndPriority(page) {
+  const notes = 'Fictional notes saved during the verification hold.';
+  await clickCompanionNav(page, 'Jobs');
+  await page.getByRole('button', { name: new RegExp(firstJob.role) }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Edit job', exact: true }).click();
+  await dialog.getByLabel('Notes', { exact: true }).fill(notes);
+  await dialog.getByLabel('Priority', { exact: true }).fill('4');
+  await dialog.getByRole('button', { name: 'Save job', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await clickCompanionNav(page, 'Submission lab');
+  return notes;
+}
+
+async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -86,7 +138,9 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const count = async run => (await portalJournal(lab, run)).requests;
-  const jobStatus = async id => JSON.parse(await readFile(join(store, 'jobs.json'), 'utf8')).jobs[id].status;
+  const storedJob = async id => JSON.parse(await readFile(join(store, 'jobs.json'), 'utf8')).jobs[id];
+  const jobStatus = async id => (await storedJob(id)).status;
+  let labReady = false;
   async function restart() {
     const previous = workspace;
     await previous.stop();
@@ -97,6 +151,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
   }
   try {
     await mkdir(lab, { mode: 0o700 });
+    labReady = true;
     await initializeJobsFixture(store);
     workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault);
     const engineering = 'Fictional Engineering', fieldEngineering = 'Fictional Field Engineering';
@@ -193,10 +248,11 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
       const accepted = await portalJournal(lab, first.run);
       assert.equal(accepted.requests, 1);
       assert.ok(accepted.accepted.confirmation);
+      if (earlyFailure) throw new Error('Intentional fixture test failure before End');
       await page.getByRole('button', { name: 'End lab session', exact: true }).click();
       await page.getByRole('alert').filter({ hasText: 'Verify submission status before ending the lab session.' }).waitFor();
       assert.deepEqual(await portalJournal(lab, first.run), accepted);
-      assert.equal((await workspace.request(api)).session.runs[0].runId, first.run.runId);
+      assert.equal((await workspace.request(api)).trackSession.runs[0].runId, first.run.runId);
       await restart();
       await field(page, engineering).waitFor();
       assert.equal(await autoSwitch(page).isChecked(), true);
@@ -206,6 +262,10 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
       assert.equal(await uncertain.getByText('Receipt', { exact: true }).count(), 0);
       assert.equal(await jobStatus(firstJob.id), 'awaiting_review');
       assert.deepEqual(await portalJournal(lab, first.run), accepted);
+      await assert.rejects(workspace.request(api + '/start', { jobIds: [firstJob.id] }), /already has a Track Auto-submit/);
+      await submitUnrelatedManualBatch(page, workspace, lab);
+      assert.equal(await count(first.run), 1);
+      await uncertain.getByText('Verify submission status', { exact: true }).waitFor();
 
       const next = await openPrepared(page, workspace, nextJob);
       await status(next.form, 'Verify the previous submission before continuing.');
@@ -223,12 +283,20 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
       assert.equal(await count(next.run), 0);
       assert.equal(await jobStatus(firstJob.id), 'awaiting_review');
 
+      const notes = await editNotesAndPriority(page);
+      const edited = await storedJob(firstJob.id);
+      assert.equal(edited.notes, notes);
+      assert.equal(edited.priority, 4);
       // The private fixture route looks up the exact accepted attempt without another submission.
       const verified = await verifyPortalRun(lab, first.run);
       assert.match(verified.receiptId, /^receipt:[a-f0-9]{64}$/);
       await status(next.form, 'Fictional application submitted.');
       await uncertain.getByText('Submitted', { exact: true }).waitFor();
-      assert.equal(await jobStatus(firstJob.id), 'applied');
+      const applied = await storedJob(firstJob.id);
+      assert.equal(applied.status, 'applied');
+      assert.equal(applied.notes, notes);
+      assert.equal(applied.priority, 4);
+      assert.deepEqual(applied.provenance, edited.provenance);
       assert.equal(await count(first.run), 1);
       assert.equal(await count(next.run), 1);
       await page.getByRole('button', { name: 'End lab session', exact: true }).click();
@@ -239,8 +307,10 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false } = 
     assert.deepEqual(await readFile(join(store, 'profile.json')), initialProfile);
   } finally {
     await context.close();
-    await workspace?.request(api + '/end', {}).catch(() => {});
+    const owned = (await workspace?.request(api).catch(() => null))?.trackSession?.runs ?? [];
     await workspace?.stop();
+    if (labReady) await stopOwnedTrackFixture(lab);
+    for (const run of owned) await assert.rejects(fetch(run.url, { signal: AbortSignal.timeout(2000) }));
     await fixture.cleanup();
   }
 }
@@ -251,8 +321,11 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser);
     await runScenario(buildRoot, browser, { fault: 'drop_reply' });
     await runScenario(buildRoot, browser, { revokeScope: true });
+    await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
+      /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
       acceptedWithLostReply: 1, endPreservedAcceptedAttempt: true, nextWhileHeld: 0, originalAfterVerification: 1,
-      nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0 };
+      nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0,
+      unrelatedManualAcceptances: 1, duplicateManualRequests: 0, notesAndPriorityPreserved: true, earlyFailureOwnerShutdown: true };
   } finally { await browser.close(); }
 }

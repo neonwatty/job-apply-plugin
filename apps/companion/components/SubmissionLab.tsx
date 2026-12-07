@@ -57,7 +57,7 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
     const [submittingBatchId, setSubmittingBatchId] = useState<string | null>(null);
     const [stopping, setStopping] = useState(false);
     const [error, setError] = useState('');
-    const autoSession = state?.session?.trackAuto === true;
+    const trackSession = state?.trackSession;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -68,7 +68,7 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
     }, [client]);
 
     useEffect(() => {
-        if (!autoSession) return;
+        if (!trackSession) return;
         const controller = new AbortController();
         let timer: ReturnType<typeof setTimeout>;
         async function poll() {
@@ -81,7 +81,7 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
         }
         void poll();
         return () => { controller.abort(); clearTimeout(timer); };
-    }, [autoSession, client]);
+    }, [trackSession, client]);
 
     async function perform(action: string, operation: () => Promise<void>) {
         setBusy(action);
@@ -96,7 +96,7 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
     async function refresh() {
         const fresh = await client.load();
         setState(fresh);
-        if (!fresh.session || fresh.report?.batchId !== preview?.batchId) setPreview(null);
+        if (!fresh.manualSession || fresh.report?.batchId !== preview?.batchId) setPreview(null);
     }
     async function executeApproved(batchId: string) {
         setSubmittingBatchId(batchId);
@@ -135,7 +135,13 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
             setError(cause instanceof Error ? cause.message : 'Unable to stop the batch.');
         } finally { setStopping(false); }
     }
-    const session = state?.session, report = state?.report;
+    const session = state?.manualSession, report = state?.report;
+    const manualJobs = new Set(session?.runs.map(run => run.jobId));
+    const trackJobs = new Set([
+        ...(trackSession?.runs.map(run => run.jobId) ?? []),
+        ...(state?.trackAuto.jobs.filter(job => ['confirmed_submitted', 'submission_uncertain', 'claimed'].includes(job.status))
+            .map(job => job.jobId) ?? []),
+    ]);
     const approvalEnabled = state?.approvalEnabled === true;
     const trackAuto = state?.trackAuto;
     const settingApproval = pendingApproval !== null;
@@ -166,15 +172,16 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
             <label className="lab-toggle">
                 <span><strong>Submit after approval</strong>
                     <span id="lab-mode-description">{(pendingApproval ?? approvalEnabled)
-                        ? 'All test applications require approval before sending.'
-                        : 'All test applications stop at Review.'}</span>
+                        ? 'Manual test applications require your approval before sending.'
+                        : 'Manual test applications stop at Review.'}
+                        {trackAutoAvailable && ' Track test applications follow the separate Auto-submit setting in Settings.'}</span>
                 </span>
                 <input type="checkbox" role="switch" aria-label="Submit after approval" aria-describedby="lab-mode-description"
                     checked={pendingApproval ?? approvalEnabled} disabled={settingApproval || stopping || Boolean(busy && !submittingBatchId)}
                     onChange={event => void changeApproval(event.target.checked)} />
             </label>
         </div>}
-        {state && (!session || autoSession) && <form className="workspace-panel lab-panel" onSubmit={event => {
+        {state && (!session || trackAutoAvailable) && <form className="workspace-panel lab-panel" onSubmit={event => {
             event.preventDefault();
             const track = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'track-auto';
             void perform('start', async () => {
@@ -183,13 +190,16 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                     setSelected([]);
                     const fresh = await client.load();
                     setState(fresh);
-                } else setState(current => current && { ...current, session, report: null });
+                } else {
+                    setSelected([]);
+                    setState(current => current && { ...current, manualSession: session, report: null });
+                }
             });
         }}>
             <fieldset className="lab-options" disabled={Boolean(busy) || settingApproval}>
                 <legend>Fictional jobs</legend>
                 <p>Select one to three jobs.</p>
-                {state.jobs.filter(job => !autoSession || !session?.runs.some(run => run.jobId === job.jobId)).map(job => <label key={job.jobId}>
+                {state.jobs.filter(job => !trackJobs.has(job.jobId) && !manualJobs.has(job.jobId)).map(job => <label key={job.jobId}>
                     <input type="checkbox" checked={selected.includes(job.jobId)} onChange={event => {
                         const checked = event.target.checked;
                         setSelected(current => checked ? [...current, job.jobId] : current.filter(id => id !== job.jobId));
@@ -197,16 +207,16 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                 </label>)}
             </fieldset>
             <div className="button-row">
-                {!autoSession && <button className="primary" type="submit" value="manual" disabled={Boolean(busy) || settingApproval || !selected.length}>Prepare test applications</button>}
-                {trackAutoAvailable && <button className={autoSession ? 'primary' : 'secondary'} type="submit" value="track-auto"
-                    disabled={Boolean(busy) || !selected.length}>Prepare Track test applications</button>}
+                {!session && <button className="primary" type="submit" value="manual" disabled={Boolean(busy) || settingApproval || !selected.length || selected.some(id => trackJobs.has(id))}>Prepare test applications</button>}
+                {trackAutoAvailable && <button className={trackSession ? 'primary' : 'secondary'} type="submit" value="track-auto"
+                    disabled={Boolean(busy) || !selected.length || selected.some(id => trackJobs.has(id) || manualJobs.has(id))}>Prepare Track test applications</button>}
             </div>
         </form>}
-        {session?.trackAuto && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit outcomes">
+        {trackSession && <section className="workspace-panel lab-panel" aria-label="Track Auto-submit outcomes">
             <h2>Track test applications</h2>
             <p>Open each test form, load the fictional answers and résumé, and continue to Review.</p>
             <ol className="lab-jobs">
-                {session.runs.map(run => {
+                {trackSession.runs.map(run => {
                     const job = trackAuto?.jobs.find(entry => entry.runId === run.runId);
                     const track = trackAuto?.tracks.find(entry => entry.id === job?.trackId);
                     return <li key={run.runId}>
@@ -220,12 +230,12 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                 })}
             </ol>
             <button className="secondary" type="button" disabled={Boolean(busy)} onClick={() => void perform('end', async () => {
-                await client.end();
+                await client.end('track');
                 setSelected([]);
                 await refresh();
             })}>End lab session</button>
         </section>}
-        {session && !session.trackAuto && <>
+        {session && <>
             <section className="workspace-panel lab-panel" aria-labelledby="lab-runs">
                 <h2 id="lab-runs">Test applications</h2>
                 <p>Open each test form, load the fictional answers and résumé, then continue to Review.</p>
@@ -240,12 +250,12 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                     {!approvalEnabled && <button type="button" className="secondary" disabled={Boolean(busy) || settingApproval || reviewed}
                         onClick={() => void perform('review', async () => {
                             const session = await client.checkReviews();
-                            setState(current => current && { ...current, session });
+                            setState(current => current && { ...current, manualSession: session });
                         })}>Check reviews</button>}
                     {canReviewBatch && <button type="button" className={preview ? 'secondary' : 'primary'} disabled={Boolean(busy) || settingApproval}
                         onClick={() => void perform('preview', async () => {
                             const session = await client.checkReviews();
-                            setState(current => current && { ...current, session });
+                            setState(current => current && { ...current, manualSession: session });
                             if (session.runs.some(run => !run.reviewed)) {
                                 throw new Error('Reach Review on each test form, then review the batch.');
                             }
@@ -272,7 +282,7 @@ export function SubmissionLab({ token, trackAutoAvailable }: { token: string; tr
                     onClick={() => void stop(stoppableBatchId)}>Stop remaining jobs</button>}
                 <button className="secondary" type="button" disabled={Boolean(busy) || stopping || settingApproval}
                     onClick={() => void perform('end', async () => {
-                        await client.end();
+                        await client.end('manual');
                         setSelected([]);
                         await refresh();
                     })}>End lab session</button>
