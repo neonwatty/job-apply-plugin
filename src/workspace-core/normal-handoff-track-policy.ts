@@ -1,17 +1,19 @@
 import { fromJSON, get, int, object, string, JobsError } from '../contracts/workspace/values.js';
 import type { Document } from '../contracts/workspace/values.js';
 import { getTrackState } from './job-tracks.js';
+import { fixtureTrackPolicyKey, type FixtureAutoSendHistory } from './fixture-auto-send-hold.js';
 
-export const normalHandoffTrackPolicyKey = 'fixture-track-auto';
+export const normalHandoffTrackPolicyKey = fixtureTrackPolicyKey;
 type Ledger = { read(key: string): Promise<unknown>; write(key: string, value: unknown): Promise<void> };
 export type NormalReview = { jobId: string; attemptRevision: string; jobRevision: string; reference: string; origin: string };
-type TrackPolicy = { enabled: boolean; trackIds: string[]; generation?: number; entries?: unknown[];
+type TrackPolicy = FixtureAutoSendHistory & { enabled: boolean; trackIds: string[]; generation?: number;
   normalJobs?: string[]; normalReviews?: NormalReview[] };
 
 export async function normalTrackPolicy(ledger: Ledger): Promise<TrackPolicy> {
   const policy = await ledger.read(normalHandoffTrackPolicyKey) as TrackPolicy | null;
   if (policy && (typeof policy.enabled !== 'boolean' || !Array.isArray(policy.trackIds)
     || policy.trackIds.some(id => typeof id !== 'string')
+    || policy.entries !== undefined && (!Array.isArray(policy.entries) || policy.entries.some(entry => typeof entry?.status !== 'string'))
     || policy.normalJobs !== undefined && (!Array.isArray(policy.normalJobs) || policy.normalJobs.some(id => typeof id !== 'string'))
     || policy.normalReviews !== undefined && (!Array.isArray(policy.normalReviews) || policy.normalReviews.some(review => !review
       || Object.keys(review).length !== 5 || typeof review.jobId !== 'string' || !/^https?:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(review.origin)

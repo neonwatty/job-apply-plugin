@@ -51,11 +51,11 @@ tests use isolated Chromium and synthetic pages.
 Run `npm run test:qa-screening` for the native LinkedIn replay. It exercises
 validation, resume upload, manual review, and cleanup with a synthetic form.
 
-Track Auto-submit runs only in the fictional Greenhouse lab. The affected native
-browser suite restarts Companion against a disposable Store and keeps the
-browser-held review open. It checks the independent loopback portal's request
-counts, including when the portal accepted a request and lost the confirmation
-response. For attachment, scope, review, and receipt checks without building
+Track Auto-submit tests use two fictional Greenhouse fixtures, the Submission
+Lab and the ordinary handoff bound to a disposable Store. The affected native
+browser suite checks their shared verification hold, Companion restart, and
+independent loopback portal request counts after a lost confirmation response.
+For Lab attachment, scope, review, and receipt checks without building
 Companion, run `node --test tests_js/track_auto_fixture.test.mjs`.
 
 Pass `--receipt /absolute/path/result.json` for a value-free suite receipt and

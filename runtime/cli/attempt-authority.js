@@ -147,7 +147,8 @@ export class AttemptAuthority {
                 if (!['needs_info', 'awaiting_review'].includes(status ?? ''))
                     throw new Error('invalid request');
                 const session = object(get(request, 'session'), 'session');
-                const needsReviewAck = this.#retainedReview && status === 'awaiting_review';
+                const captureReview = this.#retainedReview && status === 'awaiting_review';
+                const needsReviewAck = captureReview && this.normalReview?.browser === 'retained';
                 const acknowledgment = string(get(session, 'fixtureReviewAck'));
                 if (has(session, 'fixtureReviewAck')) {
                     if (!needsReviewAck || !acknowledgment || !/^review-[0-9a-f-]{36}$/.test(acknowledgment))
@@ -164,8 +165,8 @@ export class AttemptAuthority {
                     }
                     throw error;
                 }
-                const review = needsReviewAck && acknowledgment
-                    ? await this.normalReview.capture(this.#jobId, this.#revision, acknowledgment) : null;
+                const review = captureReview && (!needsReviewAck || acknowledgment)
+                    ? await this.normalReview.capture(this.#jobId, this.#revision, acknowledgment ?? undefined) : null;
                 const retained = review ? await this.normalReview.retain(review).catch(() => false) : false;
                 await this.close();
                 const response = set(attemptSuccess('handed_off'), 'status', text(status));

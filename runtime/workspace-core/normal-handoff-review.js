@@ -9,6 +9,7 @@ export class NormalHandoffReview {
         this.repository = repository;
         this.ledger = ledger;
     }
+    get browser() { return this.fixture.browser; }
     async begin(jobId, attemptRevision, destination) {
         if (destination !== this.fixture.origin + '/jobs/' + jobId)
             return false;

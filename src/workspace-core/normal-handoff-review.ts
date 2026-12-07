@@ -8,13 +8,15 @@ export class NormalHandoffReview {
   constructor(private readonly fixture: NormalHandoffFixture, private readonly repository: ClaimRepository,
     private readonly ledger: SubmissionLedger) {}
 
+  get browser() { return this.fixture.browser; }
+
   async begin(jobId: string, attemptRevision: bigint, destination: string | null) {
     if (destination !== this.fixture.origin + '/jobs/' + jobId) return false;
     const response = await this.fixture.request('begin-review', { jobId, attemptRevision: String(attemptRevision) }).catch(() => null);
     return response === true;
   }
 
-  async capture(jobId: string, revision: bigint, acknowledgment: string): Promise<NormalReview | null> {
+  async capture(jobId: string, revision: bigint, acknowledgment?: string): Promise<NormalReview | null> {
     const attemptRevision = String(revision), jobRevision = String(revision + 1n);
     const reference = await this.fixture.request('bind-review', { jobId, attemptRevision, jobRevision, acknowledgment }).catch(() => null);
     if (typeof reference !== 'string' || !/^[a-f0-9]{64}$/.test(reference)) return null;

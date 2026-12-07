@@ -9,6 +9,7 @@ import { canonicalFixtureSubmissionObservation, canonicalSubmissionObservation, 
   privateSubmissionFingerprint } from './submission-fingerprint.js';
 import type { NormalHandoffFixture } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
+import { hasUnresolvedFixtureAutoSend, liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
 
 type JobRevision = { jobId: string; jobRevision: string };
@@ -27,7 +28,7 @@ const revision = (value: unknown) => `sha256:${sha(JSON.stringify(value))}`;
 const opaque = () => randomBytes(32).toString('hex');
 const fingerprint = (value: unknown) => typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
 const opaqueId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-export const liveSubmissionJobKey = (id: string) => `job-${sha(id)}`;
+export { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 const check = (condition: unknown, reason: string) => { if (!condition) throw new JobsError(reason); };
 
 function receipt(jobId: string, action: ActionRecord | ReconciledReceipt, storeUpdated: boolean) {
@@ -230,19 +231,18 @@ export class LiveSubmissionService {
       requireNormalTrack(policy, tx.jobs, job);
       const key = liveSubmissionJobKey(jobId);
       check(await this.ledger.read(key) === null, 'verify submission status before another attempt');
-      for (const earlier of policy.normalJobs ?? []) {
-        const action = await this.ledger.read(liveSubmissionJobKey(earlier)) as ActionRecord | null;
-        if (action?.normalFixture && action.status !== 'confirmed') return { status: 'verify_previous' as const };
-      }
-      const review = retained ? policy.normalReviews?.find(item => item.jobId === jobId && item.jobRevision === jobRevision
-        && item.attemptRevision === String(BigInt(jobRevision) - 1n) && item.origin === fixture.origin) : undefined;
-      check(!retained || review, 'the exact browser review was not retained for this handoff');
-      const proof = review ? await fixture.request('review', review).catch(() => null) : null;
-      check(!review || proof, 'the exact browser review is unavailable');
-      const reviewed = review ? fields(proof, ['observation', 'acceptance']) : null;
-      const observation = reviewed ? reviewed.observation : packet.observation;
+      if (await hasUnresolvedFixtureAutoSend(this.ledger, policy)) return { status: 'verify_previous' as const };
+      const review = policy.normalReviews?.find(item => item.jobId === jobId && item.jobRevision === jobRevision
+        && item.attemptRevision === String(BigInt(jobRevision) - 1n) && item.origin === fixture.origin);
+      if (!review) throw new JobsError('the exact browser review was not retained for this handoff');
+      const proof = await fixture.request('review', review).catch(() => null);
+      check(proof, 'the exact browser review is unavailable');
+      const reviewed = fields(proof, ['observation', 'acceptance']);
+      const observation = reviewed.observation;
       const serialized = canonicalFixtureSubmissionObservation(observation, posting);
-      const attachment = { ...supplied, acceptance: reviewed ? reviewed.acceptance : supplied.acceptance } as Record<string, unknown>;
+      check(retained || (supplied.acceptance === reviewed.acceptance
+        && canonicalFixtureSubmissionObservation(packet.observation, posting) === serialized), 'the browser review or accepted attachment changed');
+      const attachment = { ...supplied, acceptance: reviewed.acceptance } as Record<string, unknown>;
       check(opaqueId(attachment.acceptance) && fingerprint(attachment.digest), 'the fictional attachment changed');
       await bind(tx, { jobId, jobRevision,
         reviewFingerprint: privateSubmissionFingerprint(serialized, await this.fingerprintKey(true), jobId, jobRevision) });
@@ -257,7 +257,7 @@ export class LiveSubmissionService {
       await rememberNormalTrackJob(this.ledger, policy, jobId);
       await this.ledger.write(key, record);
       // Hold the canonical Store lock across the trusted browser recheck and activation.
-      const observed = await fixture.request('activate', { jobId, attempt, observation, ...(review ? { review } : {}),
+      const observed = await fixture.request('activate', { jobId, attempt, observation, review,
         attachment, deadline: this.now() + 7_000 }).catch(() => null) as { status?: unknown; confirmation?: unknown } | null;
       if (observed?.status === 'not_sent') {
         await this.ledger.write(key, null);

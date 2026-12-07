@@ -6,7 +6,7 @@ import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
 import { submitAfterApprovalEnabled } from '../../../src/contracts/workspace/submission-preference';
 import { ScreeningSourcesSettings } from './ScreeningSourcesSettings';
-import { createSubmissionLabClient, type TrackAutoState } from './submission-lab-client';
+import { createSubmissionLabClient, type TrackAutoSettingsState } from './submission-lab-client';
 import './submission-lab.css';
 
 const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
@@ -146,20 +146,20 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
 
 function TrackAutoSettings({ token, refreshKey }: { token: string; refreshKey: number }) {
     const client = useMemo(() => createSubmissionLabClient(token), [token]);
-    const [settings, setSettings] = useState<TrackAutoState | null>(null);
+    const [settings, setSettings] = useState<TrackAutoSettingsState | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
     const writes = useRef(0);
-    const apply = (next: TrackAutoState) =>
+    const apply = (next: TrackAutoSettingsState) =>
         setSettings(current => current && current.generation > next.generation ? current : next);
 
     useEffect(() => {
         const controller = new AbortController();
         const beforeWrite = writes.current;
         const current = () => !controller.signal.aborted && writes.current === beforeWrite;
-        void client.load(controller.signal).then(state => {
-            if (current()) apply(state.trackAuto);
+        void client.readTrackAuto(controller.signal).then(state => {
+            if (current()) apply(state);
         }).catch(cause => {
             if (current()) setError(cause.message);
         });
@@ -175,8 +175,8 @@ function TrackAutoSettings({ token, refreshKey }: { token: string; refreshKey: n
             apply(await client.setTrackAuto(enabled, trackIds, settings.generation));
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'Unable to save Auto-submit settings.');
-            const latest = await client.load().catch(() => null);
-            if (latest) apply(latest.trackAuto);
+            const latest = await client.readTrackAuto().catch(() => null);
+            if (latest) apply(latest);
         } finally {
             writes.current++;
             setBusy(false);

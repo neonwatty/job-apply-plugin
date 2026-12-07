@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeJobsFixture, NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 import { resolvePackagedNativeLock } from '../runtime/package/native-lock-artifact.js';
+import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
 import { fromJSON, get, object, set } from '../runtime/contracts/workspace/values.js';
 import { copyCritical, installedCodex } from '../scripts/smoke/artifacts.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
@@ -61,7 +62,7 @@ export async function installNormalPackage(directory, { modelTransport = false, 
 }
 
 export async function normalHarness(directory, plugin, jobs,
-  { headed = false, loopbackHttp = false, existingTab = false, browserless = false } = {}) {
+  { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '' } = {}) {
   const root = join(directory, 'store'), binding = join(directory, 'normal'), lab = join(directory, 'lab');
   await mkdir(binding, { mode: 0o700 });
   await mkdir(lab, { mode: 0o700 });
@@ -86,11 +87,13 @@ export async function normalHarness(directory, plugin, jobs,
   try { if (!browserless) browser = await startNormalBrowser(tls, portal, { root, pluginRoot: plugin, cli, headed }); }
   catch (error) { await portal.close(); throw error; }
   const lease = await resolvePackagedNativeLock(plugin);
-  const repo = new NativeJobsRepository(root, loadPosixFlockProvider(lease));
-  let owner, settings;
+  const provider = loadPosixFlockProvider(lease);
+  const repo = new NativeJobsRepository(root, provider);
+  let owner, settings, ownerUrl, labOpened = false;
   async function launchOwner() {
     owner = await spawnOwnedCompanion(plugin, root, ['--writer', 'native-fixture', '--native-lock', lease], {
-      leaseArtifact: lease, env: { PATH: '', JOB_APPLY_QA_PERSISTENT_LAB_ROOT: lab, JOB_APPLY_NORMAL_HANDOFF_FIXTURE: binding },
+      leaseArtifact: lease, env: { PATH: '', JOB_APPLY_QA_PERSISTENT_LAB_ROOT: lab, JOB_APPLY_NORMAL_HANDOFF_FIXTURE: binding,
+        JOB_APPLY_QA_TRACK_PORTAL_FAULT: labFault },
     });
     const lines = createInterface({ input: owner.child.stdout });
     try {
@@ -102,13 +105,34 @@ export async function normalHarness(directory, plugin, jobs,
         });
         owner.child.once('exit', () => { clearTimeout(timer); reject(Error('Fictional Companion exited')); });
       });
-      return startup.url;
+      ownerUrl = startup.url;
+      return ownerUrl;
     } finally { lines.close(); }
   }
   async function launch() {
     settings = await browser.settingsPage(await launchOwner());
+    await openSettings();
+  }
+  async function openSettings() {
     await clickCompanionNav(settings, 'Settings');
     await settings.getByRole('checkbox', { name: 'Normal Handoff Engineering', exact: true }).waitFor();
+  }
+  async function reloadSettings() {
+    await settings.reload();
+    await openSettings();
+  }
+  async function labRequest(action, body) {
+    const url = new URL(ownerUrl);
+    const token = new URLSearchParams(url.hash.slice(1)).get('token');
+    const headers = { Authorization: 'Bearer ' + token };
+    if (body) Object.assign(headers, { Origin: url.origin, 'Content-Type': 'application/json' });
+    if (action === 'start' || action === 'start-track-auto') labOpened = true;
+    const response = await fetch(url.origin + '/api/submission-lab' + (action ? '/' + action : ''), {
+      headers, method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const result = await response.json();
+    assert.equal(response.ok, true, JSON.stringify(result));
+    return result;
   }
   const toggle = () => settings.getByRole('switch', { name: 'Auto-submit', exact: true });
   async function setOptIn(enabled) {
@@ -159,6 +183,7 @@ export async function normalHarness(directory, plugin, jobs,
     await owner?.stop();
     await browser?.close();
     await portal.close();
+    if (labOpened) await stopOwnedTrackFixture(lab);
     const pidPath = join(root, '.job-apply-attempt.pid');
     try {
       const pid = Number(await readFile(pidPath, 'utf8'));
@@ -167,5 +192,5 @@ export async function normalHarness(directory, plugin, jobs,
     await rm(directory, { recursive: true, force: true });
   }
   return { browser, cli, env, root, file, portal, seed, launch, launchOwner, restart, setOptIn, selectTrack, toggle, verifyAttention, dispose,
-    executable, binding };
+    executable, binding, lab, labRequest, reloadSettings, provider };
 }

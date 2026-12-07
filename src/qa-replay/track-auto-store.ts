@@ -10,20 +10,21 @@ import { NativeLiveSubmissionLedger } from '../store/native-live-submission-ledg
 import type { ClaimTransaction } from '../workspace-core/claims.js';
 import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js';
 import { JobsService } from '../workspace-core/jobs.js';
+import { fixtureTrackPolicyKey as key, hasUnresolvedFixtureAutoSend, type FixtureAutoSendHistory } from '../workspace-core/fixture-auto-send-hold.js';
 import { readJson, ReplayError } from './contracts.js';
 import { requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
 import { hasManualSubmission, manualSubmissionState, requireNoManualSubmission } from './submission-batch-store.js';
 import { boundTrackStore } from './track-auto-binding.js';
 import { submissionJob } from './submission-jobs.js';
 
-const key = 'fixture-track-auto';
 const nowText = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 type Track = { id: string; name: string };
 type Claim = { id: string; proof: string; generation: number; jobRevision: string; trackId: string; trackRevision: string; deadline: number };
 type Entry = { runId: string; jobId: string; origin: string; status: 'review_pending' | 'claimed' | 'armed' | 'stopped' | 'confirmed_submitted' | 'submission_uncertain';
   reason?: string; receiptId?: string; receiptRevision?: string; receiptAuthority?: string; claim?: Claim; portal?: PortalAttempt };
 type ManualAttempt = { jobId: string; runId: string; claimId: string; receiptId?: string };
-type State = { enabled: boolean; trackIds: string[]; generation: number; entries: Entry[]; manualAttempts?: ManualAttempt[] };
+type State = Omit<FixtureAutoSendHistory, 'entries'> & { enabled: boolean; trackIds: string[]; generation: number;
+  entries: Entry[]; manualAttempts?: ManualAttempt[] };
 export type PortalAttempt = { attempt: string; attachment: string };
 export type DispatchOutcome = { confirmation: string } | 'changed' | 'expired' | 'uncertain';
 const fixtureTracks = ['Fictional Engineering', 'Fictional Field Engineering'];
@@ -75,6 +76,12 @@ function availableTracks(tx: ClaimTransaction): Track[] {
     const track = object(value, 'job track');
     return get(track, 'enabled') === true ? [{ id: string(id)!, name: string(get(track, 'name'))! }] : [];
   }).sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+}
+
+function trackSettings(tx: ClaimTransaction, state: State) {
+  const tracks = availableTracks(tx);
+  return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
+    generation: state.generation, tracks };
 }
 
 function jobRecord(tx: ClaimTransaction, id: string) {
@@ -147,12 +154,12 @@ function alreadySubmitted(tx: ClaimTransaction, id: string) {
     ['status', 'event'].some(field => ['completed', 'applied', 'submitted', 'confirmed_submitted'].includes(string(get(row, field)) ?? '')));
 }
 
-function waitingReason(state: State, entry: Entry, trackId: string) {
+function waitingReason(state: State, entry: Entry, trackId: string, unresolved: boolean) {
   if (!state.enabled) return 'auto_off';
   if (!state.trackIds.includes(trackId)) return 'unselected_track';
   if (requiresFreshConsent(entry.jobId)) return 'fresh_consent_required';
-  if (state.entries.some(row => row.status === 'submission_uncertain')) return 'verify_previous';
-  if (state.entries.some(row => row.status === 'claimed' || row.status === 'armed')) return 'busy';
+  if (unresolved) return 'verify_previous';
+  if (state.entries.some(row => row.status === 'claimed')) return 'busy';
   return null;
 }
 
@@ -193,17 +200,20 @@ class TrackAutoStore {
 
   view() {
     return this.run(async (tx, state) => {
-      const tracks = availableTracks(tx);
+      const unresolved = await hasUnresolvedFixtureAutoSend(this.ledger, state);
       const jobs = await Promise.all(state.entries.map(async entry => {
         const current = scope(tx, entry);
         const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
-        const reason = ready ? waitingReason(state, entry, current.trackId) ?? manualWait(await this.manualStatus(state, entry.jobId)) : null;
+        const reason = ready ? waitingReason(state, entry, current.trackId, unresolved) ?? manualWait(await this.manualStatus(state, entry.jobId)) : null;
         return { ...publicEntry(entry), trackId: current?.trackId ?? null,
           ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
       }));
-      return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
-        generation: state.generation, tracks, jobs };
+      return { ...trackSettings(tx, state), jobs };
     });
+  }
+
+  readSettings() {
+    return this.run(async (tx, state) => trackSettings(tx, state));
   }
 
   status(run: AutoRun) {
@@ -224,11 +234,12 @@ class TrackAutoStore {
       const sorted = trackIds.filter(id => available.has(id)).sort();
       if (enabled && (!sorted.length || trackIds.some(id => !available.has(id) && !state.trackIds.includes(id))))
         throw new ReplayError('Select at least one fictional Job Track before enabling Auto-submit.');
-      if (state.enabled === enabled && JSON.stringify(state.trackIds) === JSON.stringify(sorted)) return;
+      if (state.enabled === enabled && JSON.stringify(state.trackIds) === JSON.stringify(sorted)) return trackSettings(tx, state);
       state.enabled = enabled;
       state.trackIds = sorted;
       state.generation++;
       await this.ledger.write(key, state);
+      return trackSettings(tx, state);
     });
   }
 
@@ -392,7 +403,7 @@ class TrackAutoStore {
         return publicEntry(entry);
       }
       if (string(get(current.job, 'status')) === 'saved') await updateStatus(tx, current.job, 'awaiting_review');
-      const reason = waitingReason(state, entry, current.trackId) ?? manualWait(manual);
+      const reason = waitingReason(state, entry, current.trackId, await hasUnresolvedFixtureAutoSend(this.ledger, state)) ?? manualWait(manual);
       if (reason) return { status: reason === 'fresh_consent_required' ? 'stopped' : 'waiting', reason };
       requireJobUnclaimed(tx.coordinator, run.jobId);
       const claim = { id: randomUUID(), proof, generation: state.generation,
@@ -423,7 +434,7 @@ class TrackAutoStore {
         await this.ledger.write(key, state);
         return publicEntry(entry);
       }
-      const waiting = manualWait(manual);
+      const waiting = await hasUnresolvedFixtureAutoSend(this.ledger, state) ? 'verify_previous' : manualWait(manual);
       if (waiting) {
         entry.status = 'review_pending';
         delete entry.claim;

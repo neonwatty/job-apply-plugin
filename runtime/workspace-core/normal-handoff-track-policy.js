@@ -1,10 +1,12 @@
 import { fromJSON, get, int, object, string, JobsError } from '../contracts/workspace/values.js';
 import { getTrackState } from './job-tracks.js';
-export const normalHandoffTrackPolicyKey = 'fixture-track-auto';
+import { fixtureTrackPolicyKey } from './fixture-auto-send-hold.js';
+export const normalHandoffTrackPolicyKey = fixtureTrackPolicyKey;
 export async function normalTrackPolicy(ledger) {
     const policy = await ledger.read(normalHandoffTrackPolicyKey);
     if (policy && (typeof policy.enabled !== 'boolean' || !Array.isArray(policy.trackIds)
         || policy.trackIds.some(id => typeof id !== 'string')
+        || policy.entries !== undefined && (!Array.isArray(policy.entries) || policy.entries.some(entry => typeof entry?.status !== 'string'))
         || policy.normalJobs !== undefined && (!Array.isArray(policy.normalJobs) || policy.normalJobs.some(id => typeof id !== 'string'))
         || policy.normalReviews !== undefined && (!Array.isArray(policy.normalReviews) || policy.normalReviews.some(review => !review
             || Object.keys(review).length !== 5 || typeof review.jobId !== 'string' || !/^https?:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(review.origin)

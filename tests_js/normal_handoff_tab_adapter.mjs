@@ -3,10 +3,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 const token = () => randomBytes(32).toString('hex');
 const id = /^[a-f0-9]{64}$/;
 
-export function existingTabAdapter() {
+export function fixtureReviewAdapter(existingTab) {
   const sessions = new Map();
   const attempts = new Map();
   const sending = new Map();
+  const connected = page => Boolean(existingTab ? page?.response : page?.open);
   function begin(jobId, attemptRevision) {
     if (typeof attemptRevision !== 'string' || !/^[1-9][0-9]{0,29}$/.test(attemptRevision)) return false;
     const previous = attempts.get(jobId);
@@ -16,7 +17,7 @@ export function existingTabAdapter() {
   }
   function open(jobId) {
     const session = token();
-    sessions.set(session, { jobId, attemptRevision: attempts.get(jobId)?.attemptRevision });
+    sessions.set(session, { jobId, attemptRevision: attempts.get(jobId)?.attemptRevision, open: true });
     return session;
   }
   function stream(jobId, session, response) {
@@ -33,7 +34,7 @@ export function existingTabAdapter() {
   }
   function recordReview(session, review) {
     const page = sessions.get(session);
-    if (!page?.response || page.review || !page.attemptRevision
+    if (!connected(page) || page.review || !page.attemptRevision
       || attempts.get(page.jobId)?.attemptRevision !== page.attemptRevision) return null;
     page.review = review;
     page.reference = token();
@@ -42,12 +43,14 @@ export function existingTabAdapter() {
   }
   function bind({ jobId, attemptRevision, jobRevision, acknowledgment }) {
     const current = attempts.get(jobId);
-    if (!current || typeof acknowledgment !== 'string' || !/^review-[0-9a-f-]{36}$/.test(acknowledgment)
+    if (!current || (existingTab ? typeof acknowledgment !== 'string' || !/^review-[0-9a-f-]{36}$/.test(acknowledgment)
+      : acknowledgment !== undefined)
       || typeof jobRevision !== 'string' || current.attemptRevision !== attemptRevision
       || jobRevision !== String(BigInt(attemptRevision) + 1n)) return null;
-    const page = [...sessions.values()].find(page => page.jobId === jobId && page.attemptRevision === attemptRevision
-      && page.acknowledgment === acknowledgment && page.response && page.review);
-    if (!page) return null;
+    const candidates = [...sessions.values()].filter(page => page.jobId === jobId && page.attemptRevision === attemptRevision
+      && (!existingTab || page.acknowledgment === acknowledgment) && connected(page) && page.review);
+    if (candidates.length !== 1) return null;
+    const [page] = candidates;
     if (current.binding) return current.binding.page === page ? current.binding.reference : null;
     current.binding = { jobRevision, reference: page.reference, page };
     return page.reference;
@@ -56,16 +59,20 @@ export function existingTabAdapter() {
     const current = attempts.get(jobId);
     if (current?.attemptRevision !== attemptRevision || !current?.binding) return null;
     const { binding } = current;
-    return binding.jobRevision === jobRevision && binding.reference === reference && binding.page.response ? binding.page : null;
+    return binding.jobRevision === jobRevision && binding.reference === reference && connected(binding.page) ? binding.page : null;
   }
   function currentReview(proof) {
     return retained(proof)?.review ?? null;
   }
+  function matchesActivation(incoming, session) {
+    const page = incoming.review && retained(incoming.review);
+    return Boolean(page && (!existingTab || sessions.get(session) === page) && page.jobId === incoming.jobId
+      && page.review.acceptance === incoming.attachment.acceptance
+      && JSON.stringify(page.review.observation) === JSON.stringify(incoming.observation));
+  }
   async function activate(incoming, session, permit, authorize) {
     const page = sessions.get(session);
-    if (!page?.response || !incoming.review || retained(incoming.review) !== page || page.jobId !== incoming.jobId
-      || page.review.acceptance !== incoming.attachment.acceptance ||
-      JSON.stringify(page.review.observation) !== JSON.stringify(incoming.observation) || Date.now() >= incoming.deadline)
+    if (!page?.response || !matchesActivation(incoming, session) || Date.now() >= incoming.deadline)
       return { status: 'not_sent' };
     return new Promise(resolve => {
       const settle = result => {
@@ -93,7 +100,11 @@ export function existingTabAdapter() {
     for (const page of sessions.values()) page.response?.end();
     sessions.clear();
   }
-  return { begin, open, stream, attached, recordReview, bind, currentReview, activate, report, close };
+  function disconnect(session) {
+    const page = sessions.get(session);
+    if (page) page.open = false;
+  }
+  return { begin, open, stream, attached, recordReview, bind, currentReview, matchesActivation, activate, report, disconnect, close };
 }
 
 export function tabActivationScript(endpoint) {

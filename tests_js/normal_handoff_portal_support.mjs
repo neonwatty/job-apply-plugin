@@ -5,7 +5,7 @@ import { createServer as httpsServer } from 'node:https';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { existingTabAdapter, tabActivationScript } from './normal_handoff_tab_adapter.mjs';
+import { fixtureReviewAdapter, tabActivationScript } from './normal_handoff_tab_adapter.mjs';
 
 export const fictionalFacts = Object.freeze({ name: 'Avery Example', email: 'avery@example.invalid', phone: '2025550142' });
 export const fictionalResume = Buffer.from('Avery Example\nSynthetic systems engineer\n');
@@ -75,7 +75,8 @@ async function requestBody(request, maximum = 4096) {
 export async function startNormalPortal(root, tls, jobs, { controlKey = opaque(), existingTab = false } = {}) {
   const records = new Map(jobs.map(job => [job, { requests: 0, accepted: null }]));
   const uploads = new Map(), permits = new Map(), armed = new Map();
-  const tabAdapter = existingTab && existingTabAdapter();
+  const reviews = fixtureReviewAdapter(existingTab);
+  const tabAdapter = existingTab && reviews;
   const behaviors = new Map();
   const journal = join(root, 'normal-portal-journal.json');
   let activate, origin;
@@ -120,10 +121,10 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
         if (request.headers['x-job-apply-fixture-key'] !== controlKey) return json(403, {});
         const incoming = JSON.parse((await requestBody(request, 262144)).toString('utf8'));
         const { jobId, attempt } = incoming;
-        if (records.has(jobId) && tabAdapter) {
-          if (path.endsWith('/begin-review')) return json(200, tabAdapter.begin(jobId, incoming.attemptRevision));
-          if (path.endsWith('/bind-review')) return json(200, tabAdapter.bind(incoming));
-          if (path.endsWith('/review')) return json(200, tabAdapter.currentReview(incoming));
+        if (records.has(jobId)) {
+          if (path.endsWith('/begin-review')) return json(200, reviews.begin(jobId, incoming.attemptRevision));
+          if (path.endsWith('/bind-review')) return json(200, reviews.bind(incoming));
+          if (path.endsWith('/review')) return json(200, reviews.currentReview(incoming));
         }
         if (!records.has(jobId) || !/^[a-f0-9]{64}$/.test(attempt)) return json(409, {});
         if (path.endsWith('/verify')) {
@@ -131,6 +132,7 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
           if (accepted?.attempt !== attempt) return json(200, null);
           return json(200, behaviors.get(jobId) === 'wrong-proof' ? { ...accepted, attempt: opaque() } : accepted);
         }
+        if (!existingTab && !reviews.matchesActivation(incoming)) return json(200, { status: 'not_sent' });
         return json(200, await dispatch(incoming));
       }
       const match = /^\/jobs\/([a-z0-9-]+)(?:\/(upload|submit))?$/.exec(path ?? '');
@@ -191,8 +193,10 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
   origin = `${tls ? 'https' : 'http'}://127.0.0.1:${server.address().port}`;
   let closing;
   return { origin, controlKey, journal, records, behaviors, dispatch, existingTab, setActivator: operation => { activate = operation; },
+    ...(existingTab ? {} : { openPinnedReview: reviews.open, recordPinnedReview: reviews.recordReview,
+      disconnectPinnedReview: reviews.disconnect }),
     close: () => closing ??= new Promise((resolve, reject) => {
-      tabAdapter?.close?.();
+      reviews.close();
       server.close(error => error ? reject(error) : resolve());
     }) };
 }

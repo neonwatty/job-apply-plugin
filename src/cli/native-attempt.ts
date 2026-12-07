@@ -36,8 +36,7 @@ export async function runAttemptCli(args: string[]): Promise<{ output: string; e
         const repository = new NativeJobsRepository(root, provider);
         const fixture = await loadNormalHandoffFixture(root);
         const normal = fixture ? { fixture, ledger: new NativeLiveSubmissionLedger(root) } : undefined;
-        const normalReview = normal?.fixture.browser === 'retained'
-          ? new NormalHandoffReview(normal.fixture, repository, normal.ledger) : undefined;
+        const normalReview = normal ? new NormalHandoffReview(normal.fixture, repository, normal.ledger) : undefined;
         const broker = normalReview ? { normalReview } : {};
         await runAttemptBroker(root, new ClaimsService(repository), provider, broker, new ApplicationAuthorityService(repository, undefined, normal));
       });

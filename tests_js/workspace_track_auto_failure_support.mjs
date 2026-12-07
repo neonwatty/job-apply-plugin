@@ -339,13 +339,13 @@ export async function proveReceiptLogRecovery({ buildRoot, lab, page, workspace,
 }
 
 export async function proveTrackSettingsReadOrder(page, workspace, toggle, save) {
-  const path = '**/api/submission-lab';
+  const path = '**/api/submission-lab/track-settings';
   for (const oldValue of [false, true]) {
     const caught = Promise.withResolvers(), release = Promise.withResolvers(), served = Promise.withResolvers();
     const hold = async route => {
       try {
         const response = await route.fetch();
-        assert.equal((await response.json()).trackAuto.enabled, oldValue);
+        assert.equal((await response.json()).enabled, oldValue);
         caught.resolve();
         await release.promise;
         await route.fulfill({ response });

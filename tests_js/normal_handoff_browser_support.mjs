@@ -17,7 +17,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   });
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
   await context.routeWebSocket('**/*', socket => socket.close());
-  const pages = new Map(), uploads = new Map(), reviews = new Map(), actions = [];
+  const pages = new Map(), uploads = new Map(), reviews = new Map(), pinnedSessions = new Map(), actions = [];
   let dispatch, beforeActivation;
   await context.route('**/*', async route => {
     const request = route.request();
@@ -60,8 +60,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     if (form.action !== page.url() + '/submit') throw Error('The fictional destination changed');
     const upload = uploads.get(jobId);
     const accepted = upload && upload.acceptance === form.upload;
-      const acknowledgment = portal.existingTab ? await page.locator('#stage').getAttribute('data-review-ack') : null;
-      return { form, upload: accepted ? upload : null, acknowledgment };
+    const acknowledgment = portal.existingTab ? await page.locator('#stage').getAttribute('data-review-ack') : null;
+    return { form, upload: accepted ? upload : null, acknowledgment };
   }
 
   function draft({ form, upload }) {
@@ -80,6 +80,9 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       if (beforeActivation) await beforeActivation(current(jobId));
       page = current(jobId);
       const fresh = await observation(jobId);
+      const frozen = reviews.get(jobId);
+      if (input.review && (!frozen || canonical(frozen.observation, jobId) !== canonical(input.observation, jobId)
+        || frozen.attachment.acceptance !== input.attachment.acceptance)) return { status: 'not_sent' };
       if (canonical(draft(fresh), jobId) !== canonical(input.observation, jobId)
         || fresh.upload.acceptance !== input.attachment.acceptance
         || fresh.upload.digest !== input.attachment.digest || Date.now() >= deadline) return { status: 'not_sent' };
@@ -104,6 +107,11 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       if (args.url !== portal.origin + '/jobs/' + jobId || pages.has(jobId)) throw Error('The fictional posting is not the requested tab');
       const page = await context.newPage();
       pages.set(jobId, page);
+      if (portal.openPinnedReview) {
+        const session = portal.openPinnedReview(jobId);
+        pinnedSessions.set(jobId, session);
+        page.once('close', () => portal.disconnectPinnedReview(session));
+      }
       await page.goto(args.url);
       return { status: 'opened', accountRequired: false };
     }
@@ -136,8 +144,11 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     if (operation === 'inspect') {
       const { form, upload } = observed;
       if (!reviews.has(jobId) && form.stage === 'Review application' && upload
-        && form.fields.every(field => field.verified && field.id !== 'agreement'))
-        reviews.set(jobId, { observation: draft(observed), attachment: upload });
+        && form.fields.every(field => field.verified && field.id !== 'agreement')) {
+        const exact = draft(observed);
+        reviews.set(jobId, { observation: exact, attachment: upload });
+        portal.recordPinnedReview?.(pinnedSessions.get(jobId), { observation: exact, acceptance: upload.acceptance });
+      }
       return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
         verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
           id: field.id, state: field.role === 'file' ? 'accepted' : 'complete',
@@ -189,6 +200,12 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   }
   return { operate, actions, settingsPage, manualSelection, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
     testReview: jobId => structuredClone(reviews.get(jobId)),
+    testCurrentReview: async jobId => {
+      const observed = await observation(jobId);
+      return { observation: draft(observed), attachment: observed.upload };
+    },
+    restoreFrozenTestAttachment: jobId => { uploads.set(jobId, reviews.get(jobId).attachment); },
+    clearTestAttachment: jobId => current(jobId).locator('#resume').setInputFiles([]),
     disconnectTestPage: async jobId => {
       await current(jobId).close();
       pages.delete(jobId); uploads.delete(jobId); reviews.delete(jobId);

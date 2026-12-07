@@ -9,12 +9,12 @@ import { initializeJobsFixture, NativeJobsRepository } from '../store/native-job
 import { NativeLiveSubmissionLedger } from '../store/native-live-submission-ledger.js';
 import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js';
 import { JobsService } from '../workspace-core/jobs.js';
+import { fixtureTrackPolicyKey as key, hasUnresolvedFixtureAutoSend } from '../workspace-core/fixture-auto-send-hold.js';
 import { readJson, ReplayError } from './contracts.js';
 import { requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
 import { hasManualSubmission, manualSubmissionState, requireNoManualSubmission } from './submission-batch-store.js';
 import { boundTrackStore } from './track-auto-binding.js';
 import { submissionJob } from './submission-jobs.js';
-const key = 'fixture-track-auto';
 const nowText = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const fixtureTracks = ['Fictional Engineering', 'Fictional Field Engineering'];
 export class TrackManualConflict extends ReplayError {
@@ -61,6 +61,11 @@ function availableTracks(tx) {
         const track = object(value, 'job track');
         return get(track, 'enabled') === true ? [{ id: string(id), name: string(get(track, 'name')) }] : [];
     }).sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+}
+function trackSettings(tx, state) {
+    const tracks = availableTracks(tx);
+    return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
+        generation: state.generation, tracks };
 }
 function jobRecord(tx, id) {
     const raw = get(object(get(tx.jobs, 'jobs'), 'jobs'), id);
@@ -133,16 +138,16 @@ function alreadySubmitted(tx, id) {
     return tx.history.some(row => string(get(row, 'applicationId')) === id &&
         ['status', 'event'].some(field => ['completed', 'applied', 'submitted', 'confirmed_submitted'].includes(string(get(row, field)) ?? '')));
 }
-function waitingReason(state, entry, trackId) {
+function waitingReason(state, entry, trackId, unresolved) {
     if (!state.enabled)
         return 'auto_off';
     if (!state.trackIds.includes(trackId))
         return 'unselected_track';
     if (requiresFreshConsent(entry.jobId))
         return 'fresh_consent_required';
-    if (state.entries.some(row => row.status === 'submission_uncertain'))
+    if (unresolved)
         return 'verify_previous';
-    if (state.entries.some(row => row.status === 'claimed' || row.status === 'armed'))
+    if (state.entries.some(row => row.status === 'claimed'))
         return 'busy';
     return null;
 }
@@ -189,17 +194,19 @@ class TrackAutoStore {
     }
     view() {
         return this.run(async (tx, state) => {
-            const tracks = availableTracks(tx);
+            const unresolved = await hasUnresolvedFixtureAutoSend(this.ledger, state);
             const jobs = await Promise.all(state.entries.map(async (entry) => {
                 const current = scope(tx, entry);
                 const ready = entry.status === 'review_pending' && current && string(get(current.job, 'status')) === 'awaiting_review';
-                const reason = ready ? waitingReason(state, entry, current.trackId) ?? manualWait(await this.manualStatus(state, entry.jobId)) : null;
+                const reason = ready ? waitingReason(state, entry, current.trackId, unresolved) ?? manualWait(await this.manualStatus(state, entry.jobId)) : null;
                 return { ...publicEntry(entry), trackId: current?.trackId ?? null,
                     ...(ready ? { status: 'at_review' } : {}), ...(reason ? { reason } : {}) };
             }));
-            return { enabled: state.enabled, trackIds: state.trackIds.filter(id => tracks.some(track => track.id === id)),
-                generation: state.generation, tracks, jobs };
+            return { ...trackSettings(tx, state), jobs };
         });
+    }
+    readSettings() {
+        return this.run(async (tx, state) => trackSettings(tx, state));
     }
     status(run) {
         return this.run(async (_tx, state) => publicEntry(matchRun(state, run)));
@@ -220,11 +227,12 @@ class TrackAutoStore {
             if (enabled && (!sorted.length || trackIds.some(id => !available.has(id) && !state.trackIds.includes(id))))
                 throw new ReplayError('Select at least one fictional Job Track before enabling Auto-submit.');
             if (state.enabled === enabled && JSON.stringify(state.trackIds) === JSON.stringify(sorted))
-                return;
+                return trackSettings(tx, state);
             state.enabled = enabled;
             state.trackIds = sorted;
             state.generation++;
             await this.ledger.write(key, state);
+            return trackSettings(tx, state);
         });
     }
     async requireTrackScopeFor(state, jobIds) {
@@ -386,7 +394,7 @@ class TrackAutoStore {
             }
             if (string(get(current.job, 'status')) === 'saved')
                 await updateStatus(tx, current.job, 'awaiting_review');
-            const reason = waitingReason(state, entry, current.trackId) ?? manualWait(manual);
+            const reason = waitingReason(state, entry, current.trackId, await hasUnresolvedFixtureAutoSend(this.ledger, state)) ?? manualWait(manual);
             if (reason)
                 return { status: reason === 'fresh_consent_required' ? 'stopped' : 'waiting', reason };
             requireJobUnclaimed(tx.coordinator, run.jobId);
@@ -417,7 +425,7 @@ class TrackAutoStore {
                 await this.ledger.write(key, state);
                 return publicEntry(entry);
             }
-            const waiting = manualWait(manual);
+            const waiting = await hasUnresolvedFixtureAutoSend(this.ledger, state) ? 'verify_previous' : manualWait(manual);
             if (waiting) {
                 entry.status = 'review_pending';
                 delete entry.claim;

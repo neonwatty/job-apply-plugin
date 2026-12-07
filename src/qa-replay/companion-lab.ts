@@ -103,6 +103,18 @@ export async function companionLab(action: string, input: unknown): Promise<unkn
       manualFile: manual || primary?.trackAuto || !primary ? manualPath : trackPath };
   }
 
+  if (action === 'track-settings') {
+    fields(input, []);
+    return (await openTrackAutoStore(root, true)).readSettings();
+  }
+  if (action === 'set-track-auto') {
+    const { enabled, trackIds, expectedGeneration } = fields(input, ['enabled', 'trackIds', 'expectedGeneration']);
+    if (typeof enabled !== 'boolean' || !Array.isArray(trackIds) || new Set(trackIds).size !== trackIds.length
+      || trackIds.some(id => typeof id !== 'string') || typeof expectedGeneration !== 'number' || !Number.isSafeInteger(expectedGeneration))
+      throw new ReplayError('Invalid Track Auto-submit settings.');
+    return (await openTrackAutoStore(root, true)).settings(enabled, trackIds, expectedGeneration);
+  }
+
   if (action === 'load') {
     fields(input, []);
     const { track, manual, trackStore } = await withQaLock(lock, async () => ({
@@ -130,15 +142,6 @@ export async function companionLab(action: string, input: unknown): Promise<unkn
       const report = !enabled && session?.batch ? await stopSubmissionBatch(session.batch.batchId) : null;
       await saveLabState(join(root, 'lab-mode.json'), enabled);
       return { approvalEnabled: enabled, report };
-    }
-    if (action === 'set-track-auto') {
-      const { enabled, trackIds, expectedGeneration } = fields(input, ['enabled', 'trackIds', 'expectedGeneration']);
-      if (typeof enabled !== 'boolean' || !Array.isArray(trackIds) || new Set(trackIds).size !== trackIds.length
-        || trackIds.some(id => typeof id !== 'string') || typeof expectedGeneration !== 'number' || !Number.isSafeInteger(expectedGeneration))
-        throw new ReplayError('Invalid Track Auto-submit settings.');
-      const store = await openTrackAutoStore(root, true);
-      await store.settings(enabled, trackIds, expectedGeneration);
-      return store.view();
     }
     if (action === 'start-track-auto') {
       const jobs = selectedJobs(input);

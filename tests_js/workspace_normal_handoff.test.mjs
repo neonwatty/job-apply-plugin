@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -9,6 +9,7 @@ import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core
 import { exec } from './normal_handoff_browser_support.mjs';
 import { installNormalPackage, normalHarness } from './normal_handoff_store_support.mjs';
 import { fictionalFacts, fictionalResume } from './normal_handoff_portal_support.mjs';
+import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
 
 async function prepareReview(fixture, jobId, setup, initialFill = false, options = {}) {
   const { cli, file, browser, portal, executable } = fixture;
@@ -74,7 +75,8 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
     const setup = await fixture.seed(['waiting', 'later', 'held', 'after', 'missing', 'consent']);
     await fixture.launch();
     assert.equal(await fixture.toggle().isChecked(), false);
-    const waiting = await prepareReview(fixture, 'waiting', setup, true);
+    let waitingResume;
+    const waiting = await prepareReview(fixture, 'waiting', setup, true, { onAttempt: attempt => { waitingResume = attempt.resume; } });
     const submit = (jobId, jobRevision) => fixture.browser.operate('submit', { jobId, jobRevision });
     const count = jobId => fixture.portal.records.get(jobId).requests;
     await assert.rejects(submit('waiting', waiting), error => /Track Auto-submit is off/.test(error.stderr));
@@ -83,8 +85,21 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
     await fixture.setOptIn(true);
     await fixture.browser.operate('fill', { jobId: 'waiting', field: 'phone', value: '2025550143' });
     assert.deepEqual(await submit('waiting', waiting), { status: 'stopped', reason: 'review_changed' });
+    const direct = async () => fixture.cli('submission', 'track-send', '--input', await fixture.file({
+      jobId: 'waiting', jobRevision: waiting, ...await fixture.browser.testCurrentReview('waiting'),
+    }));
+    await assert.rejects(direct(), error => /browser review or accepted attachment changed/.test(error.stderr));
     assert.equal(count('waiting'), 0);
     await fixture.browser.operate('fill', { jobId: 'waiting', field: 'phone', value: fictionalFacts.phone });
+    await fixture.browser.clearTestAttachment('waiting');
+    await fixture.browser.operate('upload', { jobId: 'waiting', resumeId: waitingResume.id,
+      resumeRevision: waitingResume.revision, path: waitingResume.path });
+    assert.notEqual((await fixture.browser.testCurrentReview('waiting')).attachment.acceptance,
+      fixture.browser.testReview('waiting').attachment.acceptance);
+    await assert.rejects(direct(), error => /browser review or accepted attachment changed/.test(error.stderr));
+    assert.equal(count('waiting'), 0);
+    fixture.browser.restoreFrozenTestAttachment('waiting');
+    await fixture.browser.restoreTestAttachment('waiting');
     const first = await submit('waiting', waiting);
     assert.equal(first.status, 'confirmed_submitted');
     assert.match(first.receiptId, /^receipt:/);
@@ -157,7 +172,8 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
       await prepareReview(fixture, id, setup);
       assert.equal(count(id), 0);
     }
-    t.diagnostic(JSON.stringify({ off: 0, editedWaitingDraft: 0, waiting: 1, later: 1, revoked: 0, changed: 0, changedDestination: 0, changedAttachment: 0, lost: 1, whileHeld: 0,
+    t.diagnostic(JSON.stringify({ off: 0, editedWaitingDraft: 0, suppliedHttpsReplacement: 0, sameBytesNewAcceptance: 0,
+      waiting: 1, later: 1, revoked: 0, changed: 0, changedDestination: 0, changedAttachment: 0, lost: 1, whileHeld: 0,
       wrongProof: 0, unselectedTrack: 0, manualDuplicate: 0, unrelatedManual: 1, originalAfterProof: 1, nextAfterProof: 1, missing: 0, consent: 0 }));
   } finally {
     if (fixture) await fixture.dispose();
@@ -278,4 +294,117 @@ test('the existing Chrome launcher preserves a caller-owned binding file', async
     await assert.rejects(exec(process.execPath, [launcher, binding], { env, timeout: 5000 }), /EEXIST/);
     assert.equal(await readFile(binding, 'utf8'), original);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+async function prepareLabReview(form) {
+  await form.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
+  await form.getByText('Fictional answers and résumé loaded.', { exact: true }).waitFor();
+  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await form.getByRole('heading', { name: 'Review application', exact: true }).waitFor();
+}
+
+test('both automatic fixture paths honor one durable hold in a shared Store', { timeout: 150_000 }, async t => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'shared-auto-send-'));
+  let fixture;
+  const release = Promise.withResolvers();
+  try {
+    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
+    fixture = await normalHarness(directory, plugin, ['uncertain', 'waiting', 'manual', 'revoked'], { labFault: 'drop_reply' });
+    const setup = await fixture.seed(['uncertain', 'waiting', 'manual', 'revoked']);
+    const labTrack = await fixture.cli('store', 'track-create', '--input', await fixture.file({ name: 'Fictional Engineering' }));
+    await fixture.launch();
+    const settings = await fixture.labRequest('track-settings');
+    await fixture.labRequest('set-track-auto', { enabled: true, trackIds: [setup.track.id, labTrack.id], expectedGeneration: settings.generation });
+    const uncertain = await prepareReview(fixture, 'uncertain', setup);
+    const waiting = await prepareReview(fixture, 'waiting', setup);
+    const manual = await prepareReview(fixture, 'manual', setup);
+    const revoked = await prepareReview(fixture, 'revoked', setup);
+    const { revision } = await fixture.cli('store', 'profile-inspect');
+    await fixture.cli('store', 'profile-patch', '--expected-revision', String(revision), '--source', 'user',
+      '--input', await fixture.file({ applicationPreferences: { submitAfterApproval: true } }));
+    const submit = (jobId, jobRevision) => fixture.browser.operate('submit', { jobId, jobRevision });
+    const ordinaryCount = jobId => fixture.portal.records.get(jobId).requests;
+    const { runs: [labRun] } = await fixture.labRequest('start-track-auto', { jobIds: ['greenhouse-demo'] });
+    const labForm = await fixture.browser.settingsPage(labRun.url);
+    const shown = text => labForm.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 12000 });
+    const priorClaim = Promise.withResolvers();
+    await labForm.route('**/__qa/track-auto/activate', async route => {
+      priorClaim.resolve(route.request().postDataJSON().claimId);
+      await release.promise;
+      await route.continue();
+    }, { times: 1 });
+    await prepareLabReview(labForm);
+    assert.match(await priorClaim.promise, /^[a-f0-9-]{36}$/);
+    assert.equal((await fixture.labRequest()).trackAuto.jobs[0].status, 'claimed');
+    fixture.portal.behaviors.set('uncertain', 'lost');
+    assert.equal((await submit('uncertain', uncertain)).status, 'verify_submission_status');
+    assert.equal(ordinaryCount('uncertain'), 1);
+    const refusedActivation = labForm.waitForResponse(response => response.url().endsWith('/__qa/track-auto/activate'));
+    release.resolve();
+    assert.deepEqual(await (await refusedActivation).json(), { status: 'waiting', reason: 'verify_previous' });
+    await shown('Verify the previous submission before continuing.');
+    assert.equal((await portalJournal(fixture.lab, labRun)).requests, 0);
+    await fixture.restart();
+    await fixture.setOptIn(false);
+    await fixture.setOptIn(true);
+    assert.equal((await fixture.labRequest()).trackAuto.jobs[0].reason, 'verify_previous');
+    assert.equal((await portalJournal(fixture.lab, labRun)).requests, 0);
+    assert.equal((await fixture.browser.submitManual('manual', manual, fixture.file)).status, 'confirmed_submitted');
+    assert.equal(ordinaryCount('manual'), 1);
+
+    fixture.portal.behaviors.delete('uncertain');
+    assert.equal((await fixture.cli('submission', 'track-verify', '--id', 'uncertain')).status, 'confirmed_submitted');
+    await shown('Verify submission status.');
+    const labAccepted = await portalJournal(fixture.lab, labRun);
+    assert.equal(labAccepted.requests, 1);
+    assert.ok(labAccepted.accepted.confirmation);
+    assert.equal((await submit('waiting', waiting)).status, 'verify_previous');
+    assert.equal(ordinaryCount('waiting'), 0);
+    await fixture.restart();
+    await fixture.setOptIn(false);
+    await fixture.setOptIn(true);
+    assert.equal((await submit('waiting', waiting)).status, 'verify_previous');
+    assert.equal(ordinaryCount('waiting'), 0);
+    const verified = await verifyPortalRun(fixture.lab, labRun);
+    assert.equal(verified.status, 'confirmed_submitted');
+    assert.match(verified.receiptId, /^receipt:/);
+    assert.equal((await submit('waiting', waiting)).status, 'confirmed_submitted');
+    assert.equal(ordinaryCount('waiting'), 1);
+    assert.equal(ordinaryCount('uncertain'), 1);
+    assert.deepEqual(await portalJournal(fixture.lab, labRun), labAccepted);
+
+    await fixture.labRequest('set-approval', { enabled: true });
+    const { runs: [manualRun] } = await fixture.labRequest('start', { jobIds: ['sample-forward-deployed-engineer'] });
+    const manualForm = await fixture.browser.settingsPage(manualRun.url);
+    await prepareLabReview(manualForm);
+    await fixture.labRequest('check-reviews', {});
+    const { batchId, batchRevision } = await fixture.labRequest('preview', {});
+    await fixture.labRequest('approve', { batchId, batchRevision, ownerConfirmed: true });
+    const lock = await open(join(fixture.lab, batchId, '.batch.lock'), 'r+');
+    assert.equal(fixture.provider.tryLock(lock.fd), true);
+    const manualExecution = fixture.labRequest('execute', { batchId });
+    void manualExecution.catch(() => {});
+    try {
+      await fixture.reloadSettings();
+      assert.equal(await fixture.toggle().isChecked(), true);
+      await fixture.setOptIn(false);
+      assert.equal((await fixture.labRequest('track-settings')).enabled, false);
+    } finally {
+      fixture.provider.unlock(lock.fd);
+      await lock.close();
+    }
+    const approvedReport = await manualExecution;
+    assert.equal(approvedReport.jobs[0].status, 'confirmed_submitted');
+    assert.ok(JSON.parse(await readFile(join(fixture.lab, manualRun.runId, 'synthetic-portal-acceptance.json'), 'utf8')).claimId);
+    await assert.rejects(submit('revoked', revoked), error => /Track Auto-submit is off/.test(error.stderr));
+    assert.equal(ordinaryCount('revoked'), 0);
+    t.diagnostic(JSON.stringify({ labPriorClaimDuringOrdinaryHold: 0, labWhileOrdinaryHeldAfterRestart: 0,
+      ordinaryUncertainAccepted: 1, unrelatedManualWhileHeld: 1, labAcceptedAfterOrdinaryVerification: 1,
+      ordinaryWhileLabHeld: 0, ordinaryWhileLabHeldAfterRestart: 0, ordinaryAfterLabVerification: 1,
+      settingsRevokedWhileManualBatchLocked: true, ordinaryAfterRevocation: 0, approvedManualAfterRevocation: 1 }));
+  } finally {
+    release.resolve();
+    if (fixture) await fixture.dispose();
+    else await rm(directory, { recursive: true, force: true });
+  }
 });
