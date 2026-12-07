@@ -15,6 +15,29 @@ function matchesFinalBody(request, expected) {
   return body.toString() === expected;
 }
 
+function inspectFixtureForm({ review, activation }) {
+  const form = document.querySelector('form');
+  const final = document.querySelector('#submit');
+  if (!form || !(final instanceof HTMLButtonElement) || final.form !== form
+    || (review && (form !== review.form || final !== review.final))) return null;
+  const fields = [...form.querySelectorAll('input:not([type=hidden])')].map(input => ({
+    id: input.id,
+    role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : 'textbox',
+    required: input.type === 'file' || input.required,
+    verified: input.type === 'file' ? document.querySelector('#attachment').textContent === 'Accepted: ' + input.files[0]?.name && !!document.querySelector('#upload').value
+      : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
+    exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked : input.value,
+  }));
+  const observed = { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
+    final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
+    destination: location.href, action: final.hasAttribute('formaction') ? final.formAction : form.action,
+    upload: document.querySelector('#upload').value };
+  if (!activation) return observed;
+  if (Date.now() >= activation.deadline || JSON.stringify(observed) !== JSON.stringify(activation.form)) return false;
+  review.form.requestSubmit(review.final);
+  return true;
+}
+
 export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, headed = false }) {
   const browser = await chromium.launch({
     channel: headed && process.platform === 'darwin' ? 'chrome' : undefined,
@@ -51,20 +74,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   const canonical = (input, jobId) => canonicalFixtureSubmissionObservation(input, portal.origin + '/jobs/' + jobId);
   async function observation(jobId) {
     const page = current(jobId);
-    const form = await page.evaluate(() => {
-      const fields = [...document.querySelector('form').querySelectorAll('input:not([type=hidden])')].map(input => ({
-        id: input.id,
-        role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : 'textbox',
-        required: input.type === 'file' || input.required,
-        verified: input.type === 'file' ? document.querySelector('#attachment').textContent === 'Accepted: ' + input.files[0]?.name && !!document.querySelector('#upload').value
-          : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
-        exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked : input.value,
-      }));
-      const final = document.querySelector('#submit');
-      return { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
-        final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
-        destination: location.href, action: final.form.action, upload: document.querySelector('#upload').value };
-    });
+    const form = await page.evaluate(inspectFixtureForm, { review: pinnedSessions.get(jobId)?.review });
+    if (!form) throw Error('The fictional final control changed');
     if (form.action !== page.url() + '/submit') throw Error('The fictional destination changed');
     const upload = uploads.get(jobId);
     const accepted = upload && upload.acceptance === form.upload;
@@ -83,11 +94,13 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
 
   portal.setActivator(async (input, permit, authorize) => {
     const { jobId, deadline } = input;
-    let page;
+    const review = pinnedSessions.get(jobId)?.review;
+    if (!review) return { status: 'not_sent' };
+    let page, fresh;
     try {
       if (beforeActivation) await beforeActivation(current(jobId));
       page = current(jobId);
-      const fresh = await observation(jobId);
+      fresh = await observation(jobId);
       const frozen = reviews.get(jobId);
       if (input.review && (!frozen || canonical(frozen.observation, jobId) !== canonical(input.observation, jobId)
         || frozen.attachment.acceptance !== input.attachment.acceptance)) return { status: 'not_sent' };
@@ -99,17 +112,20 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       .map(field => [field.id, field.value]));
     expected.append('upload', input.attachment.acceptance);
     expected.sort();
-    dispatch = { page, url: page.url() + '/submit', permit, sent: false, deadline, body: expected.toString() };
+    const attempt = { page, url: page.url() + '/submit', permit, sent: false, deadline, body: expected.toString() };
     try {
-      if (afterReviewCheck) await afterReviewCheck(jobId);
+      if (afterReviewCheck) await afterReviewCheck(jobId, page);
       authorize();
-      await page.getByRole('button', { name: 'Submit application', exact: true }).click({ timeout: 3000 });
-      if (!dispatch.sent) return { status: 'not_sent' };
+      dispatch = attempt;
+      const activated = await page.evaluate(inspectFixtureForm, { review, activation: { form: fresh.form, deadline } });
+      if (!activated) return { status: 'not_sent' };
+      await page.waitForURL(attempt.url, { waitUntil: 'commit', timeout: 2500 });
+      if (!attempt.sent) return { status: 'not_sent' };
       await page.getByRole('heading', { name: 'Application confirmed' }).waitFor({ timeout: 2500 });
       if (await page.locator('#job').textContent() !== jobId) return { status: 'uncertain' };
       return { status: 'confirmed', confirmation: await page.locator('#confirmation').textContent() };
-    } catch { return { status: dispatch.sent ? 'uncertain' : 'not_sent' }; }
-    finally { dispatch = undefined; }
+    } catch { return { status: attempt.sent ? 'uncertain' : 'not_sent' }; }
+    finally { if (dispatch === attempt) dispatch = undefined; }
   });
 
   async function operate(operation, args) {
@@ -122,7 +138,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       pages.set(jobId, page);
       if (portal.openPinnedReview) {
         const session = portal.openPinnedReview(jobId);
-        pinnedSessions.set(jobId, session);
+        pinnedSessions.set(jobId, { session });
         page.once('close', () => portal.disconnectPinnedReview(session));
       }
       await page.goto(args.url);
@@ -151,6 +167,12 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       await page.getByRole('button', { name: 'Review application', exact: true }).click();
       const atReview = await page.locator('#stage').textContent() === 'Review application';
       if (atReview && portal.existingTab) await page.locator('#stage[data-review-recorded=true]').waitFor();
+      if (atReview && !portal.existingTab) {
+        const pinned = pinnedSessions.get(jobId);
+        pinned.review ??= await page.evaluateHandle(() => ({
+          form: document.querySelector('form'), final: document.querySelector('#submit'),
+        }));
+      }
       return { atReview };
     }
     const observed = await observation(jobId);
@@ -160,7 +182,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
         && form.fields.every(field => field.verified && field.id !== 'agreement')) {
         const exact = draft(observed);
         reviews.set(jobId, { observation: exact, attachment: upload });
-        portal.recordPinnedReview?.(pinnedSessions.get(jobId), { observation: exact, acceptance: upload.acceptance });
+        portal.recordPinnedReview?.(pinnedSessions.get(jobId).session, { observation: exact, acceptance: upload.acceptance });
       }
       return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
         verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
@@ -245,7 +267,12 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     disconnectTestPage: async jobId => {
       await current(jobId).close();
       pages.delete(jobId); uploads.delete(jobId); reviews.delete(jobId);
+      pinnedSessions.delete(jobId);
     },
+    changeTestSubmitDestination: (jobId, destination) => current(jobId).locator('#submit').evaluate((button, action) => {
+      if (action) button.formAction = action;
+      else button.removeAttribute('formaction');
+    }, destination),
     restoreTestDestination: jobId => current(jobId).locator('form').evaluate(form => { form.action = location.href + '/submit'; }),
     restoreTestAttachment: jobId => current(jobId).locator('#upload').evaluate((field, acceptance) => { field.value = acceptance; }, uploads.get(jobId)?.acceptance),
     close: () => browser.close() };

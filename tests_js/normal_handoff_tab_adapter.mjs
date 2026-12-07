@@ -110,23 +110,25 @@ export function fixtureReviewAdapter(existingTab) {
 export function tabActivationScript(endpoint) {
   return `
   const exact = values => JSON.stringify(values.sort((left,right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-  function observe() {
-    const final=document.querySelector('#submit');
+  function observe(final) {
+    if (!(final instanceof HTMLButtonElement) || final.form !== form) return null;
+    const destination = location.href + '/submit';
+    const action = final.hasAttribute('formaction') ? final.formAction : form.action;
     const controls=[...form.querySelectorAll('input:not([type=hidden])')].map(input => ({
       id:input.id,kind:input.type==='file'?'file':input.type==='checkbox'?'check':'text',
       value:input.type==='file'?[...input.files].map(item=>item.name):input.type==='checkbox'?input.checked:input.value
     }));
     const complete = form.checkValidity() && !form.querySelector('#agreement') && !!file.files[0] &&
       attachment.textContent === 'Accepted: ' + file.files[0].name && !!upload.value &&
-      document.querySelector('#stage').textContent === 'Review application' && form.action === location.href + '/submit';
+      document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination;
     return {complete,destination:location.href,jobIdentity:document.querySelector('#posting').textContent,controls,
       finalControl:{id:final.id,label:final.textContent,enabled:!final.hidden&&!final.disabled}};
   }
   const endpoint=${JSON.stringify(endpoint)};
   const stream = new EventSource(${JSON.stringify(endpoint)});
   document.querySelector('#continue').addEventListener('click', async () => {
-    const observation=observe();
-    if (!observation.complete || !observation.finalControl.enabled) return;
+    const observation=observe(document.querySelector('#submit'));
+    if (!observation?.complete || !observation.finalControl.enabled) return;
     const recorded=await fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({status:'review',observation,acceptance:upload.value})});
     if (recorded.ok) {
@@ -139,8 +141,8 @@ export function tabActivationScript(endpoint) {
   stream.onmessage = event => {
     const {observation,acceptance,deadline,permit}=JSON.parse(event.data);
     const final=document.querySelector('#submit');
-    const current=observe();
-    if (!current.complete || !current.finalControl.enabled || upload.value !== acceptance || Date.now() >= deadline ||
+    const current=observe(final);
+    if (!current?.complete || !current.finalControl.enabled || upload.value !== acceptance || Date.now() >= deadline ||
       current.destination !== observation.destination || current.jobIdentity !== observation.jobIdentity ||
       current.finalControl.id !== observation.finalControl.id || current.finalControl.label !== observation.finalControl.label ||
       exact(current.controls) !== exact(observation.controls)) {

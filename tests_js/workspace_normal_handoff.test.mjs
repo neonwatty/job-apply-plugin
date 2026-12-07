@@ -125,6 +125,27 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
     fixture.browser.setBeforeActivation(undefined);
     assert.equal(count('later'), 0);
     await fixture.browser.restoreTestAttachment('later');
+    for (const replacementId of ['replacement-submit', 'submit']) {
+      let original, replaced;
+      fixture.browser.setAfterReviewCheck(async (jobId, page) => {
+        assert.equal(jobId, 'later');
+        original = await page.locator('#submit').elementHandle();
+        replaced = await original.evaluate((button, id) => {
+          const replacement = button.cloneNode(true);
+          replacement.id = id;
+          button.replaceWith(replacement);
+          return replacement.isConnected && !button.isConnected && replacement.textContent === button.textContent;
+        }, replacementId);
+      });
+      assert.deepEqual(await submit('later', later), { status: 'stopped', reason: 'review_changed' });
+      fixture.browser.setAfterReviewCheck(undefined);
+      assert.equal(replaced, true);
+      assert.equal(count('later'), 0);
+      assert.equal((await fixture.cli('submission', 'inspect', '--id', 'later')).status, 'no_agent_attempt');
+      assert.equal((await fixture.cli('store', 'job-get', '--id', 'later')).status, 'awaiting_review');
+      await original.evaluate((button, id) => document.getElementById(id).replaceWith(button), replacementId);
+      await original.dispose();
+    }
     assert.equal((await submit('later', later)).status, 'confirmed_submitted');
     assert.equal(count('later'), 1);
     const held = await prepareReview(fixture, 'held', setup);
@@ -192,7 +213,7 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
     assert.equal((await fixture.cli('submission', 'inspect', '--id', postCheck)).status, 'no_agent_attempt');
     assert.equal((await fixture.cli('store', 'job-get', '--id', postCheck)).status, 'awaiting_review');
     t.diagnostic(JSON.stringify({ off: 0, editedWaitingDraft: 0, suppliedHttpsReplacement: 0, sameBytesNewAcceptance: 0,
-      sameBytesReplacementAfterFinalCheck: 0,
+      sameBytesReplacementAfterFinalCheck: 0, replacedFinalControl: 0, replacedFinalControlWithSameId: 0,
       waiting: 1, later: 1, revoked: 0, changed: 0, changedDestination: 0, changedAttachment: 0, lost: 1, whileHeld: 0,
       wrongProof: 0, unselectedTrack: 0, manualDuplicate: 0, unrelatedManual: 1, originalAfterProof: 1, nextAfterProof: 1, missing: 0, consent: 0 }));
   } finally {
@@ -245,6 +266,13 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
     assert.deepEqual(await send(), { status: 'stopped', reason: 'review_changed' });
     assert.equal(fixture.portal.records.get('waiting').requests, 0);
     await fixture.browser.operate('fill', { jobId: 'waiting', field: 'phone', value: fictionalFacts.phone });
+    await fixture.browser.changeTestSubmitDestination('waiting', '/jobs/replacement/submit');
+    assert.deepEqual(await send(), { status: 'stopped', reason: 'review_changed' });
+    assert.equal(fixture.portal.records.get('waiting').requests, 0);
+    assert.equal(fixture.portal.records.get('replacement').requests, 0);
+    assert.equal((await fixture.cli('submission', 'inspect', '--id', 'waiting')).status, 'no_agent_attempt');
+    assert.equal((await fixture.cli('store', 'job-get', '--id', 'waiting')).status, 'awaiting_review');
+    await fixture.browser.changeTestSubmitDestination('waiting', null);
     const confirmed = await send();
     assert.equal(confirmed.status, 'confirmed_submitted');
     assert.equal(fixture.portal.records.get('waiting').requests, 1);
@@ -296,7 +324,7 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
     assert.equal(fixture.portal.records.get('waiting').requests, 1);
     t.diagnostic(JSON.stringify({ ordinaryHttp: 0, unboundHttp: 0, wrongOrigin: 0, wrongPosting: 0, editedReview: 0,
       suppliedReplacement: 0, identicalReplacementTab: 0, replacedBeforeHandoff: 0, failedReadiness: 0, recoveredWithNewReview: 1,
-      exactBoundHttp: 1, confirmedWhilePortalOffline: 1 }));
+      changedEffectiveDestination: 0, alternatePostingRequests: 0, exactBoundHttp: 1, confirmedWhilePortalOffline: 1 }));
   } finally {
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });
