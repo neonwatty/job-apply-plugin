@@ -8,6 +8,13 @@ import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core
 
 export const exec = promisify(execFile);
 
+function matchesFinalBody(request, expected) {
+  if (request.method() !== 'POST') return false;
+  const body = new URLSearchParams(request.postData() ?? '');
+  body.sort();
+  return body.toString() === expected;
+}
+
 export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, headed = false }) {
   const browser = await chromium.launch({
     channel: headed && process.platform === 'darwin' ? 'chrome' : undefined,
@@ -18,7 +25,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
   await context.routeWebSocket('**/*', socket => socket.close());
   const pages = new Map(), uploads = new Map(), reviews = new Map(), pinnedSessions = new Map(), actions = [];
-  let dispatch, beforeActivation;
+  let dispatch, beforeActivation, afterReviewCheck;
   await context.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -26,7 +33,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     if (url.origin !== portal.origin || (!controller && !/^\/jobs\/[a-z0-9-]+(?:\/(upload|submit))?$/.test(url.pathname)))
       return route.abort();
     if (!portal.existingTab && url.pathname.endsWith('/submit')) {
-      if (!dispatch || dispatch.page !== request.frame().page() || dispatch.url !== request.url() || dispatch.sent)
+      if (!dispatch || dispatch.page !== request.frame().page() || dispatch.url !== request.url()
+        || dispatch.sent || Date.now() >= dispatch.deadline || !matchesFinalBody(request, dispatch.body))
         return route.abort();
       dispatch.sent = true;
       return route.continue({ headers: { ...request.headers(), 'x-job-apply-browser-permit': dispatch.permit } });
@@ -87,9 +95,14 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
         || fresh.upload.acceptance !== input.attachment.acceptance
         || fresh.upload.digest !== input.attachment.digest || Date.now() >= deadline) return { status: 'not_sent' };
     } catch { return { status: 'not_sent' }; }
-    authorize();
-    dispatch = { page, url: page.url() + '/submit', permit, sent: false };
+    const expected = new URLSearchParams(input.observation.controls.filter(field => field.kind === 'text')
+      .map(field => [field.id, field.value]));
+    expected.append('upload', input.attachment.acceptance);
+    expected.sort();
+    dispatch = { page, url: page.url() + '/submit', permit, sent: false, deadline, body: expected.toString() };
     try {
+      if (afterReviewCheck) await afterReviewCheck(jobId);
+      authorize();
       await page.getByRole('button', { name: 'Submit application', exact: true }).click({ timeout: 3000 });
       if (!dispatch.sent) return { status: 'not_sent' };
       await page.getByRole('heading', { name: 'Application confirmed' }).waitFor({ timeout: 2500 });
@@ -198,8 +211,31 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     return cli('submission', 'outcome', '--input', await file({ jobId, claimId: claimed.claimId,
       status: result.status === 'confirmed' ? 'confirmed' : 'uncertain', confirmation: result.confirmation ?? null }));
   }
+  async function deferTestUpload(jobId) {
+    const page = current(jobId);
+    const response = page.waitForResponse(page.url() + '/upload', { timeout: 5000 });
+    const completed = page.evaluate(async () => {
+      const finish = new Promise(resolve => document.addEventListener('fixture-complete-test-upload', resolve, { once: true }));
+      const file = document.querySelector('#resume').files[0];
+      const response = await fetch(location.href + '/upload', { method: 'POST', body: file });
+      if (!response.ok) throw Error('The fictional portal rejected the replacement file');
+      const { upload } = await response.json();
+      await finish;
+      document.querySelector('#upload').value = upload;
+      return upload;
+    });
+    void completed.catch(() => {});
+    if (!(await response).ok()) throw Error('The fictional portal rejected the pending upload');
+    return async () => {
+      await page.evaluate(() => document.dispatchEvent(new Event('fixture-complete-test-upload')));
+      const acceptance = await completed;
+      uploads.set(jobId, { ...uploads.get(jobId), acceptance });
+    };
+  }
   return { operate, actions, settingsPage, manualSelection, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
+    setAfterReviewCheck: operation => { afterReviewCheck = operation; },
     testReview: jobId => structuredClone(reviews.get(jobId)),
+    deferTestUpload,
     testCurrentReview: async jobId => {
       const observed = await observation(jobId);
       return { observation: draft(observed), attachment: observed.upload };

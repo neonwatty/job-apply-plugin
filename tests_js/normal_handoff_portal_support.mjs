@@ -87,8 +87,9 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
       throw Error('Invalid fixture activation');
     armed.set(attempt, jobId);
     const permit = opaque();
-    const session = tabAdapter ? uploads.get(incoming.attachment.acceptance)?.session : undefined;
-    const authorize = () => permits.set(permit, { jobId, attempt, deadline: incoming.deadline, session });
+    const acceptance = incoming.attachment.acceptance;
+    const session = tabAdapter ? uploads.get(acceptance)?.session : undefined;
+    const authorize = () => permits.set(permit, { jobId, attempt, deadline: incoming.deadline, session, acceptance });
     try { return await (tabAdapter ? tabAdapter.activate(incoming, session, permit, authorize) : activate(incoming, permit, authorize)); }
     finally { permits.delete(permit); }
   }
@@ -163,7 +164,8 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
       const upload = uploads.get(body.get('upload'));
       const valid = binding?.jobId === job && Date.now() < binding.deadline && !record.accepted
         && JSON.stringify([...body.keys()].sort()) === JSON.stringify(names)
-        && upload?.job === job && (!tabAdapter || upload.session === binding.session && body.get('session') === binding.session)
+        && body.get('upload') === binding.acceptance && upload?.job === job
+        && (!tabAdapter || upload.session === binding.session && body.get('session') === binding.session)
         && Object.entries(fictionalFacts).every(([name, value]) => body.get(name) === value);
       if (valid) record.accepted = { jobId: job, attempt: binding.attempt, confirmation: 'sha256:' + opaque(), attachmentDigest: 'sha256:' + digest(fictionalResume) };
       await save();

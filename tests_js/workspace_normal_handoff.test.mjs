@@ -71,8 +71,8 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
   let fixture;
   try {
     const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
-    fixture = await normalHarness(directory, plugin, ['waiting', 'later', 'held', 'after', 'outside', 'missing', 'consent']);
-    const setup = await fixture.seed(['waiting', 'later', 'held', 'after', 'missing', 'consent']);
+    fixture = await normalHarness(directory, plugin, ['waiting', 'later', 'held', 'after', 'outside', 'missing', 'consent', 'post-check']);
+    const setup = await fixture.seed(['waiting', 'later', 'held', 'after', 'missing', 'consent', 'post-check']);
     await fixture.launch();
     assert.equal(await fixture.toggle().isChecked(), false);
     let waitingResume;
@@ -172,7 +172,27 @@ test('packaged fictional HTTPS handoff uses the ordinary router and exact Track 
       await prepareReview(fixture, id, setup);
       assert.equal(count(id), 0);
     }
+    const postCheck = 'post-check';
+    const postCheckRevision = await prepareReview(fixture, postCheck, setup);
+    const completeUpload = await fixture.browser.deferTestUpload(postCheck);
+    let changedAfterCheck = false;
+    fixture.browser.setAfterReviewCheck(async jobId => {
+      assert.equal(jobId, postCheck);
+      await completeUpload();
+      const currentAttachment = (await fixture.browser.testCurrentReview(jobId)).attachment;
+      const frozen = fixture.browser.testReview(jobId).attachment;
+      assert.equal(currentAttachment.digest, frozen.digest);
+      assert.notEqual(currentAttachment.acceptance, frozen.acceptance);
+      changedAfterCheck = true;
+    });
+    assert.deepEqual(await submit(postCheck, postCheckRevision), { status: 'stopped', reason: 'review_changed' });
+    fixture.browser.setAfterReviewCheck(undefined);
+    assert.equal(changedAfterCheck, true);
+    assert.equal(count(postCheck), 0);
+    assert.equal((await fixture.cli('submission', 'inspect', '--id', postCheck)).status, 'no_agent_attempt');
+    assert.equal((await fixture.cli('store', 'job-get', '--id', postCheck)).status, 'awaiting_review');
     t.diagnostic(JSON.stringify({ off: 0, editedWaitingDraft: 0, suppliedHttpsReplacement: 0, sameBytesNewAcceptance: 0,
+      sameBytesReplacementAfterFinalCheck: 0,
       waiting: 1, later: 1, revoked: 0, changed: 0, changedDestination: 0, changedAttachment: 0, lost: 1, whileHeld: 0,
       wrongProof: 0, unselectedTrack: 0, manualDuplicate: 0, unrelatedManual: 1, originalAfterProof: 1, nextAfterProof: 1, missing: 0, consent: 0 }));
   } finally {
