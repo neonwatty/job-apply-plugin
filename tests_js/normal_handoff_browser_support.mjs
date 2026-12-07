@@ -10,7 +10,7 @@ export const exec = promisify(execFile);
 
 export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, headed = false }) {
   const browser = await chromium.launch({
-    channel: process.platform === 'darwin' ? 'chrome' : undefined,
+    channel: headed && process.platform === 'darwin' ? 'chrome' : undefined,
     headless: !headed,
     args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       ...(tls ? ['--ignore-certificate-errors-spki-list=' + tls.spki] : [])],
