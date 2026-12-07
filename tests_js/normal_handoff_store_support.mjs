@@ -63,6 +63,8 @@ export async function installNormalPackage(directory, { modelTransport = false, 
 
 export async function normalHarness(directory, plugin, jobs,
   { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '' } = {}) {
+  const lease = await resolvePackagedNativeLock(plugin);
+  const provider = loadPosixFlockProvider(lease);
   const root = join(directory, 'store'), binding = join(directory, 'normal'), lab = join(directory, 'lab');
   await mkdir(binding, { mode: 0o700 });
   await mkdir(lab, { mode: 0o700 });
@@ -86,8 +88,6 @@ export async function normalHarness(directory, plugin, jobs,
   let browser;
   try { if (!browserless) browser = await startNormalBrowser(tls, portal, { root, pluginRoot: plugin, cli, headed }); }
   catch (error) { await portal.close(); throw error; }
-  const lease = await resolvePackagedNativeLock(plugin);
-  const provider = loadPosixFlockProvider(lease);
   const repo = new NativeJobsRepository(root, provider);
   let owner, settings, ownerUrl, labOpened = false;
   async function launchOwner() {

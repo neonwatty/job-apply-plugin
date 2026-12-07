@@ -254,10 +254,30 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       uploads.set(jobId, { ...uploads.get(jobId), acceptance });
     };
   }
+  async function changeTestFormAttribute(jobId, selector, name, value) {
+    const page = current(jobId);
+    const control = page.locator(selector);
+    const previous = await control.getAttribute(name);
+    await control.evaluate((element, { name, value }) => element.setAttribute(name, value), { name, value });
+    let requests = 0, navigations = 0;
+    const countRequest = request => { if (new URL(request.url()).pathname.endsWith('/submit')) requests++; };
+    const countNavigation = frame => { if (frame === page.mainFrame()) navigations++; };
+    context.on('request', countRequest);
+    page.on('framenavigated', countNavigation);
+    return async () => {
+      context.off('request', countRequest);
+      page.off('framenavigated', countNavigation);
+      await control.evaluate((element, { name, previous }) => {
+        if (previous === null) element.removeAttribute(name);
+        else element.setAttribute(name, previous);
+      }, { name, previous });
+      return { requests, navigations };
+    };
+  }
   return { operate, actions, settingsPage, manualSelection, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
     setAfterReviewCheck: operation => { afterReviewCheck = operation; },
     testReview: jobId => structuredClone(reviews.get(jobId)),
-    deferTestUpload,
+    deferTestUpload, changeTestFormAttribute,
     testCurrentReview: async jobId => {
       const observed = await observation(jobId);
       return { observation: draft(observed), attachment: observed.upload };

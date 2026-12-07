@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -227,7 +227,15 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
   let fixture;
   try {
     const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
-    const jobs = ['waiting', 'replacement', 'pre-handoff', 'retry'];
+    const formChanges = [
+      ['button-type', '#submit', 'type', 'button'],
+      ['field-name', '#phone', 'name', 'alternate-phone'],
+      ['field-validity-name', '#phone', 'name', 'checkValidity'],
+      ['field-query-name', '#phone', 'name', 'querySelectorAll'],
+      ['form-method', 'form', 'method', 'get'],
+      ['submit-method', '#submit', 'formmethod', 'get'],
+    ];
+    const jobs = ['waiting', 'replacement', 'pre-handoff', 'retry', ...formChanges.map(([id]) => id)];
     fixture = await normalHarness(directory, plugin, jobs, { loopbackHttp: true, existingTab: true });
     const setup = await fixture.seed(jobs);
     await fixture.launch();
@@ -276,6 +284,20 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
     const confirmed = await send();
     assert.equal(confirmed.status, 'confirmed_submitted');
     assert.equal(fixture.portal.records.get('waiting').requests, 1);
+    for (const [id, selector, name, value] of formChanges) {
+      const revision = await prepareReview(fixture, id, setup);
+      const input = await fixture.file({ jobId: id, jobRevision: revision, attachment });
+      const submit = () => fixture.cli('submission', 'track-send', '--input', input);
+      const restore = await fixture.browser.changeTestFormAttribute(id, selector, name, value);
+      assert.deepEqual(await submit(), { status: 'stopped', reason: 'review_changed' }, id);
+      assert.deepEqual(await restore(), { requests: 0, navigations: 0 }, id);
+      assert.deepEqual(fixture.portal.records.get(id), { requests: 0, accepted: null }, id);
+      assert.equal((await fixture.cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt', id);
+      assert.equal((await fixture.cli('store', 'job-get', '--id', id)).status, 'awaiting_review', id);
+      assert.equal((await submit()).status, 'confirmed_submitted', id);
+      assert.equal(fixture.portal.records.get(id).requests, 1, id);
+      t.diagnostic(id + ': zero requests and navigations after change, one accepted send after restoration');
+    }
     async function replaceReviewedPage(jobId, resume) {
       const original = fixture.browser.testReview(jobId);
       await fixture.browser.disconnectTestPage(jobId);
@@ -329,6 +351,24 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('the normal fixture checks the native lock before starting resources', async () => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'normal-handoff-lock-preflight-'));
+  try {
+    const helper = new URL('./normal_handoff_store_support.mjs', import.meta.url).href;
+    const run = `
+      const { normalHarness } = await import(process.argv[1]);
+      const root = process.argv[2];
+      try {
+        const fixture = await normalHarness(root, root, ['waiting'], { loopbackHttp: true, browserless: true });
+        await fixture.dispose();
+      } catch (error) { console.error(error.message); process.exitCode = 1; }
+    `;
+    await assert.rejects(exec(process.execPath, ['--input-type=module', '--eval', run, helper, directory], { timeout: 5000 }),
+      error => error.code === 1 && error.stderr.trim() === 'Packaged native lock directory is unavailable');
+    assert.deepEqual(await readdir(directory), []);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 test('the existing Chrome launcher preserves a caller-owned binding file', async () => {

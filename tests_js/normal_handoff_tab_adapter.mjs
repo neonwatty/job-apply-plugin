@@ -109,23 +109,32 @@ export function fixtureReviewAdapter(existingTab) {
 
 export function tabActivationScript(endpoint) {
   return `
+  const endpoint = ${JSON.stringify(endpoint)};
   const exact = values => JSON.stringify(values.sort((left,right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+  function matchesWireFields(final, controls) {
+    const submitted = [...new FormData(form, final)].map(([id, value]) => ({ id, value }));
+    const expected = controls.filter(control => control.kind === 'text').map(({ id, value }) => ({ id, value }));
+    expected.push({ id: 'permit', value: '' }, { id: 'session', value: endpoint.split('/').at(-1) },
+      { id: 'upload', value: upload.value });
+    return exact(submitted) === exact(expected);
+  }
   function observe(final) {
-    if (!(final instanceof HTMLButtonElement) || final.form !== form) return null;
+    if (!(final instanceof HTMLButtonElement) || final.type !== 'submit' || final.form !== form) return null;
     const destination = location.href + '/submit';
     const action = final.hasAttribute('formaction') ? final.formAction : form.action;
-    const controls=[...form.querySelectorAll('input:not([type=hidden])')].map(input => ({
+    const method = final.hasAttribute('formmethod') ? final.formMethod : form.method;
+    const controls=[...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden])')].map(input => ({
       id:input.id,kind:input.type==='file'?'file':input.type==='checkbox'?'check':'text',
       value:input.type==='file'?[...input.files].map(item=>item.name):input.type==='checkbox'?input.checked:input.value
     }));
-    const complete = form.checkValidity() && !form.querySelector('#agreement') && !!file.files[0] &&
+    const complete = HTMLFormElement.prototype.checkValidity.call(form) && !controls.some(control => control.id === 'agreement') && !!file.files[0] &&
       attachment.textContent === 'Accepted: ' + file.files[0].name && !!upload.value &&
-      document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination;
+      document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination &&
+      method === 'post' && matchesWireFields(final, controls);
     return {complete,destination:location.href,jobIdentity:document.querySelector('#posting').textContent,controls,
       finalControl:{id:final.id,label:final.textContent,enabled:!final.hidden&&!final.disabled}};
   }
-  const endpoint=${JSON.stringify(endpoint)};
-  const stream = new EventSource(${JSON.stringify(endpoint)});
+  const stream = new EventSource(endpoint);
   document.querySelector('#continue').addEventListener('click', async () => {
     const observation=observe(document.querySelector('#submit'));
     if (!observation?.complete || !observation.finalControl.enabled) return;
@@ -152,7 +161,7 @@ export function tabActivationScript(endpoint) {
     }
     stream.close();
     document.querySelector('#permit').value=permit;
-    form.requestSubmit(final);
+    HTMLFormElement.prototype.requestSubmit.call(form, final);
   };
   `;
 }
