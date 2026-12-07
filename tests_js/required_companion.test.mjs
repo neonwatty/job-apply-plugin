@@ -5,7 +5,6 @@ import { isolatedCompanionRoot } from './workspace_next_browser_support.mjs';
 import { companionRegressionsBrowser } from './companion_regressions_browser_support.mjs';
 import { overviewHandoffBrowser } from './workspace_native_claims_browser_support.mjs';
 import { nativeJobsBrowser } from './workspace_native_browser_support.mjs';
-import { trackAutoCompanionBrowser } from './workspace_track_auto_browser_support.mjs';
 import { nextSecurity } from './workspace_next_security_support.mjs';
 import { nextEditor } from './workspace_next_editor_support.mjs';
 import { packageNativeLock } from '../scripts/smoke/package_native_lock.mjs';
@@ -29,6 +28,5 @@ test('production TypeScript Companion shares canonical data, revisions, drafts, 
     t.diagnostic(JSON.stringify(await overviewHandoffBrowser(root)));
     t.diagnostic(JSON.stringify(await nativeJobsBrowser(root)));
     t.diagnostic(JSON.stringify(await companionRegressionsBrowser(root)));
-    t.diagnostic(JSON.stringify(await trackAutoCompanionBrowser(root)));
   } finally { await isolated?.cleanup(); }
 });

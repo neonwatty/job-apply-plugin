@@ -28,10 +28,18 @@ export async function runAttemptCli(args) {
             const { NativeJobsRepository } = await import('../store/native-jobs.js');
             const { ClaimsService } = await import('../workspace-core/claims.js');
             const { ApplicationAuthorityService } = await import('../workspace-core/application-authority.js');
+            const { loadNormalHandoffFixture } = await import('../workspace-core/normal-handoff-fixture.js');
+            const { NormalHandoffReview } = await import('../workspace-core/normal-handoff-review.js');
+            const { NativeLiveSubmissionLedger } = await import('../store/native-live-submission-ledger.js');
             const { runAttemptBroker } = await import('./attempt-broker.js');
             await withNativeStore(root, await resolvePackagedNativeLock(pluginRoot), async (provider) => {
                 const repository = new NativeJobsRepository(root, provider);
-                await runAttemptBroker(root, new ClaimsService(repository), provider, {}, new ApplicationAuthorityService(repository));
+                const fixture = await loadNormalHandoffFixture(root);
+                const normal = fixture ? { fixture, ledger: new NativeLiveSubmissionLedger(root) } : undefined;
+                const normalReview = normal?.fixture.browser === 'retained'
+                    ? new NormalHandoffReview(normal.fixture, repository, normal.ledger) : undefined;
+                const broker = normalReview ? { normalReview } : {};
+                await runAttemptBroker(root, new ClaimsService(repository), provider, broker, new ApplicationAuthorityService(repository, undefined, normal));
             });
             return { output: '', exitCode: 0 };
         }

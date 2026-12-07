@@ -5,15 +5,18 @@ import { liveSubmissionEnabled } from '../contracts/workspace/submission-prefere
 import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { ClaimRepository, ClaimTransaction } from './claims.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
-import { canonicalSubmissionObservation, isSubmissionFingerprint, matchesSubmissionFingerprint,
+import { canonicalFixtureSubmissionObservation, canonicalSubmissionObservation, isSubmissionFingerprint, matchesSubmissionFingerprint,
   privateSubmissionFingerprint } from './submission-fingerprint.js';
+import type { NormalHandoffFixture } from './normal-handoff-fixture.js';
+import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
+import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
 
 type JobRevision = { jobId: string; jobRevision: string };
 type Item = JobRevision & { reviewFingerprint: string };
 type Bound = Item & { workspaceFingerprint: string };
 type Approval = { expiresAt: number; profileRevision: string; items: Bound[] };
 type ActionRecord = { approvalId: string; claimId: string; jobRevision: string; status: 'claimed' | 'uncertain' | 'confirmed';
-  confirmation?: string; targetFingerprint?: string };
+  confirmation?: string; targetFingerprint?: string; normalFixture?: string; attachmentDigest?: string };
 type ReconciledReceipt = { status: 'confirmed'; receiptId: string; targetFingerprint: string };
 export interface SubmissionLedger {
   read(key: string): Promise<unknown>;
@@ -210,7 +213,92 @@ export class LiveSubmissionService {
     });
   }
 
+  async trackSend(fixture: NormalHandoffFixture, input: unknown) {
+    const retained = fixture.browser === 'retained';
+    const packet = fields(input, retained ? ['jobId', 'jobRevision', 'attachment']
+      : ['jobId', 'jobRevision', 'observation', 'attachment']);
+    const { jobId, jobRevision } = readJobRevision(packet);
+    const posting = fixture.origin + '/jobs/' + jobId;
+    const supplied = retained
+      ? fields(packet.attachment, ['resumeId', 'resumeRevision', 'digest'])
+      : fields(packet.attachment, ['resumeId', 'resumeRevision', 'digest', 'acceptance']);
+    const result = await this.repository.claimTransaction(async tx => {
+      const job = requireAgentSubmittableReview(tx, { jobId, jobRevision });
+      check(string(get(job, 'url')) === posting && string(get(job, 'ats')) === 'greenhouse',
+        'the fictional job does not match the portal');
+      const policy = await normalTrackPolicy(this.ledger);
+      requireNormalTrack(policy, tx.jobs, job);
+      const key = liveSubmissionJobKey(jobId);
+      check(await this.ledger.read(key) === null, 'verify submission status before another attempt');
+      for (const earlier of policy.normalJobs ?? []) {
+        const action = await this.ledger.read(liveSubmissionJobKey(earlier)) as ActionRecord | null;
+        if (action?.normalFixture && action.status !== 'confirmed') return { status: 'verify_previous' as const };
+      }
+      const review = retained ? policy.normalReviews?.find(item => item.jobId === jobId && item.jobRevision === jobRevision
+        && item.attemptRevision === String(BigInt(jobRevision) - 1n) && item.origin === fixture.origin) : undefined;
+      check(!retained || review, 'the exact browser review was not retained for this handoff');
+      const proof = review ? await fixture.request('review', review).catch(() => null) : null;
+      check(!review || proof, 'the exact browser review is unavailable');
+      const reviewed = review ? fields(proof, ['observation', 'acceptance']) : null;
+      const observation = reviewed ? reviewed.observation : packet.observation;
+      const serialized = canonicalFixtureSubmissionObservation(observation, posting);
+      const attachment = { ...supplied, acceptance: reviewed ? reviewed.acceptance : supplied.acceptance } as Record<string, unknown>;
+      check(opaqueId(attachment.acceptance) && fingerprint(attachment.digest), 'the fictional attachment changed');
+      await bind(tx, { jobId, jobRevision,
+        reviewFingerprint: privateSubmissionFingerprint(serialized, await this.fingerprintKey(true), jobId, jobRevision) });
+      const selected = object(get(activeApplicationRun(tx.jobs)!, 'selection'), 'application résumé selection');
+      const resumeId = string(get(selected, 'resumeId'))!;
+      const resume = object(get(object(get(tx.resumes, 'resumes'), 'resumes'), resumeId), 'managed résumé');
+      check(resumeId === attachment.resumeId && int(get(resume, 'revision'))?.toString() === String(attachment.resumeRevision)
+        && 'sha256:' + string(get(resume, 'digest')) === attachment.digest, 'the accepted résumé no longer matches the reviewed selection');
+      const attempt = opaque();
+      const record: ActionRecord = { approvalId: attempt, claimId: attempt, jobRevision, status: 'claimed',
+        normalFixture: fixture.origin, attachmentDigest: String(attachment.digest), targetFingerprint: postingFingerprint(job) };
+      await rememberNormalTrackJob(this.ledger, policy, jobId);
+      await this.ledger.write(key, record);
+      // Hold the canonical Store lock across the trusted browser recheck and activation.
+      const observed = await fixture.request('activate', { jobId, attempt, observation, ...(review ? { review } : {}),
+        attachment, deadline: this.now() + 7_000 }).catch(() => null) as { status?: unknown; confirmation?: unknown } | null;
+      if (observed?.status === 'not_sent') {
+        await this.ledger.write(key, null);
+        return { status: 'stopped' as const, reason: 'review_changed' };
+      }
+      if (observed?.status === 'confirmed' && fingerprint(observed.confirmation)
+        && await this.normalConfirmation(fixture, jobId, record) === observed.confirmation)
+        return { status: 'accepted' as const, attempt, confirmation: String(observed.confirmation) };
+      await this.ledger.write(key, { ...record, status: 'uncertain' });
+      return { status: 'verify_submission_status' as const };
+    });
+    if (result.status !== 'accepted') return result;
+    return this.recordOutcome({ jobId, claimId: result.attempt, status: 'confirmed', confirmation: result.confirmation }, fixture.origin);
+  }
+
+  private async normalConfirmation(fixture: NormalHandoffFixture, jobId: string, record: ActionRecord) {
+    const proof = await fixture.request('verify', { jobId, attempt: record.claimId }).catch(() => null) as {
+      jobId?: string; attempt?: string; confirmation?: string; attachmentDigest?: string;
+    } | null;
+    return proof?.jobId === jobId && proof.attempt === record.claimId && proof.attachmentDigest === record.attachmentDigest
+      && fingerprint(proof.confirmation) ? proof.confirmation : null;
+  }
+
+  async trackVerify(fixture: NormalHandoffFixture, id: string) {
+    const jobId = safeId(id);
+    const record = await this.repository.claimTransaction(async () => {
+      const action = await this.ledger.read(liveSubmissionJobKey(jobId)) as ActionRecord | null;
+      check(action?.normalFixture === fixture.origin, 'no matching fictional submission attempt');
+      return action!;
+    });
+    const confirmation = record.status === 'confirmed' && typeof record.confirmation === 'string' && fingerprint(record.confirmation)
+      ? record.confirmation : await this.normalConfirmation(fixture, jobId, record);
+    if (!confirmation) return { status: 'verify_submission_status' };
+    return this.recordOutcome({ jobId, claimId: record.claimId, status: 'confirmed', confirmation }, fixture.origin);
+  }
+
   outcome(input: unknown) {
+    return this.recordOutcome(input);
+  }
+
+  private recordOutcome(input: unknown, normalFixture?: string) {
     const { jobId: rawId, claimId, status, confirmation } = fields(input, ['jobId', 'claimId', 'status', 'confirmation']);
     const jobId = safeId(typeof rawId === 'string' ? rawId : null);
     check(opaqueId(claimId) && (status === 'confirmed' ? fingerprint(confirmation)
@@ -219,6 +307,7 @@ export class LiveSubmissionService {
       const key = liveSubmissionJobKey(jobId);
       const prior = await this.ledger.read(key) as ActionRecord | null;
       check(prior?.claimId === claimId, 'submission attempt does not match');
+      check(prior!.normalFixture === normalFixture, 'the fictional attempt requires independent portal verification');
       const record: ActionRecord = prior!.status === 'confirmed' ? prior! : {
         ...prior!, status: status as 'confirmed' | 'uncertain',
         ...(typeof confirmation === 'string' ? { confirmation } : {}),

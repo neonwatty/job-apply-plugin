@@ -14,6 +14,9 @@ import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord } from './job-preflight.js';
 import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
+import type { NormalHandoffFixture } from './normal-handoff-fixture.js';
+import { normalTrackPolicy, requireNormalTrack } from './normal-handoff-track-policy.js';
+import type { SubmissionLedger } from './live-submission.js';
 
 export interface ApplicationAuthorityTransaction {
   authority: Document; jobs: Document; coordinator: Document; profile: Document; resumes: Document;
@@ -59,7 +62,8 @@ function authorityContextIsCurrent(record: Document, jobs: Document, profile: Do
 
 export class ApplicationAuthorityService {
   constructor(private readonly repository: ApplicationAuthorityRepository,
-    private readonly now = () => new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z')) {}
+    private readonly now = () => new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+    private readonly normal?: { fixture: NormalHandoffFixture; ledger: SubmissionLedger }) {}
 
   status(): Promise<Document> {
     return this.repository.applicationAuthorityTransaction(async tx => {
@@ -224,6 +228,10 @@ export class ApplicationAuthorityService {
         return set(doc({ authorized:true, mode:'autofill_to_review', reasonCode:'authorized_to_review_boundary',
           interrupt:false, authorizationId:trackRunId, revision:null, operations }), 'revision', get(slot, 'settingsRevision'));
       }
+      if (this.normal) {
+        const decision = await this.evaluateNormalTrack(tx, id, token, get(input, 'destinationUrl'), operations, answerRefs, sensitiveRefs);
+        if (decision) return decision;
+      }
       const authority = validateApplicationAuthorityDocument(tx.authority), record = activeApplicationAuthority(authority), now = this.now();
       if (record === null) return doc({ authorized:false, mode:'guided', reasonCode:'granular_confirmation_required', interrupt:true });
       if (string(get(record, 'status')) !== 'active') return doc({ authorized:false, mode:'guided', reasonCode:'authority_not_active', interrupt:true });
@@ -268,5 +276,32 @@ export class ApplicationAuthorityService {
         interrupt:false, authorizationId:string(get(record, 'authorizationId')), revision:null, operations:operations });
       set(result, 'revision', get(object(get(authority, 'metadata'), 'authority metadata'), 'revision')); return result;
     });
+  }
+
+  private async evaluateNormalTrack(tx: ApplicationAuthorityTransaction, id: string, token: Value, destination: Value,
+    operations: string[], answerRefs: string[], sensitiveRefs: string[]) {
+    const normal = this.normal!;
+    const posting = normal.fixture.origin + '/jobs/' + id;
+    const raw = get(object(get(tx.jobs, 'jobs'), 'jobs'), id);
+    if (raw === null) return null;
+    const job = object(raw, 'job');
+    if (string(get(job, 'url')) !== posting || string(get(job, 'ats')) !== 'greenhouse') return null;
+    const policy = await normalTrackPolicy(normal.ledger);
+    try { requireNormalTrack(policy, tx.jobs, job); } catch { return null; }
+    const deny = (reasonCode: string) => doc({ authorized: false, mode: 'guided', reasonCode, interrupt: true });
+    if (string(destination) !== posting) return deny('unexpected_destination');
+    try { requireClaim(tx.coordinator, tx.jobs, id, token, this.now()); }
+    catch { return deny('claim_missing_or_expired'); }
+    const run = activeApplicationRun(tx.jobs);
+    if (run === null || !currentRunJobIds(run).includes(id)
+      || get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
+      return deny('canonical_data_changed');
+    if (sensitiveRefs.length) return deny('sensitive_current_use_not_approved');
+    for (const ref of answerRefs) {
+      const answer = currentAnswer(tx.answers, ref);
+      if (answer === null || sensitiveAnswer(answer)) return deny('answer_not_confirmed_non_sensitive');
+    }
+    return doc({ authorized: true, mode: 'autofill_to_review', reasonCode: 'authorized_to_review_boundary',
+      interrupt: false, operations });
   }
 }

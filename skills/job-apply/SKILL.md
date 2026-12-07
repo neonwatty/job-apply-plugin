@@ -10,6 +10,8 @@ Complete the requested application through verified Review, then follow the owne
 
 ## Route the request
 
+For a normal fictional Track handoff explicitly provided by the bound fixture host, start with [the fictional normal handoff](references/normal-handoff-fixture.md). That route defines the Store, browser, consent, and final-action boundaries for this session.
+
 First read [answer-memory](../answer-memory/SKILL.md) to resolve the plugin and Store routing for `node "<plugin-root>/apps/companion/command.mjs" store`. Never access persistent applicant files directly.
 For first use or a cross-skill handoff, read the shared [workflow map](../answer-memory/references/workflow-map.md).
 

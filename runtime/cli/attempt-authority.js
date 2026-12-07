@@ -19,6 +19,7 @@ function projection(value, fields) {
 }
 export class AttemptAuthority {
     application;
+    normalReview;
     #service;
     #options;
     #timers;
@@ -28,10 +29,12 @@ export class AttemptAuthority {
     #revision = null;
     #trackRunId;
     #coverLetterPasteGranted = false;
+    #retainedReview = false;
     #closed = false;
     #pending = Promise.resolve();
-    constructor(service, options = {}, application) {
+    constructor(service, options = {}, application, normalReview) {
         this.application = application;
+        this.normalReview = normalReview;
         this.#service = service;
         this.#options = options;
         this.#timers = options.timers ?? defaultTimers;
@@ -68,6 +71,8 @@ export class AttemptAuthority {
             set(attempt, 'resume', projection(get(acquired, 'resume'), ['id', 'revision', 'contentRevision', 'digest', 'path']));
             if (has(acquired, 'coverLetter'))
                 set(attempt, 'coverLetter', get(acquired, 'coverLetter'));
+            if (this.normalReview && !scheduled)
+                this.#retainedReview = await this.normalReview.begin(id, this.#revision, string(get(object(get(attempt, 'job'), 'job'), 'url')));
             this.#timer = this.#timers.every(async () => {
                 try {
                     await this.#serial(() => this.#heartbeat());
@@ -141,8 +146,16 @@ export class AttemptAuthority {
                 const status = string(get(request, 'status'));
                 if (!['needs_info', 'awaiting_review'].includes(status ?? ''))
                     throw new Error('invalid request');
+                const session = object(get(request, 'session'), 'session');
+                const needsReviewAck = this.#retainedReview && status === 'awaiting_review';
+                const acknowledgment = string(get(session, 'fixtureReviewAck'));
+                if (has(session, 'fixtureReviewAck')) {
+                    if (!needsReviewAck || !acknowledgment || !/^review-[0-9a-f-]{36}$/.test(acknowledgment))
+                        throw new Error('invalid fixture review acknowledgment');
+                    session.delete(text('fixtureReviewAck'));
+                }
                 try {
-                    await this.#service.handoff(this.#jobId, this.#token, status, object(get(request, 'session'), 'session'), this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
+                    await this.#service.handoff(this.#jobId, this.#token, status, session, this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
                 }
                 catch (error) {
                     if (error instanceof Error && error.message === 'job revision conflict') {
@@ -151,8 +164,14 @@ export class AttemptAuthority {
                     }
                     throw error;
                 }
+                const review = needsReviewAck && acknowledgment
+                    ? await this.normalReview.capture(this.#jobId, this.#revision, acknowledgment) : null;
+                const retained = review ? await this.normalReview.retain(review).catch(() => false) : false;
                 await this.close();
-                return { response: set(attemptSuccess('handed_off'), 'status', text(status)), complete: true };
+                const response = set(attemptSuccess('handed_off'), 'status', text(status));
+                if (needsReviewAck)
+                    set(response, 'trackReviewBound', retained);
+                return { response, complete: true };
             }
             throw new Error('invalid request');
         });

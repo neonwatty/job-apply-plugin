@@ -15,7 +15,7 @@ function exactText(value, allowEmpty = false) {
         throw new JobsError('an observed form value appears masked, so its exact value cannot be rechecked');
     return value;
 }
-function destination(value) {
+function destination(value, fixturePosting) {
     const raw = exactText(value);
     let url;
     try {
@@ -24,12 +24,21 @@ function destination(value) {
     catch {
         invalid();
     }
-    if (url.protocol !== 'https:' || url.username || url.password)
+    if (url.username || url.password || (fixturePosting === undefined ? url.protocol !== 'https:' : raw !== fixturePosting))
         invalid();
     return raw;
 }
 /** Produces a canonical serialization of the browser's exact current logical controls. */
 export function canonicalSubmissionObservation(input) {
+    return canonicalObservation(input);
+}
+/** Only for a posting resolved by the isolated normal-handoff binding. */
+export function canonicalFixtureSubmissionObservation(input, posting) {
+    if (!/^https?:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/jobs\/[a-z0-9-]+$/.test(posting))
+        invalid();
+    return canonicalObservation(input, posting);
+}
+function canonicalObservation(input, fixturePosting) {
     const form = record(input, ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete']);
     const final = record(form.finalControl, ['id', 'label', 'enabled']);
     if (form.complete !== true || final.enabled !== true || !Array.isArray(form.controls)
@@ -50,7 +59,7 @@ export function canonicalSubmissionObservation(input) {
     if (new Set(controls.map(row => row.id)).size !== controls.length)
         invalid();
     return JSON.stringify({
-        version: 1, destination: destination(form.destination), jobIdentity: exactText(form.jobIdentity),
+        version: 1, destination: destination(form.destination, fixturePosting), jobIdentity: exactText(form.jobIdentity),
         finalControl: { id: exactText(final.id), label: exactText(final.label), enabled: true }, controls,
     });
 }
