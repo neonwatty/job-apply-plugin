@@ -10,8 +10,9 @@ import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';
-import { assertReplayStopped, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
+import { assertReplayStopped, assertRetained, corruptReceipts, proveManualCleanupOrder, proveManualRevocation, proveManualScopeRace, proveReceiptLogRecovery,
   proveTrackSettingsReadOrder, writeManualClaimPause } from './workspace_track_auto_failure_support.mjs';
+import { proveManualDeadlinesAndRetirement, writeManualClockPreload } from './workspace_track_auto_manual_lifecycle_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
@@ -151,7 +152,7 @@ async function editNotesAndPriority(page) {
 
 async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false,
   retainedUncertain = false, standaloneBoundary = false, scopeRace = false, receiptFailure = false, settingsRace = false,
-  cleanupOrder = false, revokeManual = false } = {}) {
+  cleanupOrder = false, revokeManual = false, manualDeadlines = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -176,7 +177,8 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     labReady = true;
     await initializeJobsFixture(store);
     const claimPause = revokeManual ? await writeManualClaimPause(buildRoot, root) : null;
-    workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault, claimPause?.preload);
+    const clock = manualDeadlines ? await writeManualClockPreload(buildRoot, root) : null;
+    workspace = await boot(buildRoot, store, lab, fixture.receipt.artifact, fault, claimPause?.preload ?? clock?.preload);
     const engineering = 'Fictional Engineering', fieldEngineering = 'Fictional Field Engineering';
     const track = await workspace.request('/api/job-tracks', { name: engineering });
     const fieldTrack = await workspace.request('/api/job-tracks', { name: fieldEngineering });
@@ -199,6 +201,12 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     }
     if (claimPause) {
       await proveManualRevocation({ buildRoot, lab, store, page, workspace, jobs: [firstJob, nextJob], marker: claimPause.marker,
+        prepareManual: job => prepareManualBatch(page, workspace, lab, job),
+        submitManual: job => submitManualBatch(page, workspace, lab, job) });
+      return;
+    }
+    if (clock) {
+      await proveManualDeadlinesAndRetirement({ buildRoot, lab, store, page, workspace, clock, jobs: [firstJob, nextJob],
         prepareManual: job => prepareManualBatch(page, workspace, lab, job),
         submitManual: job => submitManualBatch(page, workspace, lab, job) });
       return;
@@ -249,21 +257,15 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
         await clickCompanionNav(page, 'Submission lab');
         if (retainedUncertain) {
           const { preview, run, acceptance } = await prepareManualBatch(page, workspace, lab, firstJob);
-          // Leave the existing batch reservation without a portal response, as after an interrupted dispatch.
-          await page.route('**/api/submission-lab/execute', async route => {
-            await execute(process.execPath, ['--input-type=module', '-e', `
-              import { readBatch, recordBatchResult } from './runtime/qa-replay/submission-batch-store.js';
-              const batch = await readBatch(process.argv[1]);
-              await recordBatchResult(batch, batch.items[0], { status: 'in_progress' });
-            `, preview.batchId], { cwd: buildRoot, env: qaEnv, timeout: 25000 });
-            const { report: outcome } = await workspace.request(api);
-            await route.fulfill({ json: outcome });
-          }, { times: 1 });
+          await corruptReceipts(lab, run);
           await page.getByRole('button', { name: 'Approve and submit', exact: true }).click();
           await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submission uncertain').waitFor();
-          const result = JSON.parse(await readFile(join(lab, preview.batchId, run.runId + '.json'), 'utf8'));
-          assert.equal(result.status, 'submission_uncertain');
-          await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
+          const signed = await readFile(acceptance);
+          assert.ok(JSON.parse(signed).claimId);
+          await ordinaryQa('cleanup', '--run-id', run.runId);
+          await assertRetained(lab, run, signed);
+          await assert.rejects(lstat(join(lab, preview.batchId, run.runId + '.retired.json')), { code: 'ENOENT' });
+          assert.equal((await workspace.request(api)).report.jobs[0].status, 'submission_uncertain');
           await workspace.request(api + '/end', { mode: 'manual' });
         } else await submitManualBatch(page, workspace, lab, firstJob);
       }
@@ -467,6 +469,7 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser, { settingsRace: true });
     await runScenario(buildRoot, browser, { cleanupOrder: true });
     await runScenario(buildRoot, browser, { revokeManual: true });
+    await runScenario(buildRoot, browser, { manualDeadlines: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
@@ -481,6 +484,8 @@ export async function trackAutoCompanionBrowser(buildRoot) {
       acceptedWithCorruptReceipt: 2, repeatRequestsAfterCorruptReceipt: 0, unrelatedManualControl: 1,
       detachedReplayStopped: true, staleSettingsResponsesRejected: 2,
       deniedReportRoundTrip: true, cleanupWinnerRequests: 0, sendWinnerRequests: 1, queuedReplayStopped: true,
-      postClaimStopRequests: 0, postClaimOffRequests: 0, revokedJobsAcceptedInFreshManualRuns: 2 };
+      postClaimStopRequests: 0, postClaimOffRequests: 0, revokedJobsAcceptedInFreshManualRuns: 2,
+      expiredAtStopReadRequests: 0, expiredAfterClaimRequests: 0, expiredLeaseRequests: 0, dispatchedBeforeDeadlineAccepted: 1,
+      retiredBeforeClaimRequests: 0, freshAfterRetirementAccepted: 1, uncertainManualAcceptancesStillHeld: 1 };
   } finally { await browser.close(); }
 }

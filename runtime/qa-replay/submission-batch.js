@@ -3,7 +3,7 @@ import { ReplayError, runIdentifier } from './contracts.js';
 import { isPrePortalDenial } from './approved-submission.js';
 import { submissionCommand } from './coordinator.js';
 import { withQaLock } from './submission-boundary.js';
-import { createBatch, isBatchStopped, readBatch, readBatchApproval, readBatchResult, recordBatchApproval, recordBatchResult, reviewRevisionPattern, stopBatch, } from './submission-batch-store.js';
+import { createBatch, isBatchStopped, readBatch, readBatchApproval, readBatchResult, recordBatchApproval, recordBatchResult, retiredBeforeActivation, reviewRevisionPattern, stopBatch, } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 export async function previewSubmissionBatch(runIds, allowSingle = false) {
     if (runIds.length < (allowSingle ? 1 : 2) || runIds.length > 3 || runIds.some(id => !runIdentifier.test(id))) {
@@ -54,12 +54,14 @@ function settledOutcome(result) {
     if (result.status === 'confirmed_submitted' && typeof result.receiptId === 'string' && /^receipt:[a-f0-9]{64}$/.test(result.receiptId)) {
         return { status: result.status, receiptId: result.receiptId };
     }
-    if (isPrePortalDenial(result))
+    if (isPrePortalDenial(result) || result.status === 'retired_before_activation')
         return { status: 'needs_attention', reason: 'submission_blocked' };
     return null;
 }
 async function reconcile(batch, item) {
     try {
+        if (await retiredBeforeActivation(batch, item))
+            return { status: 'retired_before_activation' };
         return await submissionCommand(item.runId, 'status', item.reviewRevision, batch.batchId);
     }
     catch {

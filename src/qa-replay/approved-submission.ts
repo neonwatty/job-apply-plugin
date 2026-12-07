@@ -7,9 +7,9 @@ import {
 } from '../final-action-policy/model.js';
 import type { Receipt } from '../final-action-policy/model.js';
 import { canonical, readJson, ReplayError, validateState, type Fixture } from './contracts.js';
-import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs,
-  submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
-import { BatchPermissionDenied, batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
+import { browserResumeFilename, digest, labApprovalEnabled, manualDenialReasons, ManualPermissionDenied, requireLoopbackOrigin,
+  requireSubmissionRun, revision, submissionInputs, submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
+import { batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
 import { findTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
 import { submissionJob } from './submission-jobs.js';
 
@@ -29,7 +29,7 @@ type PortalConfirmation = {
 
 const acceptanceFile = 'synthetic-portal-acceptance.json';
 const denialFile = 'synthetic-pre-portal-denial.json';
-const denialReasons = ['track_application_exists', 'manual_application_exists', 'batch_stopped', 'approval_mode_off'] as const;
+const denialReasons = ['track_application_exists', 'manual_application_exists', ...manualDenialReasons] as const;
 type DenialReason = typeof denialReasons[number];
 
 function isDenialReason(value: unknown): value is DenialReason {
@@ -121,11 +121,13 @@ function readReview(fixture: Fixture, request: unknown, resumeDigest: string): R
   return { stepId: step.id, fields, resumeDigest };
 }
 
-async function writeEvidence(root: string, file: string, value: unknown) {
+type PublishEvidence = (temporary: string, path: string) => Promise<void>;
+
+async function writeEvidence(root: string, file: string, value: unknown, publish: PublishEvidence = rename) {
   const temporary = join(root, `.evidence-${randomBytes(16).toString('hex')}.tmp`);
   try {
     await writeFile(temporary, canonical(value), { mode: 0o600, flag: 'wx', flush: true });
-    await rename(temporary, join(root, file));
+    await publish(temporary, join(root, file));
   } finally {
     await unlink(temporary).catch(() => {});
   }
@@ -146,7 +148,14 @@ async function readDenial(root: string, capability: string, claimId: string) {
   return record.reason;
 }
 
-/** Restore only the independently recorded synthetic portal acknowledgment. */
+/** Called while the terminal marker and the run's submission lock fence new claims. */
+export async function manualNeverActivated(root: string): Promise<boolean> {
+  if (await fileExists(join(root, acceptanceFile))) return false;
+  const state = await (await getPolicy(root)).reservation();
+  return !state?.application?.attempts.some(attempt => attempt.claimId !== null);
+}
+
+/** Restore the exact signed synthetic portal acknowledgment or a proven pre-portal denial. */
 export async function submissionStatus(root: string, ownerToken: string, formRevision?: string,
   retainEvidence?: (evidence: RetainedManualEvidence) => void): Promise<Record<string, unknown>> {
   await requireSubmissionRun(root);
@@ -162,14 +171,15 @@ export async function submissionStatus(root: string, ownerToken: string, formRev
 
   const capability = syntheticCapability(ownerToken);
   const acceptance = join(root, acceptanceFile), accepted = await fileExists(acceptance);
-  if (!accepted) {
-    const denial = await readDenial(root, capability, attempt.claimId);
-    if (denial) return { status: 'blocked', reason: denial };
-  }
+  const denial = accepted ? null : await readDenial(root, capability, attempt.claimId);
   const trackStore = await findTrackAutoStore(dirname(root));
   const runId = basename(root);
   const run = trackStore?.isBound ? validateState(await readJson(join(root, 'run.json'), 'invalid synthetic run'), runId, root) : null;
   const ref = run && { runId, jobId: submissionJob(run.jobId).jobId, claimId: attempt.claimId };
+  if (denial) {
+    if (ref) await trackStore!.releaseDeniedManualAttempt(ref);
+    return { status: 'blocked', reason: denial };
+  }
   if (!accepted) {
     if (ref) await trackStore!.recordManualOutcome(ref);
     return { status: 'submission_uncertain' };
@@ -189,7 +199,8 @@ export async function submissionStatus(root: string, ownerToken: string, formRev
   }
 }
 
-async function acceptAtSyntheticPortal(root: string, claimId: string, formRevision: string, capability: string): Promise<void> {
+async function acceptAtSyntheticPortal(root: string, claimId: string, formRevision: string, capability: string,
+  publish: PublishEvidence): Promise<void> {
   const path = join(root, acceptanceFile);
   if (await fileExists(path)) throw new ReplayError('synthetic portal already accepted the application');
   const observed = {
@@ -201,7 +212,7 @@ async function acceptAtSyntheticPortal(root: string, claimId: string, formRevisi
     activationObserved: true as const,
   };
   const event: PortalConfirmation = { ...observed, proof: createHmac('sha256', capability).update(policyCanonical(observed)).digest('hex') };
-  await writeEvidence(root, acceptanceFile, event);
+  await writeEvidence(root, acceptanceFile, event, publish);
 }
 
 export function createApprovedSubmission(root: string, origin: string, fixture: Fixture, ownerToken: string,
@@ -288,9 +299,9 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
     const checkBatch = typeof batchId === 'string'
       ? async () => {
         if (companion && !await labApprovalEnabled(dirname(root))) {
-          throw new BatchPermissionDenied('approval_mode_off');
+          throw new ManualPermissionDenied('approval_mode_off');
         }
-        await requireBatchPermission(batchId, root, job.jobId, reviewRevision);
+        return requireBatchPermission(batchId, root, job.jobId, reviewRevision);
       }
       : undefined;
     await checkBatch?.();
@@ -336,15 +347,19 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
       await checkBatch?.();
       await policy.claim(lease.applicationRef, lease.leaseId, lease.attempt, observed, capability, async claim => {
         const fresh = await currentReview();
-        if (fresh.reviewRevision !== reviewRevision || Date.now() >= Date.parse(lease.leaseExpiresAt)) {
-          throw new ReplayError('synthetic review or lease changed before activation');
-        }
-        const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
+        if (fresh.reviewRevision !== reviewRevision) throw new ReplayError('synthetic review changed before activation');
+        const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability, async (temporary, path) => {
+          const batchDeadline = await checkBatch?.();
+          const now = Date.now();
+          if (batchDeadline !== undefined && now >= batchDeadline) throw new ManualPermissionDenied('batch_approval_expired');
+          if (now >= Date.parse(lease.leaseExpiresAt)) throw new ManualPermissionDenied('activation_lease_expired');
+          // Publishing the acceptance is the first operation that can activate the fictional portal.
+          await rename(temporary, path);
+        });
         try {
-          await checkBatch?.();
           await withManualScope(accept, claim.claimId);
         } catch (error) {
-          if (error instanceof TrackManualConflict || error instanceof BatchPermissionDenied) {
+          if (error instanceof TrackManualConflict || error instanceof ManualPermissionDenied) {
             await writeEvidence(root, denialFile, { claimId: claim.claimId, reason: error.reason,
               proof: denialProof(capability, claim.claimId, error.reason).toString('hex') });
           }

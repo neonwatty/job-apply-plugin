@@ -312,6 +312,17 @@ class TrackAutoStore {
       item.jobId === ref.jobId && item.runId === ref.runId && item.claimId === ref.claimId)));
   }
 
+  releaseDeniedManualAttempt(ref: ManualAttempt) {
+    return this.run(async (_tx, state) => {
+      const attempts = state.manualAttempts ?? [];
+      const index = attempts.findIndex(item => item.jobId === ref.jobId && item.runId === ref.runId && item.claimId === ref.claimId);
+      if (index < 0) return;
+      if (attempts[index]!.receiptId) throw new ReplayError('The fictional manual receipt is already confirmed.');
+      attempts.splice(index, 1);
+      await this.ledger.write(key, state);
+    });
+  }
+
   recordManualOutcome(ref: ManualAttempt) {
     return this.run(async (_tx, state) => {
       const attempts = state.manualAttempts ??= [];

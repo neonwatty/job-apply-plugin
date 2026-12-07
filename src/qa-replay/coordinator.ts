@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { runJobsCli } from '../cli/native-jobs.js';
 import { canonical, identifier, platforms, readJson, ReplayError, runIdentifier, scenarios, token, validateFixture, validateState,
   type Fixture, type RunState } from './contracts.js';
-import { isPrePortalDenial, retainedManualFiles, submissionStatus, type RetainedManualEvidence } from './approved-submission.js';
+import { isPrePortalDenial, manualNeverActivated, retainedManualFiles, submissionStatus,
+  type RetainedManualEvidence } from './approved-submission.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submissionFixture, submissionFixturesRoot, submissionInputs,
   runsRoot, submissionMode, submissionScenario, submissionScenariosRoot, withSubmissionLifecycle } from './submission-boundary.js';
-import { batchFormRevision } from './submission-batch-store.js';
+import { batchFormRevision, recordUnactivatedBatchRetirement } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 import { awaitTrackProcesses, initializeTrackProcesses } from './track-auto-lifetime.js';
 import { boundTrackStore } from './track-auto-binding.js';
@@ -293,8 +294,12 @@ export async function cleanup(runId: string): Promise<Record<string, unknown>> {
       if (!await exists(join(root, 'completed.json')))
         await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
       fenced = true;
-      if (manual && await boundTrackStore(dirname(root)))
-        await submissionStatus(root, state.shutdownToken, undefined, item => { evidence = item; });
+      const lab = dirname(root);
+      if (manual && await boundTrackStore(lab)) {
+        const outcome = await submissionStatus(root, state.shutdownToken, undefined, item => { evidence = item; });
+        if (isPrePortalDenial(outcome) || await manualNeverActivated(root))
+          await recordUnactivatedBatchRetirement(lab, runId, submissionJob(state.jobId).jobId);
+      }
     });
   } finally {
     // An authenticated request may already be waiting for the lifecycle lock.

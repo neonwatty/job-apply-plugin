@@ -5,7 +5,7 @@ import { submissionCommand } from './coordinator.js';
 import { withQaLock } from './submission-boundary.js';
 import {
   createBatch, isBatchStopped, readBatch, readBatchApproval, readBatchResult, recordBatchApproval,
-  recordBatchResult, reviewRevisionPattern, stopBatch, type BatchItem, type BatchResult,
+  recordBatchResult, retiredBeforeActivation, reviewRevisionPattern, stopBatch, type BatchItem, type BatchResult,
 } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 
@@ -60,12 +60,14 @@ function settledOutcome(result: Record<string, unknown>): BatchResult | null {
   if (result.status === 'confirmed_submitted' && typeof result.receiptId === 'string' && /^receipt:[a-f0-9]{64}$/.test(result.receiptId)) {
     return { status: result.status, receiptId: result.receiptId };
   }
-  if (isPrePortalDenial(result)) return { status: 'needs_attention', reason: 'submission_blocked' };
+  if (isPrePortalDenial(result) || result.status === 'retired_before_activation')
+    return { status: 'needs_attention', reason: 'submission_blocked' };
   return null;
 }
 
 async function reconcile(batch: Batch, item: BatchItem) {
   try {
+    if (await retiredBeforeActivation(batch, item)) return { status: 'retired_before_activation' };
     return await submissionCommand(item.runId, 'status', item.reviewRevision, batch.batchId);
   } catch {
     return { status: 'submission_uncertain' };

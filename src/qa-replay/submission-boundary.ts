@@ -18,6 +18,21 @@ export const submissionFixturesRoot = join(packageRoot, 'qa/fixtures');
 export const submissionScenariosRoot = join(packageRoot, 'qa/scenarios');
 export const runsRoot = () => resolve(process.env.JOB_APPLY_QA_RUNS_ROOT ?? join(packageRoot, 'qa/runs'));
 
+export const manualDenialReasons = ['approval_mode_off', 'batch_stopped', 'batch_approval_expired', 'activation_lease_expired'] as const;
+type ManualDenialReason = typeof manualDenialReasons[number];
+const denialMessages: Record<ManualDenialReason, string> = {
+  approval_mode_off: 'Submit after approval is off.',
+  batch_stopped: 'synthetic batch permission is unavailable',
+  batch_approval_expired: 'synthetic batch permission is unavailable',
+  activation_lease_expired: 'synthetic lease expired before activation',
+};
+
+export class ManualPermissionDenied extends ReplayError {
+  constructor(readonly reason: ManualDenialReason) {
+    super(denialMessages[reason]);
+  }
+}
+
 export async function labApprovalEnabled(root: string): Promise<boolean> {
   const path = join(root, 'lab-mode.json');
   try {
