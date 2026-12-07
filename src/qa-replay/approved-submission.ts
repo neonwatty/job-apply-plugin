@@ -1,10 +1,11 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { lstat, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { FinalActionPolicyService } from '../final-action-policy/service.js';
 import {
   canonical as policyCanonical, confirmationAuthorityRevision, formatTime,
 } from '../final-action-policy/model.js';
+import type { Receipt } from '../final-action-policy/model.js';
 import { canonical, readJson, ReplayError, validateState, type Fixture } from './contracts.js';
 import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs,
   submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
@@ -26,7 +27,32 @@ type PortalConfirmation = {
   proof: string;
 };
 
+const acceptanceFile = 'synthetic-portal-acceptance.json';
+const denialFile = 'synthetic-pre-portal-denial.json';
+
+class ReplayReceiptLogError extends Error {
+  constructor(readonly receipt: Receipt, cause: unknown) {
+    super('The fictional receipt audit is unavailable.', { cause });
+  }
+}
+
+export type RetainedManualEvidence = { campaignId: string; applicationRef: string };
+
+export function retainedManualFiles(value: unknown): string[] | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2) return null;
+  const { campaignId, applicationRef } = value as RetainedManualEvidence;
+  if (typeof campaignId !== 'string' || !/^campaign:[a-f0-9]{64}$/.test(campaignId)
+    || typeof applicationRef !== 'string' || !/^application:[a-f0-9]{64}$/.test(applicationRef)) return null;
+  return ['run.json', acceptanceFile, 'store/auto-submit/campaign.json', 'store/auto-submit/receipts.jsonl',
+    `store/auto-submit/applications/${campaignId.slice(9)}/${applicationRef.slice(12)}.json`];
+}
+
 class ReplayPolicy extends FinalActionPolicyService {
+  protected override async ensureReceiptLogged(receipt: Receipt) {
+    try { await super.ensureReceiptLogged(receipt); }
+    catch (error) { throw new ReplayReceiptLogError(receipt, error); }
+  }
+
   async reservation() {
     return this.locked(async () => {
       if (!await fileExists(this.campaignPath)) return null;
@@ -85,8 +111,34 @@ function readReview(fixture: Fixture, request: unknown, resumeDigest: string): R
   return { stepId: step.id, fields, resumeDigest };
 }
 
+async function writeEvidence(root: string, file: string, value: unknown) {
+  const temporary = join(root, `.evidence-${randomBytes(16).toString('hex')}.tmp`);
+  try {
+    await writeFile(temporary, canonical(value), { mode: 0o600, flag: 'wx', flush: true });
+    await rename(temporary, join(root, file));
+  } finally {
+    await unlink(temporary).catch(() => {});
+  }
+}
+
+function denialProof(capability: string, claimId: string, reason: string) {
+  return createHmac('sha256', capability).update(canonical(['pre-portal-denial', claimId, reason])).digest();
+}
+
+async function readDenial(root: string, capability: string, claimId: string) {
+  const path = join(root, denialFile);
+  if (!await fileExists(path)) return null;
+  const record = exactObject(await readJson(path, 'invalid fictional pre-portal denial'), ['claimId', 'reason', 'proof']);
+  if (record.claimId !== claimId || (record.reason !== 'track_application_exists' && record.reason !== 'manual_application_exists')
+    || typeof record.proof !== 'string' || !/^[a-f0-9]{64}$/.test(record.proof)
+    || !timingSafeEqual(Buffer.from(record.proof, 'hex'), denialProof(capability, claimId, record.reason)))
+    throw new ReplayError('invalid fictional pre-portal denial');
+  return record.reason;
+}
+
 /** Restore only the independently recorded synthetic portal acknowledgment. */
-export async function submissionStatus(root: string, ownerToken: string, formRevision?: string): Promise<Record<string, unknown>> {
+export async function submissionStatus(root: string, ownerToken: string, formRevision?: string,
+  retainEvidence?: (evidence: RetainedManualEvidence) => void): Promise<Record<string, unknown>> {
   await requireSubmissionRun(root);
   const policy = await getPolicy(root);
   const state = await policy.reservation();
@@ -98,29 +150,37 @@ export async function submissionStatus(root: string, ownerToken: string, formRev
     return { status: (await policy.status()).mode === 'auto_submit' ? 'approved' : 'blocked' };
   }
 
+  const capability = syntheticCapability(ownerToken);
+  const acceptance = join(root, acceptanceFile), accepted = await fileExists(acceptance);
+  if (!accepted) {
+    const denial = await readDenial(root, capability, attempt.claimId);
+    if (denial) return { status: 'blocked', reason: denial };
+  }
   const trackStore = await findTrackAutoStore(dirname(root));
-  const record = async (receiptId?: string) => {
-    if (!trackStore?.isBound) return;
-    const runId = basename(root);
-    const run = validateState(await readJson(join(root, 'run.json'), 'invalid synthetic run'), runId, root);
-    await trackStore.recordManualOutcome({ runId, jobId: submissionJob(run.jobId).jobId, claimId: attempt.claimId!,
-      ...(receiptId ? { receiptId } : {}) });
-  };
-  const acceptance = join(root, 'synthetic-portal-acceptance.json');
-  if (!await fileExists(acceptance)) {
-    await record();
+  const runId = basename(root);
+  const run = trackStore?.isBound ? validateState(await readJson(join(root, 'run.json'), 'invalid synthetic run'), runId, root) : null;
+  const ref = run && { runId, jobId: submissionJob(run.jobId).jobId, claimId: attempt.claimId };
+  if (!accepted) {
+    if (ref) await trackStore!.recordManualOutcome(ref);
     return { status: 'submission_uncertain' };
   }
 
   const event = await readJson(acceptance, 'invalid synthetic submission acknowledgment');
-  const receipt = await policy.outcome(state.campaign.campaignId, state.application.applicationRef,
-    attempt.leaseId, attempt.claimId, 'confirmed_submitted', event, syntheticCapability(ownerToken));
-  await record(receipt.receiptId);
-  return { status: receipt.status, receiptId: receipt.receiptId };
+  try {
+    const receipt = await policy.outcome(state.campaign.campaignId, state.application.applicationRef,
+      attempt.leaseId, attempt.claimId, 'confirmed_submitted', event, capability);
+    if (ref) await trackStore!.recordManualOutcome({ ...ref, receiptId: receipt.receiptId });
+    return { status: receipt.status, receiptId: receipt.receiptId };
+  } catch (error) {
+    // The policy reaches the audit append only after verifying the exact signed acceptance.
+    if (!(error instanceof ReplayReceiptLogError) || !ref || !await trackStore!.hasManualAttempt(ref)) throw error;
+    retainEvidence?.({ campaignId: error.receipt.campaignId, applicationRef: error.receipt.applicationRef });
+    return { status: 'submission_uncertain' };
+  }
 }
 
 async function acceptAtSyntheticPortal(root: string, claimId: string, formRevision: string, capability: string): Promise<void> {
-  const path = join(root, 'synthetic-portal-acceptance.json');
+  const path = join(root, acceptanceFile);
   if (await fileExists(path)) throw new ReplayError('synthetic portal already accepted the application');
   const observed = {
     eventId: `receipt:${randomBytes(32).toString('hex')}`,
@@ -131,13 +191,7 @@ async function acceptAtSyntheticPortal(root: string, claimId: string, formRevisi
     activationObserved: true as const,
   };
   const event: PortalConfirmation = { ...observed, proof: createHmac('sha256', capability).update(policyCanonical(observed)).digest('hex') };
-  const temporary = join(root, `.acceptance-${randomBytes(16).toString('hex')}.tmp`);
-  try {
-    await writeFile(temporary, canonical(event), { mode: 0o600, flag: 'wx', flush: true });
-    await rename(temporary, path);
-  } finally {
-    await unlink(temporary).catch(() => {});
-  }
+  await writeEvidence(root, acceptanceFile, event);
 }
 
 export function createApprovedSubmission(root: string, origin: string, fixture: Fixture, ownerToken: string,
@@ -277,7 +331,14 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
         }
         await checkBatch?.();
         const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
-        await withManualScope(accept, claim.claimId);
+        try { await withManualScope(accept, claim.claimId); }
+        catch (error) {
+          if (error instanceof TrackManualConflict) {
+            await writeEvidence(root, denialFile, { claimId: claim.claimId, reason: error.reason,
+              proof: denialProof(capability, claim.claimId, error.reason).toString('hex') });
+          }
+          throw error;
+        }
       });
     } catch {
       const recovered = await submissionStatus(root, ownerToken, scopedRevision);

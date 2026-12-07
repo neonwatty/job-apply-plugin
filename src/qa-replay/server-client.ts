@@ -5,12 +5,12 @@ import { ReplayError, type ReplayEvent, type RunState } from './contracts.js';
 type Startup = { url: string; port: number; fixtureId: string };
 
 export async function startServer(fixturePath: string, expectedFilename: string, shutdownToken: string, mode?: string,
-  jobId?: string, companion = false, trackAuto = false): Promise<Startup> {
+  jobId?: string, companion = false, trackAuto = false, ownedReplay = false): Promise<Startup> {
   const serverPath = fileURLToPath(new URL('./server.js', import.meta.url));
   const child = spawn(process.execPath, [serverPath, '--fixture', fixturePath, '--port', '0',
     '--expected-resume-filename', expectedFilename, ...(mode ? ['--mode', mode] : []),
     ...(jobId ? ['--job', jobId] : []), ...(companion ? ['--companion', 'true'] : []),
-    ...(trackAuto ? ['--track-auto', 'true'] : [])], {
+    ...(trackAuto ? ['--track-auto', 'true'] : []), ...(ownedReplay ? ['--owned-replay', 'true'] : [])], {
     cwd: fileURLToPath(new URL('../../', import.meta.url)), detached: !companion || (trackAuto && Boolean(process.env.JOB_APPLY_QA_TRACK_STORE)),
     stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, JOB_APPLY_QA_SHUTDOWN_TOKEN: shutdownToken },
   });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { runJobsCli } from '../cli/native-jobs.js';
 import { canonical, identifier, platforms, readJson, ReplayError, runIdentifier, scenarios, token, validateFixture, validateState,
   type Fixture, type RunState } from './contracts.js';
-import { submissionStatus } from './approved-submission.js';
+import { retainedManualFiles, submissionStatus, type RetainedManualEvidence } from './approved-submission.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submissionFixture, submissionFixturesRoot, submissionInputs,
   runsRoot, submissionMode, submissionScenario, submissionScenariosRoot, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision } from './submission-batch-store.js';
@@ -123,6 +123,7 @@ export async function prepare(fixtureId: string, scenarioId: string, mode = 'rev
   if (!runRoot) throw new ReplayError('run directory creation failed');
   runRoot = await realpath(runRoot);
   let state: RunState | null = null;
+  let ownedReplay = trackAuto;
   try {
     for (const name of ['fixture.json', 'synthetic-resume.pdf', 'expected.json', ...(trackAuto ? [] : ['profile.json'])]) await copyRegular(
       join(name === 'fixture.json' ? fixtureDirectory : scenarioDirectory, name), join(runRoot, name), name.endsWith('.pdf') ? 10 * 1024 * 1024 : 1024 * 1024,
@@ -135,9 +136,10 @@ export async function prepare(fixtureId: string, scenarioId: string, mode = 'rev
     }
     const shutdownToken = randomBytes(32).toString('hex'), routeToken = randomBytes(32).toString('hex');
     if (isolatedFixture) await submissionInputs(runRoot, fixture);
-    if (trackAuto) await initializeTrackProcesses(runRoot);
+    if (!companion && mode === submissionMode) ownedReplay = Boolean(await boundTrackStore(dirname(runRoot)));
+    if (ownedReplay) await initializeTrackProcesses(runRoot);
     const startup = await startServer(join(runRoot, 'fixture.json'), 'synthetic-resume.pdf', shutdownToken,
-      mode === submissionMode ? mode : undefined, jobId, companion, trackAuto);
+      mode === submissionMode ? mode : undefined, jobId, companion, trackAuto, ownedReplay);
     state = { fixtureId, scenarioId, url: startup.url, storeRoot, fixturePath: join(runRoot, 'fixture.json'), routeToken, shutdownToken,
       lifecycleNonce: randomBytes(32).toString('hex'), createdAt: new Date().toISOString(),
       ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}), ...(trackAuto ? { trackAuto: true } : {}) };
@@ -148,7 +150,7 @@ export async function prepare(fixtureId: string, scenarioId: string, mode = 'rev
       ...(jobId ? submissionJob(jobId) : {}), suggestedPrompt: prompt.replace('{platform}', platforms[fixture.platformFamily]!).replace('{url}', url) };
   } catch (error) {
     if (state) await shutdown(state, false);
-    if (trackAuto) await awaitTrackProcesses(runRoot);
+    if (ownedReplay) await awaitTrackProcesses(runRoot);
     await rm(runRoot, { recursive: true, force: true });
     throw error;
   }
@@ -255,7 +257,11 @@ async function finishEvaluation(root: string, state: RunState, fixture: Fixture)
 export async function cleanup(runId: string): Promise<Record<string, unknown>> {
   if (!runIdentifier.test(runId)) throw new ReplayError('invalid run identifier'); const candidate = join(await realpath(runsRoot()), runId);
   try { const existing = await readJson(join(candidate, 'tombstone.json'), 'invalid cleanup state') as Record<string, unknown>;
-    const retained = new Set(['tombstone.json', ...(existing.reportRetained === true ? ['report.json'] : [])]), keys = ['runId', 'state', 'reportRetained', 'lifecycleNonce', 'fixtureId', 'scenarioId', 'reportSha256', 'mac'];
+    const manualFiles = Object.hasOwn(existing, 'manualEvidence') ? retainedManualFiles(existing.manualEvidence) : [];
+    if (!manualFiles) throw new ReplayError('invalid retained fictional evidence');
+    const retained = new Set(['tombstone.json', ...manualFiles, ...(existing.reportRetained === true ? ['report.json'] : [])]);
+    const keys = ['runId', 'state', 'reportRetained', 'lifecycleNonce', 'fixtureId', 'scenarioId', 'reportSha256', 'mac',
+      ...(manualFiles.length ? ['manualEvidence'] : [])];
     let digestValid = existing.reportRetained !== true && existing.reportSha256 === null;
     if (existing.reportRetained === true) { const report = await readJson(join(candidate, 'report.json'), 'invalid run report'); digestValid = existing.reportSha256 === createHash('sha256').update(canonical(report)).digest('hex'); }
     if (Object.keys(existing).length === keys.length && keys.every(key => Object.hasOwn(existing, key)) && existing.runId === runId && ['completed', 'abandoned'].includes(String(existing.state))
@@ -266,12 +272,19 @@ export async function cleanup(runId: string): Promise<Record<string, unknown>> {
   const { root, state, fixture } = await loaded(runId);
   const track = await isTrackRun(root, state);
   if (track) await (await openTrackAutoStore(dirname(root))).retire([runId]);
-  const retire = () => retireRun(runId, root, state, fixture, track);
-  if (state.mode !== submissionMode) return retire();
+  if (state.mode !== submissionMode) return retireRun(runId, root, state, fixture);
   return withSubmissionLifecycle(root, async () => {
-    // Retain bound manual outcomes before cleanup erases the run's local evidence.
-    if (await boundTrackStore(dirname(root))) await submissionStatus(root, state.shutdownToken);
-    return retire();
+    let evidence: RetainedManualEvidence | undefined;
+    try {
+      if (await boundTrackStore(dirname(root)))
+        await submissionStatus(root, state.shutdownToken, undefined, item => { evidence = item; });
+    } catch (error) {
+      // Stop the owned server even if an unrelated reconciliation error prevents evidence cleanup.
+      await shutdown(state, false);
+      await awaitTrackProcesses(root);
+      throw error;
+    }
+    return retireRun(runId, root, state, fixture, evidence);
   });
 }
 
@@ -280,19 +293,22 @@ async function isTrackRun(root: string, state: RunState) {
   return state.trackAuto === true || await exists(join(root, 'track-portal-journal.json'));
 }
 
-async function retireRun(runId: string, root: string, state: RunState, fixture: Fixture, track: boolean): Promise<Record<string, unknown>> {
+async function retireRun(runId: string, root: string, state: RunState, fixture: Fixture, manualEvidence?: RetainedManualEvidence): Promise<Record<string, unknown>> {
   let cleanupState = 'abandoned', reportRetained = false, report: unknown = null;
   if (await exists(join(root, 'completed.json'))) {
     const marker = await readJson(join(root, 'completed.json'), 'invalid run state'); if (canonical(marker) !== canonical({ state: 'completed', nonce: state.lifecycleNonce })) throw new ReplayError('invalid run state');
     report = await readJson(join(root, 'report.json'), 'invalid run report'); if (!validReport(report, state, fixture)) throw new ReplayError('invalid run report'); cleanupState = 'completed'; reportRetained = true;
   } else {
     await shutdown(state, false);
-    if (track) await awaitTrackProcesses(root);
+    await awaitTrackProcesses(root);
     await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
   }
   const fields = { runId, state: cleanupState, reportRetained, lifecycleNonce: state.lifecycleNonce, fixtureId: state.fixtureId, scenarioId: state.scenarioId,
-    reportSha256: report === null ? null : createHash('sha256').update(canonical(report)).digest('hex') };
+    reportSha256: report === null ? null : createHash('sha256').update(canonical(report)).digest('hex'),
+    ...(manualEvidence ? { manualEvidence } : {}) };
   const key = Buffer.concat([Buffer.from(state.routeToken, 'hex'), Buffer.from(state.shutdownToken, 'hex')]); const tombstone = { ...fields, mac: createHmac('sha256', key).update(canonical(fields)).digest('hex') };
-  await atomicJson(join(root, 'tombstone.json'), tombstone); const retain = new Set(['tombstone.json', ...(reportRetained ? ['report.json'] : [])]); await sanitize(root, retain);
+  await atomicJson(join(root, 'tombstone.json'), tombstone);
+  const retain = new Set(['tombstone.json', ...(retainedManualFiles(manualEvidence) ?? []), ...(reportRetained ? ['report.json'] : [])]);
+  await sanitize(root, retain);
   return { runId, state: cleanupState, reportRetained };
 }

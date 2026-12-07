@@ -299,6 +299,9 @@ class TrackAutoStore {
             return operation();
         });
     }
+    hasManualAttempt(ref) {
+        return this.run(async (_tx, state) => Boolean(state.manualAttempts?.some(item => item.jobId === ref.jobId && item.runId === ref.runId && item.claimId === ref.claimId)));
+    }
     recordManualOutcome(ref) {
         return this.run(async (_tx, state) => {
             const attempts = state.manualAttempts ??= [];

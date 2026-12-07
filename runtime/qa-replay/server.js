@@ -234,8 +234,14 @@ async function main(args) {
     }
     const fixture = validateFixture(await readJson(fixturePath, 'invalid fixture'));
     const start = (owner) => serve(fixture, expected, shutdownToken, Number(options.get('--port') ?? '0'), mode === submissionMode ? approvalRootFromFixture(fixturePath) : undefined, options.get('--job'), options.get('--companion') === 'true', trackAutoRoot, owner);
-    if (trackAutoRoot)
-        await withTrackProcess(trackAutoRoot, 'replay', start);
+    const ownedRoot = trackAutoRoot ?? (options.get('--owned-replay') === 'true' && mode === submissionMode
+        ? approvalRootFromFixture(fixturePath) : undefined);
+    if (ownedRoot) {
+        if (dirname(ownedRoot) !== runsRoot())
+            throw new ReplayError('invalid owned fixture run');
+        await requireSubmissionRun(ownedRoot);
+        await withTrackProcess(ownedRoot, 'replay', start);
+    }
     else
         await start();
 }

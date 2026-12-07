@@ -183,7 +183,12 @@ async function main(args: string[]): Promise<void> {
   const start = (owner?: AbortSignal) => serve(fixture, expected, shutdownToken,
     Number(options.get('--port') ?? '0'), mode === submissionMode ? approvalRootFromFixture(fixturePath) : undefined,
     options.get('--job'), options.get('--companion') === 'true', trackAutoRoot, owner);
-  if (trackAutoRoot) await withTrackProcess(trackAutoRoot, 'replay', start);
-  else await start();
+  const ownedRoot = trackAutoRoot ?? (options.get('--owned-replay') === 'true' && mode === submissionMode
+    ? approvalRootFromFixture(fixturePath) : undefined);
+  if (ownedRoot) {
+    if (dirname(ownedRoot) !== runsRoot()) throw new ReplayError('invalid owned fixture run');
+    await requireSubmissionRun(ownedRoot);
+    await withTrackProcess(ownedRoot, 'replay', start);
+  } else await start();
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch(error => { process.stderr.write(`${error instanceof Error ? error.message : 'fixture server failed'}\n`); process.exitCode = 2; });

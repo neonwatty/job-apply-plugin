@@ -150,25 +150,35 @@ function TrackAutoSettings({ token, refreshKey }: { token: string; refreshKey: n
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
+    const writes = useRef(0);
+    const apply = (next: TrackAutoState) =>
+        setSettings(current => current && current.generation > next.generation ? current : next);
+
     useEffect(() => {
         const controller = new AbortController();
-        void client.load(controller.signal).then(state => setSettings(state.trackAuto)).catch(cause => {
-            if (!controller.signal.aborted) setError(cause.message);
+        const beforeWrite = writes.current;
+        const current = () => !controller.signal.aborted && writes.current === beforeWrite;
+        void client.load(controller.signal).then(state => {
+            if (current()) apply(state.trackAuto);
+        }).catch(cause => {
+            if (current()) setError(cause.message);
         });
         return () => controller.abort();
     }, [client, refreshKey]);
 
     async function save(enabled: boolean, trackIds: string[]) {
         if (!settings || busy) return;
+        writes.current++;
         setBusy(true);
         setError('');
         try {
-            setSettings(await client.setTrackAuto(enabled, trackIds, settings.generation));
+            apply(await client.setTrackAuto(enabled, trackIds, settings.generation));
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'Unable to save Auto-submit settings.');
             const latest = await client.load().catch(() => null);
-            if (latest) setSettings(latest.trackAuto);
+            if (latest) apply(latest.trackAuto);
         } finally {
+            writes.current++;
             setBusy(false);
         }
     }

@@ -9,6 +9,7 @@ import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';
+import { assertReplayStopped, proveManualScopeRace, proveReceiptLogRecovery, proveTrackSettingsReadOrder } from './workspace_track_auto_failure_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
@@ -85,11 +86,14 @@ async function openPrepared(page, workspace, job, beforeReview) {
 
 async function prepareManualBatch(page, workspace, lab, job) {
   const mode = page.getByRole('switch', { name: 'Submit after approval', exact: true });
-  await page.getByText(/Manual test applications stop at Review.*separate Auto-submit setting/).waitFor();
-  await Promise.all([
-    page.waitForResponse(response => response.url().endsWith(api + '/set-approval') && response.ok()),
-    mode.click(),
-  ]);
+  await mode.waitFor();
+  if (!await mode.isChecked()) {
+    await page.getByText(/Manual test applications stop at Review.*separate Auto-submit setting/).waitFor();
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith(api + '/set-approval') && response.ok()),
+      mode.click(),
+    ]);
+  }
   await page.getByRole('checkbox', { name: new RegExp(job.role) }).check();
   await page.getByRole('button', { name: 'Prepare test applications', exact: true }).click();
   const [form] = await Promise.all([
@@ -138,7 +142,7 @@ async function editNotesAndPriority(page) {
   return notes;
 }
 
-async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false, retainedUncertain = false, standaloneBoundary = false } = {}) {
+async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false, retainedUncertain = false, standaloneBoundary = false, scopeRace = false, receiptFailure = false, settingsRace = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -149,6 +153,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
   const storedJob = async id => JSON.parse(await readFile(join(store, 'jobs.json'), 'utf8')).jobs[id];
   const jobStatus = async id => (await storedJob(id)).status;
   let labReady = false;
+  const ownerUrls = [];
   async function restart() {
     const previous = workspace;
     await previous.stop();
@@ -178,6 +183,26 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
 
+    if (settingsRace) {
+      await proveTrackSettingsReadOrder(page, workspace, autoSwitch(page), action => saveSetting(page, action));
+      return;
+    }
+    if (scopeRace) {
+      await proveManualScopeRace({ buildRoot, lab, store, page, first: firstJob,
+        openTrack: job => openPrepared(page, workspace, job),
+        restartAndEnable: async () => {
+          await restart();
+          await field(page, engineering).waitFor();
+          await saveSetting(page, () => autoSwitch(page).click());
+        } });
+      return;
+    }
+    if (receiptFailure) {
+      await proveReceiptLogRecovery({ buildRoot, lab, page, workspace, first: firstJob, later: nextJob, unrelated: manualJob,
+        prepareManual: job => prepareManualBatch(page, workspace, lab, job),
+        submitManual: job => submitManualBatch(page, workspace, lab, job), ownerUrls });
+      return;
+    }
     if (manualFirst || retainedUncertain || standaloneBoundary) {
       const qaEnv = { ...process.env, JOB_APPLY_QA_RUNS_ROOT: lab };
       delete qaEnv.JOB_APPLY_QA_TRACK_STORE;
@@ -403,6 +428,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     await workspace?.stop();
     if (labReady) await stopOwnedTrackFixture(lab);
     for (const run of owned) await assert.rejects(fetch(run.url, { signal: AbortSignal.timeout(2000) }));
+    for (const url of ownerUrls) await assertReplayStopped(url);
     await fixture.cleanup();
   }
 }
@@ -416,6 +442,9 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser, { manualFirst: true });
     await runScenario(buildRoot, browser, { retainedUncertain: true });
     await runScenario(buildRoot, browser, { standaloneBoundary: true });
+    await runScenario(buildRoot, browser, { scopeRace: true });
+    await runScenario(buildRoot, browser, { receiptFailure: true });
+    await runScenario(buildRoot, browser, { settingsRace: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
@@ -425,6 +454,9 @@ export async function trackAutoCompanionBrowser(buildRoot) {
       manualFirstAccepted: 1, duplicateTrackRequestsAfterManualEndAndRestart: 0, unrelatedTrackRequestsAfterManualEndAndRestart: 1,
       unresolvedManualBatchDuplicateTrackRequests: 0, unrelatedTrackRequestsWithUnresolvedManualBatch: 1,
       standaloneManualAccepted: 1, duplicateTrackRequestsAfterStandaloneCleanup: 0,
-      unrelatedTrackRequestsAfterStandaloneCleanup: 1, standaloneRequestsAfterTrackEnd: 0 };
+      unrelatedTrackRequestsAfterStandaloneCleanup: 1, standaloneRequestsAfterTrackEnd: 0,
+      racedManualRequests: 0, phantomManualHold: false, legitimateTrackRequestsAfterRace: 1,
+      acceptedWithCorruptReceipt: 2, repeatRequestsAfterCorruptReceipt: 0, unrelatedManualControl: 1,
+      detachedReplayStopped: true, staleSettingsResponsesRejected: 2 };
   } finally { await browser.close(); }
 }
