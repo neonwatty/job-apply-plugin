@@ -13,6 +13,7 @@ import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js
 import { JobsService } from '../workspace-core/jobs.js';
 import { readJson, ReplayError } from './contracts.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
+import { hasManualSubmission, requireNoManualSubmission } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 
 const key = 'fixture-track-auto';
@@ -210,6 +211,7 @@ class TrackAutoStore {
 
   prepare(runs: AutoRun[], published: Set<string>, publish: () => Promise<void>) {
     return this.run(async (tx, state) => {
+      await requireNoManualSubmission(dirname(this.sessionPath), runs.map(run => run.jobId));
       // Reuse canonical job validation and provenance while staging the entire selection under one Store lock.
       const jobs = new JobsService({ transaction: operation => operation({
         document: tx.jobs, profile: tx.profile, resumes: tx.resumes, claimedJobId: null,
@@ -306,7 +308,7 @@ class TrackAutoStore {
       const current = scope(tx, entry);
       if (!current) return { status: 'waiting', reason: 'ineligible_track' };
       if (!['saved', 'awaiting_review'].includes(string(get(current.job, 'status')) ?? '') ||
-        alreadySubmitted(tx, run.jobId)) {
+        alreadySubmitted(tx, run.jobId) || await hasManualSubmission(dirname(this.sessionPath), [run.jobId])) {
         entry.status = 'stopped';
         entry.reason = 'duplicate';
         await this.ledger.write(key, state);
@@ -335,7 +337,8 @@ class TrackAutoStore {
       const authorized = state.enabled && state.generation === claim.generation && current
         && state.trackIds.includes(current.trackId) && current.trackId === claim.trackId && current.trackRevision === claim.trackRevision
         && string(get(current.job, 'status')) === 'awaiting_review' && String(int(get(current.job, 'revision'))) === claim.jobRevision
-        && !requiresFreshConsent(run.jobId) && !alreadySubmitted(tx, run.jobId);
+        && !requiresFreshConsent(run.jobId) && !alreadySubmitted(tx, run.jobId)
+        && !await hasManualSubmission(dirname(this.sessionPath), [run.jobId]);
       if (!authorized) {
         entry.status = 'stopped';
         entry.reason = 'scope_changed';

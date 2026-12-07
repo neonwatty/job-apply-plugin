@@ -725,7 +725,7 @@ Run `submission-batch-stop --batch-id BATCH_ID` from a separate terminal to stop
 
 ### Try Job Track Auto-submit in Companion
 
-On macOS or Linux, build Companion from the worktree and use the fixture launcher below. It creates a private disposable native Store and a sibling lab directory.
+On macOS or Linux, build Companion from the worktree and use the fixture launcher below. The launcher compiles the native lock addon, so have a C compiler (`cc`) on your PATH and matching Node-API development headers in `include/node` under your Node.js installation prefix. See [TypeScript test setup](docs/testing.md#testing-the-typescript-release) for the Node.js and native tooling requirements. The launcher creates a private disposable native Store and a sibling lab directory.
 
 ```bash
 npm ci

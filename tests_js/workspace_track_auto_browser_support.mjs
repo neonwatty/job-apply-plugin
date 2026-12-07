@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright';
@@ -80,18 +80,18 @@ async function openPrepared(page, workspace, job, beforeReview) {
   return { form, run };
 }
 
-async function submitUnrelatedManualBatch(page, workspace, lab) {
+async function submitManualBatch(page, workspace, lab, job) {
   const mode = page.getByRole('switch', { name: 'Submit after approval', exact: true });
   await page.getByText(/Manual test applications stop at Review.*separate Auto-submit setting/).waitFor();
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith(api + '/set-approval') && response.ok()),
     mode.click(),
   ]);
-  await page.getByRole('checkbox', { name: new RegExp(manualJob.role) }).check();
+  await page.getByRole('checkbox', { name: new RegExp(job.role) }).check();
   await page.getByRole('button', { name: 'Prepare test applications', exact: true }).click();
   const [form] = await Promise.all([
     page.waitForEvent('popup'),
-    page.getByRole('link', { name: `Open test form for ${manualJob.role}`, exact: true }).click(),
+    page.getByRole('link', { name: `Open test form for ${job.role}`, exact: true }).click(),
   ]);
   await form.getByRole('button', { name: 'Load fictional answers and résumé', exact: true }).click();
   await status(form, 'Fictional answers and résumé loaded.');
@@ -108,7 +108,7 @@ async function submitUnrelatedManualBatch(page, workspace, lab) {
   await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submitted', { exact: true }).waitFor();
   const { report: outcome } = await workspace.request(api);
   assert.equal(outcome.jobs.length, 1);
-  assert.equal(outcome.jobs[0].jobId, manualJob.id);
+  assert.equal(outcome.jobs[0].jobId, job.id);
   assert.match(outcome.jobs[0].receiptId, /^receipt:/);
   assert.ok(JSON.parse(await readFile(acceptance, 'utf8')).claimId);
   await workspace.request(api + '/end', { mode: 'manual' });
@@ -130,7 +130,7 @@ async function editNotesAndPriority(page) {
   return notes;
 }
 
-async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false } = {}) {
+async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -169,6 +169,34 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     const selectedScope = (await workspace.request(api)).trackAuto;
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
+
+    if (manualFirst) {
+      await clickCompanionNav(page, 'Submission lab');
+      await submitManualBatch(page, workspace, lab, firstJob);
+      assert.equal((await workspace.request(api)).manualSession, null);
+      await restart();
+      await field(page, engineering).waitFor();
+      assert.equal(await field(page, engineering).isChecked(), true);
+      assert.equal(await autoSwitch(page).isChecked(), false);
+      await saveSetting(page, () => autoSwitch(page).click());
+      await clickCompanionNav(page, 'Submission lab');
+      const before = (await readdir(lab)).sort();
+      const duplicate = page.getByRole('checkbox', { name: new RegExp(firstJob.role) });
+      await duplicate.check();
+      await page.getByRole('button', { name: 'Prepare Track test applications' }).click();
+      await page.getByRole('alert').filter({ hasText: 'A selected job already has a manual submission' }).waitFor();
+      const after = await workspace.request(api);
+      assert.equal(after.trackSession, null);
+      assert.deepEqual(after.trackAuto.jobs, []);
+      assert.deepEqual((await readdir(lab)).sort(), before);
+      await duplicate.uncheck();
+
+      const eligible = await openPrepared(page, workspace, nextJob);
+      await status(eligible.form, 'Fictional application submitted.');
+      assert.equal(await count(eligible.run), 1);
+      assert.equal(await jobStatus(nextJob.id), 'applied');
+      return;
+    }
 
     if (revokeScope) {
       await saveSetting(page, () => field(page, fieldEngineering).click());
@@ -263,7 +291,7 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
       assert.equal(await jobStatus(firstJob.id), 'awaiting_review');
       assert.deepEqual(await portalJournal(lab, first.run), accepted);
       await assert.rejects(workspace.request(api + '/start', { jobIds: [firstJob.id] }), /already has a Track Auto-submit/);
-      await submitUnrelatedManualBatch(page, workspace, lab);
+      await submitManualBatch(page, workspace, lab, manualJob);
       assert.equal(await count(first.run), 1);
       await uncertain.getByText('Verify submission status', { exact: true }).waitFor();
 
@@ -321,11 +349,13 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser);
     await runScenario(buildRoot, browser, { fault: 'drop_reply' });
     await runScenario(buildRoot, browser, { revokeScope: true });
+    await runScenario(buildRoot, browser, { manualFirst: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
       acceptedWithLostReply: 1, endPreservedAcceptedAttempt: true, nextWhileHeld: 0, originalAfterVerification: 1,
       nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0,
-      unrelatedManualAcceptances: 1, duplicateManualRequests: 0, notesAndPriorityPreserved: true, earlyFailureOwnerShutdown: true };
+      unrelatedManualAcceptances: 1, duplicateManualRequests: 0, notesAndPriorityPreserved: true, earlyFailureOwnerShutdown: true,
+      manualFirstAccepted: 1, duplicateTrackRequestsAfterManualEndAndRestart: 0, unrelatedTrackRequestsAfterManualEndAndRestart: 1 };
   } finally { await browser.close(); }
 }

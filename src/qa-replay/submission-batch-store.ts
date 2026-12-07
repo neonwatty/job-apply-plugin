@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { canonical, readJson, ReplayError, runIdentifier } from './contracts.js';
 import { requireIsolatedPath, requirePrivateDirectory, revision, runsRoot, withQaLock } from './submission-boundary.js';
@@ -152,3 +152,23 @@ export async function readBatchResult(batch: Batch, item: BatchItem): Promise<Ba
 }
 
 export const recordBatchResult = (batch: Batch, item: BatchItem, result: BatchResult) => writeJson(resultPath(batch, item), result);
+
+/** A manual batch receipt survives End. The in-progress result also fences the send-to-receipt window. */
+export async function hasManualSubmission(lab: string, jobIds: string[]): Promise<boolean> {
+  for (const entry of await readdir(lab, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !batchIdentifier.test(entry.name)
+      || !await present(join(lab, entry.name, 'manifest.json'))) continue;
+    const batch = await readBatch(entry.name, lab);
+    for (const item of batch.items) {
+      if (!jobIds.includes(item.jobId)) continue;
+      const result = await readBatchResult(batch, item);
+      if (result?.status === 'confirmed_submitted' || result?.status === 'in_progress') return true;
+    }
+  }
+  return false;
+}
+
+export async function requireNoManualSubmission(lab: string, jobIds: string[]) {
+  if (await hasManualSubmission(lab, jobIds))
+    throw new ReplayError('A selected job already has a manual submission or a manual send in progress.');
+}
