@@ -5,11 +5,11 @@ import { FinalActionPolicyService } from '../final-action-policy/service.js';
 import {
   canonical as policyCanonical, confirmationAuthorityRevision, formatTime,
 } from '../final-action-policy/model.js';
-import { canonical, readJson, ReplayError, type Fixture } from './contracts.js';
+import { canonical, readJson, ReplayError, validateState, type Fixture } from './contracts.js';
 import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs,
   submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
-import { openTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
+import { findTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
 import { submissionJob } from './submission-jobs.js';
 
 export const submissionActions = ['preview', 'approve', 'submit', 'cancel', 'batch-submit'] as const;
@@ -98,12 +98,24 @@ export async function submissionStatus(root: string, ownerToken: string, formRev
     return { status: (await policy.status()).mode === 'auto_submit' ? 'approved' : 'blocked' };
   }
 
+  const trackStore = await findTrackAutoStore(dirname(root));
+  const record = async (receiptId?: string) => {
+    if (!trackStore?.isBound) return;
+    const runId = basename(root);
+    const run = validateState(await readJson(join(root, 'run.json'), 'invalid synthetic run'), runId, root);
+    await trackStore.recordManualOutcome({ runId, jobId: submissionJob(run.jobId).jobId, claimId: attempt.claimId!,
+      ...(receiptId ? { receiptId } : {}) });
+  };
   const acceptance = join(root, 'synthetic-portal-acceptance.json');
-  if (!await fileExists(acceptance)) return { status: 'submission_uncertain' };
+  if (!await fileExists(acceptance)) {
+    await record();
+    return { status: 'submission_uncertain' };
+  }
 
   const event = await readJson(acceptance, 'invalid synthetic submission acknowledgment');
   const receipt = await policy.outcome(state.campaign.campaignId, state.application.applicationRef,
     attempt.leaseId, attempt.claimId, 'confirmed_submitted', event, syntheticCapability(ownerToken));
+  await record(receipt.receiptId);
   return { status: receipt.status, receiptId: receipt.receiptId };
 }
 
@@ -166,10 +178,12 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
     };
   }
 
-  async function withManualScope(operation: () => Promise<void>) {
+  const runId = basename(root);
+  async function withManualScope(operation: () => Promise<void>, claimId?: string) {
     const lab = dirname(root);
-    if (process.env.JOB_APPLY_QA_TRACK_STORE || await fileExists(join(lab, 'track-auto-store')))
-      return (await openTrackAutoStore(lab)).withManualScope([job.jobId], operation);
+    const authority = await findTrackAutoStore(lab);
+    if (authority) return claimId ? authority.activateManual({ runId, jobId: job.jobId, claimId }, operation)
+      : authority.withManualScope([job.jobId], operation, runId);
     // Ordinary QA callers may point at a bound lab without inheriting the Store setting.
     const path = join(lab, 'lab-session.json');
     if (await fileExists(path)) {
@@ -247,7 +261,7 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
     if (status.status !== 'approved') return status;
     try { await withManualScope(async () => {}); }
     catch (error) {
-      if (error instanceof TrackManualConflict) return { status: 'blocked', reason: 'track_application_exists' };
+      if (error instanceof TrackManualConflict) return { status: 'blocked', reason: error.reason };
       throw error;
     }
 
@@ -263,7 +277,7 @@ export function createApprovedSubmission(root: string, origin: string, fixture: 
         }
         await checkBatch?.();
         const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
-        await withManualScope(accept);
+        await withManualScope(accept, claim.claimId);
       });
     } catch {
       const recovered = await submissionStatus(root, ownerToken, scopedRevision);

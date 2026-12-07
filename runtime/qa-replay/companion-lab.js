@@ -5,7 +5,6 @@ import { cleanup, prepare, transition } from './coordinator.js';
 import { canonical, readJson, ReplayError } from './contracts.js';
 import { approveSubmissionBatch, executeSubmissionBatch, previewSubmissionBatch, stopSubmissionBatch, submissionBatchStatus, } from './submission-batch.js';
 import { labApprovalEnabled, requireIsolatedPath, requireLoopbackOrigin, requirePrivateDirectory, runsRoot, submissionFixture, submissionMode, submissionScenario, withQaLock } from './submission-boundary.js';
-import { requireNoManualSubmission } from './submission-batch-store.js';
 import { submissionJob, submissionJobs } from './submission-jobs.js';
 import { openTrackAutoStore } from './track-auto-store.js';
 function fields(input, keys) {
@@ -134,8 +133,8 @@ export async function companionLab(action, input) {
                 throw new ReplayError('End the earlier manual session before preparing Track jobs.');
             if (session?.runs.some(run => jobs.some(job => job.jobId === run.jobId)))
                 throw new ReplayError('A selected job already has a manual test application.');
-            await requireNoManualSubmission(root, jobs.map(job => job.jobId));
             const store = await openTrackAutoStore(root, true);
+            await store.requireTrackScope(jobs.map(job => job.jobId));
             return sessionView(await startSession(trackPath, jobs, store, track));
         }
         if (action === 'start') {

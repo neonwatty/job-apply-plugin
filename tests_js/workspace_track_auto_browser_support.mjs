@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright';
 import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
+import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 
+const execute = promisify(execFile);
 const api = '/api/submission-lab';
 const firstJob = { id: 'greenhouse-demo', role: 'Synthetic Greenhouse application' };
 const manualJob = { id: 'sample-forward-deployed-engineer', role: 'Forward Deployed Engineer' };
@@ -80,7 +83,7 @@ async function openPrepared(page, workspace, job, beforeReview) {
   return { form, run };
 }
 
-async function submitManualBatch(page, workspace, lab, job) {
+async function prepareManualBatch(page, workspace, lab, job) {
   const mode = page.getByRole('switch', { name: 'Submit after approval', exact: true });
   await page.getByText(/Manual test applications stop at Review.*separate Auto-submit setting/).waitFor();
   await Promise.all([
@@ -104,6 +107,11 @@ async function submitManualBatch(page, workspace, lab, job) {
   const acceptance = join(lab, run.runId, 'synthetic-portal-acceptance.json');
   await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }));
   await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
+  return { preview, run, acceptance };
+}
+
+async function submitManualBatch(page, workspace, lab, job) {
+  const { acceptance } = await prepareManualBatch(page, workspace, lab, job);
   await page.getByRole('button', { name: 'Approve and submit', exact: true }).click();
   await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submitted', { exact: true }).waitFor();
   const { report: outcome } = await workspace.request(api);
@@ -130,7 +138,7 @@ async function editNotesAndPriority(page) {
   return notes;
 }
 
-async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false } = {}) {
+async function runScenario(buildRoot, browser, { fault, revokeScope = false, earlyFailure = false, manualFirst = false, retainedUncertain = false, standaloneBoundary = false } = {}) {
   const fixture = await nativeFixture();
   const root = await realpath(fixture.root), store = join(root, 'store'), lab = join(root, 'lab');
   let workspace;
@@ -170,9 +178,50 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
     assert.equal(selectedScope.enabled, false);
     assert.deepEqual(selectedScope.trackIds, [track.id]);
 
-    if (manualFirst) {
-      await clickCompanionNav(page, 'Submission lab');
-      await submitManualBatch(page, workspace, lab, firstJob);
+    if (manualFirst || retainedUncertain || standaloneBoundary) {
+      const qaEnv = { ...process.env, JOB_APPLY_QA_RUNS_ROOT: lab };
+      delete qaEnv.JOB_APPLY_QA_TRACK_STORE;
+      delete qaEnv.JOB_APPLY_STORE_DIR;
+      const ordinaryQa = async (...args) => {
+        const result = await execute(process.execPath, [join(buildRoot, 'runtime/cli/native-qa-replay.js'), ...args],
+          { cwd: buildRoot, env: qaEnv, timeout: 25000 });
+        return JSON.parse(result.stdout);
+      };
+      if (standaloneBoundary) {
+        const form = await context.newPage();
+        const manual = await standaloneFictionalReview(form, ordinaryQa, lab, firstJob.id);
+        try {
+          const result = await ordinaryQa('submission-submit', '--run-id', manual.runId, '--review', manual.reviewRevision);
+          assert.equal(result.status, 'confirmed_submitted');
+          assert.ok(JSON.parse(await readFile(join(lab, manual.runId, 'synthetic-portal-acceptance.json'), 'utf8')).claimId);
+          assert.equal((await readdir(lab)).filter(name => name.startsWith('qa-batch-')).length, 0);
+        } finally {
+          await form.close();
+          await ordinaryQa('cleanup', '--run-id', manual.runId);
+        }
+        assert.equal((await lstat(join(lab, manual.runId, 'synthetic-portal-acceptance.json'))).size, 0);
+      } else {
+        await clickCompanionNav(page, 'Submission lab');
+        if (retainedUncertain) {
+          const { preview, run, acceptance } = await prepareManualBatch(page, workspace, lab, firstJob);
+          // Leave the existing batch reservation without a portal response, as after an interrupted dispatch.
+          await page.route('**/api/submission-lab/execute', async route => {
+            await execute(process.execPath, ['--input-type=module', '-e', `
+              import { readBatch, recordBatchResult } from './runtime/qa-replay/submission-batch-store.js';
+              const batch = await readBatch(process.argv[1]);
+              await recordBatchResult(batch, batch.items[0], { status: 'in_progress' });
+            `, preview.batchId], { cwd: buildRoot, env: qaEnv, timeout: 25000 });
+            const { report: outcome } = await workspace.request(api);
+            await route.fulfill({ json: outcome });
+          }, { times: 1 });
+          await page.getByRole('button', { name: 'Approve and submit', exact: true }).click();
+          await page.getByRole('region', { name: 'Batch outcomes', exact: true }).getByText('Submission uncertain').waitFor();
+          const result = JSON.parse(await readFile(join(lab, preview.batchId, run.runId + '.json'), 'utf8'));
+          assert.equal(result.status, 'submission_uncertain');
+          await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
+          await workspace.request(api + '/end', { mode: 'manual' });
+        } else await submitManualBatch(page, workspace, lab, firstJob);
+      }
       assert.equal((await workspace.request(api)).manualSession, null);
       await restart();
       await field(page, engineering).waitFor();
@@ -195,6 +244,21 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
       await status(eligible.form, 'Fictional application submitted.');
       assert.equal(await count(eligible.run), 1);
       assert.equal(await jobStatus(nextJob.id), 'applied');
+      if (standaloneBoundary) {
+        await workspace.request(api + '/end', { mode: 'track' });
+        await restart();
+        assert.equal((await workspace.request(api)).trackSession, null);
+        const form = await context.newPage();
+        const alternate = await standaloneFictionalReview(form, ordinaryQa, lab, nextJob.id);
+        try {
+          const result = await ordinaryQa('submission-submit', '--run-id', alternate.runId, '--review', alternate.reviewRevision);
+          assert.deepEqual(result, { status: 'blocked', reason: 'track_application_exists' });
+          await assert.rejects(lstat(join(lab, alternate.runId, 'synthetic-portal-acceptance.json')), { code: 'ENOENT' });
+        } finally {
+          await form.close();
+          await ordinaryQa('cleanup', '--run-id', alternate.runId);
+        }
+      }
       return;
     }
 
@@ -350,12 +414,17 @@ export async function trackAutoCompanionBrowser(buildRoot) {
     await runScenario(buildRoot, browser, { fault: 'drop_reply' });
     await runScenario(buildRoot, browser, { revokeScope: true });
     await runScenario(buildRoot, browser, { manualFirst: true });
+    await runScenario(buildRoot, browser, { retainedUncertain: true });
+    await runScenario(buildRoot, browser, { standaloneBoundary: true });
     await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
       /Intentional fixture test failure before End/);
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
       acceptedWithLostReply: 1, endPreservedAcceptedAttempt: true, nextWhileHeld: 0, originalAfterVerification: 1,
       nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0,
       unrelatedManualAcceptances: 1, duplicateManualRequests: 0, notesAndPriorityPreserved: true, earlyFailureOwnerShutdown: true,
-      manualFirstAccepted: 1, duplicateTrackRequestsAfterManualEndAndRestart: 0, unrelatedTrackRequestsAfterManualEndAndRestart: 1 };
+      manualFirstAccepted: 1, duplicateTrackRequestsAfterManualEndAndRestart: 0, unrelatedTrackRequestsAfterManualEndAndRestart: 1,
+      unresolvedManualBatchDuplicateTrackRequests: 0, unrelatedTrackRequestsWithUnresolvedManualBatch: 1,
+      standaloneManualAccepted: 1, duplicateTrackRequestsAfterStandaloneCleanup: 0,
+      unrelatedTrackRequestsAfterStandaloneCleanup: 1, standaloneRequestsAfterTrackEnd: 0 };
   } finally { await browser.close(); }
 }

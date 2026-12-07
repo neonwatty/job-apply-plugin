@@ -11,6 +11,7 @@ import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submi
 import { batchFormRevision } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 import { awaitTrackProcesses, initializeTrackProcesses } from './track-auto-lifetime.js';
+import { boundTrackStore } from './track-auto-binding.js';
 import { openTrackAutoStore } from './track-auto-store.js';
 import { evaluateRun } from './oracle.js';
 import { identity, request, serverState, shutdown, startServer } from './server-client.js';
@@ -266,7 +267,12 @@ export async function cleanup(runId: string): Promise<Record<string, unknown>> {
   const track = await isTrackRun(root, state);
   if (track) await (await openTrackAutoStore(dirname(root))).retire([runId]);
   const retire = () => retireRun(runId, root, state, fixture, track);
-  return state.mode === submissionMode ? withSubmissionLifecycle(root, retire) : retire();
+  if (state.mode !== submissionMode) return retire();
+  return withSubmissionLifecycle(root, async () => {
+    // Retain bound manual outcomes before cleanup erases the run's local evidence.
+    if (await boundTrackStore(dirname(root))) await submissionStatus(root, state.shutdownToken);
+    return retire();
+  });
 }
 
 async function isTrackRun(root: string, state: RunState) {

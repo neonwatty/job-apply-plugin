@@ -144,18 +144,18 @@ export async function readBatchResult(batch, item) {
     throw new ReplayError('invalid synthetic batch result');
 }
 export const recordBatchResult = (batch, item, result) => writeJson(resultPath(batch, item), result);
-/** A manual batch receipt survives End. The in-progress result also fences the send-to-receipt window. */
-export async function hasManualSubmission(lab, jobIds) {
+/** Manual outcomes survive End. An unresolved send fences only its own fictional job. */
+export async function hasManualSubmission(lab, jobIds, exceptRun) {
     for (const entry of await readdir(lab, { withFileTypes: true })) {
         if (!entry.isDirectory() || !batchIdentifier.test(entry.name)
             || !await present(join(lab, entry.name, 'manifest.json')))
             continue;
         const batch = await readBatch(entry.name, lab);
         for (const item of batch.items) {
-            if (!jobIds.includes(item.jobId))
+            if (item.runId === exceptRun || !jobIds.includes(item.jobId))
                 continue;
             const result = await readBatchResult(batch, item);
-            if (result?.status === 'confirmed_submitted' || result?.status === 'in_progress')
+            if (result && ['confirmed_submitted', 'submission_uncertain', 'in_progress'].includes(result.status))
                 return true;
         }
     }
@@ -163,5 +163,5 @@ export async function hasManualSubmission(lab, jobIds) {
 }
 export async function requireNoManualSubmission(lab, jobIds) {
     if (await hasManualSubmission(lab, jobIds))
-        throw new ReplayError('A selected job already has a manual submission or a manual send in progress.');
+        throw new ReplayError('A selected job already has a manual submission or an unresolved manual send.');
 }

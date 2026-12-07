@@ -1,19 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { requireJobUnclaimed } from '../contracts/workspace/claims.js';
 import { canonicalJson } from '../contracts/workspace/canonical-json.js';
 import { emptyObject, validateJob } from '../contracts/workspace/jobs.js';
 import { fromJSON, get, int, integer, keys, object, set, string, text, type Document } from '../contracts/workspace/values.js';
 import { initializeJobsFixture, NativeJobsRepository } from '../store/native-jobs.js';
-import { nativeFixtureMarker, nativeFixtureMarkerName } from '../store/native-store-layout.js';
 import { NativeLiveSubmissionLedger } from '../store/native-live-submission-ledger.js';
 import type { ClaimTransaction } from '../workspace-core/claims.js';
 import { getTrackState, JobTracksService } from '../workspace-core/job-tracks.js';
 import { JobsService } from '../workspace-core/jobs.js';
 import { readJson, ReplayError } from './contracts.js';
-import { requireIsolatedPath, requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
+import { requireLoopbackOrigin, requirePrivateDirectory, revision, submissionLockProvider } from './submission-boundary.js';
 import { hasManualSubmission, requireNoManualSubmission } from './submission-batch-store.js';
+import { boundTrackStore } from './track-auto-binding.js';
 import { submissionJob } from './submission-jobs.js';
 
 const key = 'fixture-track-auto';
@@ -22,46 +22,51 @@ type Track = { id: string; name: string };
 type Claim = { id: string; proof: string; generation: number; jobRevision: string; trackId: string; trackRevision: string; deadline: number };
 type Entry = { runId: string; jobId: string; origin: string; status: 'review_pending' | 'claimed' | 'armed' | 'stopped' | 'confirmed_submitted' | 'submission_uncertain';
   reason?: string; receiptId?: string; receiptRevision?: string; receiptAuthority?: string; claim?: Claim; portal?: PortalAttempt };
-type State = { enabled: boolean; trackIds: string[]; generation: number; entries: Entry[] };
+type ManualAttempt = { jobId: string; runId: string; claimId: string; receiptId?: string };
+type State = { enabled: boolean; trackIds: string[]; generation: number; entries: Entry[]; manualAttempts?: ManualAttempt[] };
 export type PortalAttempt = { attempt: string; attachment: string };
 export type DispatchOutcome = { confirmation: string } | 'changed' | 'uncertain';
 const fixtureTracks = ['Fictional Engineering', 'Fictional Field Engineering'];
 export type AutoRun = Pick<Entry, 'jobId' | 'runId' | 'origin'>;
 
 export class TrackManualConflict extends ReplayError {
-  constructor() { super('A selected job already has a Track Auto-submit application.'); }
+  constructor(readonly reason: 'track_application_exists' | 'manual_application_exists' = 'track_application_exists') {
+    super(reason === 'track_application_exists' ? 'A selected job already has a Track Auto-submit application.'
+      : 'A selected job already has a manual submission or an unresolved manual send.');
+  }
 }
 
 export function requiresFreshConsent(jobId: string) {
   return jobId === 'sample-forward-deployed-engineer';
 }
 
-// Binding a QA run to Companion's canonical Store is explicit and accepts only a disposable native fixture.
-export async function openTrackAutoStore(lab: string, initialize = false) {
-  await requirePrivateDirectory(lab);
-  await requireIsolatedPath(lab);
-  const bound = process.env.JOB_APPLY_QA_TRACK_STORE;
-  const root = bound || join(lab, 'track-auto-store');
-  const provider = await submissionLockProvider();
-  const repository = new NativeJobsRepository(root, provider);
-  const ledger = new NativeLiveSubmissionLedger(root);
-  if (bound) {
-    if (bound !== process.env.JOB_APPLY_STORE_DIR || dirname(bound) !== dirname(lab))
-      throw new ReplayError('Track Auto-submit requires a sibling disposable Companion Store.');
-    await requirePrivateDirectory(root);
-    await requireIsolatedPath(root, true);
-    const marker = await readFile(join(root, nativeFixtureMarkerName), 'utf8').catch(() => '');
-    if (marker !== nativeFixtureMarker) throw new ReplayError('Track Auto-submit requires a disposable native fixture.');
-  } else if (initialize && !await lstat(root).catch(error => {
-    if (error.code === 'ENOENT') return null;
+async function exists(path: string) {
+  return lstat(path).then(() => true, error => {
+    if (error.code === 'ENOENT') return false;
     throw error;
-  })) {
+  });
+}
+
+export async function findTrackAutoStore(lab: string) {
+  const bound = await boundTrackStore(lab);
+  return bound || await exists(join(lab, 'track-auto-store')) ? openFixtureStore(lab, bound, false) : null;
+}
+
+export async function openTrackAutoStore(lab: string, initialize = false) {
+  return openFixtureStore(lab, await boundTrackStore(lab), initialize);
+}
+
+async function openFixtureStore(lab: string, bound: string | null, initialize: boolean) {
+  const root = bound ?? join(lab, 'track-auto-store');
+  const repository = new NativeJobsRepository(root, await submissionLockProvider());
+  const ledger = new NativeLiveSubmissionLedger(root);
+  if (!bound && initialize && !await exists(root)) {
     await initializeJobsFixture(root);
     const service = new JobTracksService(repository);
     for (const name of fixtureTracks) await service.create(fromJSON({ name }));
   }
   await requirePrivateDirectory(root);
-  return new TrackAutoStore(repository, ledger, join(lab, 'lab-session.json'));
+  return new TrackAutoStore(repository, ledger, join(lab, 'lab-session.json'), Boolean(bound));
 }
 
 function availableTracks(tx: ClaimTransaction): Track[] {
@@ -160,7 +165,7 @@ const publicEntry = ({ jobId, runId, status, reason, receiptId }: Entry) =>
 
 class TrackAutoStore {
   constructor(private readonly repo: NativeJobsRepository, private readonly ledger: NativeLiveSubmissionLedger,
-    private readonly sessionPath: string) {}
+    private readonly sessionPath: string, readonly isBound: boolean) {}
 
   private run<T>(operation: (tx: ClaimTransaction, state: State) => Promise<T>) {
     return this.repo.claimTransaction(async tx => {
@@ -209,9 +214,19 @@ class TrackAutoStore {
     });
   }
 
+  private async requireTrackScopeFor(state: State, jobIds: string[]) {
+    if (state.manualAttempts?.some(attempt => jobIds.includes(attempt.jobId)))
+      throw new TrackManualConflict('manual_application_exists');
+    await requireNoManualSubmission(dirname(this.sessionPath), jobIds);
+  }
+
+  requireTrackScope(jobIds: string[]) {
+    return this.run(async (_tx, state) => this.requireTrackScopeFor(state, jobIds));
+  }
+
   prepare(runs: AutoRun[], published: Set<string>, publish: () => Promise<void>) {
     return this.run(async (tx, state) => {
-      await requireNoManualSubmission(dirname(this.sessionPath), runs.map(run => run.jobId));
+      await this.requireTrackScopeFor(state, runs.map(run => run.jobId));
       // Reuse canonical job validation and provenance while staging the entire selection under one Store lock.
       const jobs = new JobsService({ transaction: operation => operation({
         document: tx.jobs, profile: tx.profile, resumes: tx.resumes, claimedJobId: null,
@@ -260,13 +275,17 @@ class TrackAutoStore {
     });
   }
 
-  withManualScope<T>(jobIds: string[], operation: () => Promise<T>) {
+  withManualScope<T>(jobIds: string[], operation: () => Promise<T>, runId?: string) {
+    return this.manualAction(jobIds, operation, runId);
+  }
+
+  activateManual<T>(ref: ManualAttempt, operation: () => Promise<T>) {
+    return this.manualAction([ref.jobId], operation, ref.runId, ref);
+  }
+
+  private manualAction<T>(jobIds: string[], operation: () => Promise<T>, runId?: string, ref?: ManualAttempt) {
     return this.run(async (_tx, state) => {
-      const active = await lstat(this.sessionPath).then(() => true, error => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
-      const session = active ? await readJson(this.sessionPath, 'The Track lab session is unavailable.') as {
+      const session = await exists(this.sessionPath) ? await readJson(this.sessionPath, 'The Track lab session is unavailable.') as {
         trackAuto?: boolean; runs: { runId: string }[];
       } : null;
       const activeRuns = new Set(session?.trackAuto ? session.runs.map(run => run.runId) : []);
@@ -274,7 +293,30 @@ class TrackAutoStore {
         && (activeRuns.has(entry.runId) || entry.status === 'armed' || entry.status === 'claimed'
           || entry.status === 'submission_uncertain' || entry.status === 'confirmed_submitted')))
         throw new TrackManualConflict();
+      if (this.isBound) {
+        if (state.manualAttempts?.some(attempt => jobIds.includes(attempt.jobId))
+          || await hasManualSubmission(dirname(this.sessionPath), jobIds, runId))
+          throw new TrackManualConflict('manual_application_exists');
+        if (ref) {
+          // Reserve before the portal call. A crash leaves a same-job hold until exact evidence arrives.
+          (state.manualAttempts ??= []).push(ref);
+          await this.ledger.write(key, state);
+        }
+      }
       return operation();
+    });
+  }
+
+  recordManualOutcome(ref: ManualAttempt) {
+    return this.run(async (_tx, state) => {
+      const attempts = state.manualAttempts ??= [];
+      const recorded = attempts.find(item => item.jobId === ref.jobId && item.runId === ref.runId && item.claimId === ref.claimId);
+      if (recorded) {
+        if (!ref.receiptId || recorded.receiptId === ref.receiptId) return;
+        if (recorded.receiptId) throw new ReplayError('The fictional manual receipt changed.');
+        recorded.receiptId = ref.receiptId;
+      } else attempts.push(ref);
+      await this.ledger.write(key, state);
     });
   }
 
@@ -308,7 +350,8 @@ class TrackAutoStore {
       const current = scope(tx, entry);
       if (!current) return { status: 'waiting', reason: 'ineligible_track' };
       if (!['saved', 'awaiting_review'].includes(string(get(current.job, 'status')) ?? '') ||
-        alreadySubmitted(tx, run.jobId) || await hasManualSubmission(dirname(this.sessionPath), [run.jobId])) {
+        alreadySubmitted(tx, run.jobId) || state.manualAttempts?.some(attempt => attempt.jobId === run.jobId)
+        || await hasManualSubmission(dirname(this.sessionPath), [run.jobId])) {
         entry.status = 'stopped';
         entry.reason = 'duplicate';
         await this.ledger.write(key, state);
@@ -338,6 +381,7 @@ class TrackAutoStore {
         && state.trackIds.includes(current.trackId) && current.trackId === claim.trackId && current.trackRevision === claim.trackRevision
         && string(get(current.job, 'status')) === 'awaiting_review' && String(int(get(current.job, 'revision'))) === claim.jobRevision
         && !requiresFreshConsent(run.jobId) && !alreadySubmitted(tx, run.jobId)
+        && !state.manualAttempts?.some(attempt => attempt.jobId === run.jobId)
         && !await hasManualSubmission(dirname(this.sessionPath), [run.jobId]);
       if (!authorized) {
         entry.status = 'stopped';
