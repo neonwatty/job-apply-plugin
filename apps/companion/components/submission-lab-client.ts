@@ -1,6 +1,11 @@
 export type LabJob = { jobId: string; employer: string; role: string };
 export type LabRun = LabJob & { runId: string; url: string; reviewed: boolean };
-export type LabSession = { runs: LabRun[] };
+export type LabSession = { runs: LabRun[]; trackAuto?: true };
+export type TrackAutoState = {
+    enabled: boolean; trackIds: string[]; generation: number;
+    tracks: { id: string; name: string }[];
+    jobs: { jobId: string; runId: string; trackId: string | null; status: string; reason?: string; receiptId?: string }[];
+};
 export type LabPreview = {
     batchId: string; batchRevision: string;
     jobs: (LabJob & { runId: string; destination: string; resume: string; fields: { id: string; label: string; value: string }[] })[];
@@ -10,7 +15,7 @@ export type LabReport = {
     status: 'awaiting_approval' | 'approved' | 'finished' | 'stopped' | 'expired';
     jobs: (LabJob & { runId: string; status: string; reason?: string; receiptId?: string })[];
 };
-export type LabState = { approvalEnabled: boolean; jobs: LabJob[]; session: LabSession | null; report: LabReport | null };
+export type LabState = { approvalEnabled: boolean; jobs: LabJob[]; manualSession: LabSession | null; trackSession: LabSession | null; report: LabReport | null; trackAuto: TrackAutoState };
 
 export function createSubmissionLabClient(token: string) {
     async function request<T>(action?: string, body: object = {}, signal?: AbortSignal): Promise<T> {
@@ -29,12 +34,15 @@ export function createSubmissionLabClient(token: string) {
     return {
         load: (signal?: AbortSignal) => request<LabState>(undefined, {}, signal),
         setApproval: (enabled: boolean) => request<Pick<LabState, 'approvalEnabled' | 'report'>>('set-approval', { enabled }),
+        setTrackAuto: (enabled: boolean, trackIds: string[], expectedGeneration: number) =>
+            request<TrackAutoState>('set-track-auto', { enabled, trackIds, expectedGeneration }),
+        startTrackAuto: (jobIds: string[]) => request<LabSession>('start-track-auto', { jobIds }),
         start: (jobIds: string[]) => request<LabSession>('start', { jobIds }),
         checkReviews: () => request<LabSession>('check-reviews'),
         preview: () => request<LabPreview>('preview'),
         approve: ({ batchId, batchRevision }: LabPreview) => request('approve', { batchId, batchRevision, ownerConfirmed: true }),
         execute: (batchId: string) => request<LabReport>('execute', { batchId }),
         stop: (batchId: string) => request<LabReport>('stop', { batchId }),
-        end: () => request('end'),
+        end: (mode: 'manual' | 'track') => request('end', { mode }),
     };
 }

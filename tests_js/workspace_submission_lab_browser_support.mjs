@@ -152,6 +152,7 @@ export async function submissionLabBrowser(page, startup, store) {
   for (const form of stoppedForms) await form.close();
   await mode.waitFor();
   assert.equal(await mode.isChecked(), false);
+  await page.getByRole('button', { name: 'Prepare test applications', exact: true }).waitFor();
   assert.deepEqual(await Promise.all(paths.map(path => readFile(path))), original);
   return { defaultOff: true, globalSetting: true, singleJob: true, exactPreview: true,
     singleApprovalAction: true, splitOutcomes: true, globalOffStops: true, storeUntouched: true };

@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { ReplayError, runIdentifier } from './contracts.js';
+import { isPrePortalDenial } from './approved-submission.js';
 import { submissionCommand } from './coordinator.js';
 import { withQaLock } from './submission-boundary.js';
 import {
   createBatch, isBatchStopped, readBatch, readBatchApproval, readBatchResult, recordBatchApproval,
-  recordBatchResult, reviewRevisionPattern, stopBatch, type BatchItem, type BatchResult,
+  recordBatchResult, retiredBeforeActivation, reviewRevisionPattern, stopBatch, type BatchItem, type BatchResult,
 } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
 
@@ -55,15 +56,18 @@ export async function approveSubmissionBatch(batchId: string, batchRevision: str
   });
 }
 
-function confirmed(result: Record<string, unknown>): BatchResult | null {
+function settledOutcome(result: Record<string, unknown>): BatchResult | null {
   if (result.status === 'confirmed_submitted' && typeof result.receiptId === 'string' && /^receipt:[a-f0-9]{64}$/.test(result.receiptId)) {
     return { status: result.status, receiptId: result.receiptId };
   }
+  if (isPrePortalDenial(result) || result.status === 'retired_before_activation')
+    return { status: 'needs_attention', reason: 'submission_blocked' };
   return null;
 }
 
 async function reconcile(batch: Batch, item: BatchItem) {
   try {
+    if (await retiredBeforeActivation(batch, item)) return { status: 'retired_before_activation' };
     return await submissionCommand(item.runId, 'status', item.reviewRevision, batch.batchId);
   } catch {
     return { status: 'submission_uncertain' };
@@ -86,7 +90,7 @@ async function previewMatches(item: BatchItem): Promise<Extract<BatchResult, { s
 async function executeItem(batch: Batch, item: BatchItem): Promise<void> {
   const prior = await readBatchResult(batch, item);
   if (prior?.status === 'in_progress' || prior?.status === 'submission_uncertain') {
-    const outcome = confirmed(await reconcile(batch, item)) ?? { status: 'submission_uncertain' as const };
+    const outcome = settledOutcome(await reconcile(batch, item)) ?? { status: 'submission_uncertain' as const };
     await recordBatchResult(batch, item, outcome);
     return;
   }
@@ -105,16 +109,16 @@ async function executeItem(batch: Batch, item: BatchItem): Promise<void> {
   let result: BatchResult;
   try {
     const outcome = await submissionCommand(item.runId, 'submit', item.reviewRevision, batch.batchId);
-    result = confirmed(outcome) ?? (outcome.status === 'submission_uncertain' ? { status: 'submission_uncertain' }
+    result = settledOutcome(outcome) ?? (outcome.status === 'submission_uncertain' ? { status: 'submission_uncertain' }
       : { status: 'needs_attention', reason: 'submission_blocked' });
   } catch (error) {
     const settled = await reconcile(batch, item);
     const knownDenial = error instanceof ReplayError && [
-      'synthetic batch permission is unavailable', 'synthetic review changed; request a new preview',
+      'synthetic batch permission is unavailable', 'Submit after approval is off.', 'synthetic review changed; request a new preview',
       'complete the synthetic browser review first', 'fixture server identity mismatch', 'verified synthetic review is required',
       'synthetic submission inputs have changed', 'run is terminal',
     ].includes(error.message);
-    result = confirmed(settled) ?? (knownDenial && settled.status !== 'submission_uncertain'
+    result = settledOutcome(settled) ?? (knownDenial && settled.status !== 'submission_uncertain'
       ? { status: 'needs_attention', reason: 'submission_blocked' } : { status: 'submission_uncertain' });
   }
   await recordBatchResult(batch, item, result);
@@ -127,7 +131,7 @@ async function report(batch: Batch, reconcilePending = false) {
   for (const item of batch.items) {
     let result = await readBatchResult(batch, item);
     if (reconcilePending && (result?.status === 'in_progress' || result?.status === 'submission_uncertain')) {
-      result = confirmed(await reconcile(batch, item)) ?? { status: 'submission_uncertain' };
+      result = settledOutcome(await reconcile(batch, item)) ?? { status: 'submission_uncertain' };
       await recordBatchResult(batch, item, result);
     }
     jobs.push({ runId: item.runId, ...submissionJob(item.jobId), ...(result ?? { status: inactive ?? 'pending' }) });

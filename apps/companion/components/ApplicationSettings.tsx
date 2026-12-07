@@ -1,4 +1,4 @@
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useMemo,useRef,useState } from 'react';
 import { ApiError,type Client } from './client';
 import { applicationPreferencesPatch,readApplicationPreferences,type ApplicationPreferences } from './application-preferences-model';
 import { readAgentModelPreferences, validAgentModelId, validCodexReasoningEffort, type AgentModelPreferences } from './agent-model-preferences-model';
@@ -6,6 +6,7 @@ import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
 import { submitAfterApprovalEnabled } from '../../../src/contracts/workspace/submission-preference';
 import { ScreeningSourcesSettings } from './ScreeningSourcesSettings';
+import { createSubmissionLabClient, type TrackAutoState } from './submission-lab-client';
 import './submission-lab.css';
 
 const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
@@ -28,7 +29,7 @@ function reapplyModels(before:ProfileSnapshot,draft:AgentModelPreferences,latest
   return result;
 }
 
-export function ApplicationSettings({client,dirtyChanged,refreshKey=0}:{client:Client;dirtyChanged:(dirty:boolean)=>void;refreshKey?:number}) {
+export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoToken}:{client:Client;dirtyChanged:(dirty:boolean)=>void;refreshKey?:number;trackAutoToken?:string}) {
   const [base,setBase]=useState<ProfileSnapshot|null>(null),[draft,setDraft]=useState<ApplicationPreferences|null>(null);
   const [models,setModels]=useState<AgentModelPreferences|null>(null);
   const [complete,setComplete]=useState(false),[latest,setLatest]=useState<ProfileSnapshot|null>(null);
@@ -104,12 +105,13 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0}:{client:C
       <label className="lab-toggle"><span><strong>Submit after approval</strong>
         <span id="application-submission-description">{approvalEnabled
           ? 'Job Apply can send applications after you approve the exact review.'
-          : 'Job Apply stops all applications at Review.'}</span></span>
+          : trackAutoToken ? 'Applications using this mode stop at Review.' : 'Job Apply stops all applications at Review.'}</span></span>
         <input type="checkbox" role="switch" aria-label="Submit after approval" aria-describedby="application-submission-description"
           checked={approvalEnabled} disabled={busy||loading||Boolean(latest)}
           onChange={event=>void changeSubmissionMode(event.target.checked)}/>
       </label>
     </div>}
+    {trackAutoToken&&<TrackAutoSettings token={trackAutoToken} refreshKey={refreshKey} />}
     <ScreeningSourcesSettings client={client} refreshKey={refreshKey} />
     {base&&draft&&models&&<form className="workspace-panel settings-panel" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy||loading}><legend className="visually-hidden">Application and agent defaults</legend>
       <fieldset className="settings-group"><legend>Browser preferences</legend>
@@ -140,4 +142,65 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0}:{client:C
       <div className="button-row settings-actions"><button className="primary" type="submit" disabled={!canSave||Boolean(latest)||invalidModel||invalidEffort}>Save setup</button><button className="secondary" type="button" disabled={!dirty} onClick={()=>{const parsed=readApplicationPreferences(base.profile);setDraft(parsed.preferences);setModels(readAgentModelPreferences(base.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Unsaved setup changes discarded.');}}>Discard changes</button></div>
     </fieldset></form>}
   </section>;
+}
+
+function TrackAutoSettings({ token, refreshKey }: { token: string; refreshKey: number }) {
+    const client = useMemo(() => createSubmissionLabClient(token), [token]);
+    const [settings, setSettings] = useState<TrackAutoState | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    const writes = useRef(0);
+    const apply = (next: TrackAutoState) =>
+        setSettings(current => current && current.generation > next.generation ? current : next);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const beforeWrite = writes.current;
+        const current = () => !controller.signal.aborted && writes.current === beforeWrite;
+        void client.load(controller.signal).then(state => {
+            if (current()) apply(state.trackAuto);
+        }).catch(cause => {
+            if (current()) setError(cause.message);
+        });
+        return () => controller.abort();
+    }, [client, refreshKey]);
+
+    async function save(enabled: boolean, trackIds: string[]) {
+        if (!settings || busy) return;
+        writes.current++;
+        setBusy(true);
+        setError('');
+        try {
+            apply(await client.setTrackAuto(enabled, trackIds, settings.generation));
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'Unable to save Auto-submit settings.');
+            const latest = await client.load().catch(() => null);
+            if (latest) apply(latest.trackAuto);
+        } finally {
+            writes.current++;
+            setBusy(false);
+        }
+    }
+
+    return <section className="workspace-panel lab-panel" aria-label="Track Auto-submit">
+        <label className="lab-toggle">
+            <span><strong>Auto-submit</strong>
+                <span id="track-auto-description">Send eligible drafts already waiting on selected Job Tracks and later eligible jobs on those tracks. This setting applies to fictional test applications.</span>
+            </span>
+            <input type="checkbox" role="switch" aria-label="Auto-submit" aria-describedby="track-auto-description"
+                checked={settings?.enabled ?? false} disabled={busy || !settings || (!settings.enabled && !settings.trackIds.length)}
+                onChange={event => settings && void save(event.target.checked, settings.trackIds)} />
+        </label>
+        {settings && <fieldset className="lab-options" disabled={busy}>
+            <legend>Auto-submit Job Tracks</legend>
+            {settings.tracks.map(track => <label key={track.id}>
+                <input type="checkbox" checked={settings.trackIds.includes(track.id)} onChange={event => {
+                    const ids = event.target.checked ? [...settings.trackIds, track.id] : settings.trackIds.filter(id => id !== track.id);
+                    void save(settings.enabled && ids.length > 0, ids);
+                }} /> {track.name}
+            </label>)}
+        </fieldset>}
+        {error && <p role="alert">{error}</p>}
+    </section>;
 }

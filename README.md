@@ -723,9 +723,74 @@ Approval lasts five minutes and covers the exact previews in the order listed. E
 
 Run `submission-batch-stop --batch-id BATCH_ID` from a separate terminal to stop the remaining jobs. An action already in progress may settle with a receipt. Use batch status to check the outcome before evaluating and cleaning up the individual runs. The batch report contains job names, statuses, and receipt IDs. The preview displays the fictional answers locally.
 
+### Try Job Track Auto-submit in Companion
+
+On macOS or Linux, build Companion from the worktree and use the fixture launcher below. The launcher compiles the native lock addon, so have a C compiler (`cc`) on your PATH and matching Node-API development headers in `include/node` under your Node.js installation prefix. See [TypeScript test setup](docs/testing.md#testing-the-typescript-release) for the Node.js and native tooling requirements. The launcher creates a private disposable native Store and a sibling lab directory.
+
+```bash
+npm ci
+npm run companion:build
+node --input-type=module <<'JS'
+import { once } from 'node:events';
+import { mkdir, realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { initializeJobsFixture } from './runtime/store/native-jobs.js';
+import { stopOwnedTrackFixture } from './runtime/qa-replay/track-auto-lifetime.js';
+import { nativeFixture } from './tests_js/exclusive_file_lock_support.mjs';
+import { spawnOwnedCompanion } from './tests_js/workspace_next_process_support.mjs';
+
+const stopping = new AbortController();
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => stopping.abort());
+}
+const stopRequested = once(stopping.signal, 'abort');
+const fixture = await nativeFixture();
+let launcher, lab;
+try {
+  const root = await realpath(fixture.root);
+  const store = join(root, 'store');
+  const labPath = join(root, 'lab');
+  await initializeJobsFixture(store);
+  await mkdir(labPath, { mode: 0o700 });
+  lab = labPath;
+  if (!stopping.signal.aborted) {
+    launcher = await spawnOwnedCompanion(process.cwd(), store,
+      ['--writer', 'native-fixture', '--native-lock', fixture.receipt.artifact], {
+        leaseArtifact: fixture.receipt.artifact,
+        env: { JOB_APPLY_QA_PERSISTENT_LAB_ROOT: lab },
+      });
+    const exited = once(launcher.child, 'exit');
+    const lines = createInterface({ input: launcher.child.stdout });
+    const [line] = await Promise.race([
+      once(lines, 'line'),
+      stopRequested,
+      exited.then(() => { throw new Error('Companion stopped before startup'); }),
+    ]);
+    lines.close();
+    if (!stopping.signal.aborted) {
+      console.log(JSON.parse(line).url);
+      await Promise.race([exited, stopRequested]);
+    }
+  }
+} finally {
+  await launcher?.stop();
+  if (lab) await stopOwnedTrackFixture(lab);
+  await fixture.cleanup();
+}
+JS
+```
+
+1. Open the printed local URL. In **Automation → Job Tracks**, create enabled tracks named **Fictional Engineering** and **Fictional Field Engineering**.
+2. In **Settings**, select **Fictional Engineering** and turn on **Auto-submit**. The switch starts off and covers eligible drafts already waiting at Review as well as later eligible jobs on the selected tracks.
+3. Open **Submission lab**, select a fictional job, and choose **Prepare Track test applications**. Open the test form, load the fictional answers and résumé, and continue to Review. Eligible drafts submit automatically. Select both tracks to exercise the fresh-consent stop on the Forward Deployed Engineer fixture.
+4. Check the outcome in **Submission lab**. The fictional portal must confirm the exact attempt before Companion shows a receipt. If an outcome needs verification, End preserves that session until verification. Once finished, choose **End lab session**. Ctrl+C shuts down the fixture and removes the disposable data, so keep the launcher running while an outcome needs verification.
+
+**Submit after approval** remains available for other fictional jobs while a Track outcome needs verification. The headless restart and portal checks are part of [the affected browser suite](docs/testing.md#companion-development).
+
 ### Try batch approval in Companion
 
-On macOS or Linux, open **Controls → Submission lab** in a Companion build that includes the QA fixtures. **Submit after approval** is one setting for all test applications. It starts off and stays where you set it across batches and page reloads while Companion runs. Choose one to three fictional jobs.
+On macOS or Linux, open **Controls → Submission lab** in a Companion build that includes the QA fixtures. **Submit after approval** controls the manual test batches. It starts off and stays where you set it across batches and page reloads while Companion runs. Choose one to three fictional jobs.
 
 Open each test form, load the fictional answers and résumé, and continue to Review. With the switch off, Companion stops at Review. With it on, choose **Review batch**. Inspect each job’s destination, résumé, and answers, then choose **Approve and submit**. Turning the switch off stops remaining submissions and preserves the forms and any receipts. **Stop remaining jobs** stops the current batch while leaving the setting on.
 

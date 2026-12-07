@@ -1,14 +1,49 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { lstat, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { FinalActionPolicyService } from '../final-action-policy/service.js';
 import { canonical as policyCanonical, confirmationAuthorityRevision, formatTime, } from '../final-action-policy/model.js';
-import { canonical, readJson, ReplayError } from './contracts.js';
-import { browserResumeFilename, digest, labApprovalEnabled, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs, submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
+import { canonical, readJson, ReplayError, validateState } from './contracts.js';
+import { browserResumeFilename, digest, labApprovalEnabled, manualDenialReasons, ManualPermissionDenied, requireLoopbackOrigin, requireSubmissionRun, revision, submissionInputs, submissionLockProvider, withSubmissionLifecycle } from './submission-boundary.js';
 import { batchFormRevision, requireBatchPermission, reviewRevisionPattern, withBatchAction } from './submission-batch-store.js';
+import { findTrackAutoStore, TrackManualConflict } from './track-auto-store.js';
 import { submissionJob } from './submission-jobs.js';
 export const submissionActions = ['preview', 'approve', 'submit', 'cancel', 'batch-submit'];
+const acceptanceFile = 'synthetic-portal-acceptance.json';
+const denialFile = 'synthetic-pre-portal-denial.json';
+const denialReasons = ['track_application_exists', 'manual_application_exists', ...manualDenialReasons];
+function isDenialReason(value) {
+    return denialReasons.some(reason => reason === value);
+}
+export function isPrePortalDenial(value) {
+    return value.status === 'blocked' && Object.keys(value).length === 2 && isDenialReason(value.reason);
+}
+class ReplayReceiptLogError extends Error {
+    receipt;
+    constructor(receipt, cause) {
+        super('The fictional receipt audit is unavailable.', { cause });
+        this.receipt = receipt;
+    }
+}
+export function retainedManualFiles(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2)
+        return null;
+    const { campaignId, applicationRef } = value;
+    if (typeof campaignId !== 'string' || !/^campaign:[a-f0-9]{64}$/.test(campaignId)
+        || typeof applicationRef !== 'string' || !/^application:[a-f0-9]{64}$/.test(applicationRef))
+        return null;
+    return ['run.json', acceptanceFile, 'store/auto-submit/campaign.json', 'store/auto-submit/receipts.jsonl',
+        `store/auto-submit/applications/${campaignId.slice(9)}/${applicationRef.slice(12)}.json`];
+}
 class ReplayPolicy extends FinalActionPolicyService {
+    async ensureReceiptLogged(receipt) {
+        try {
+            await super.ensureReceiptLogged(receipt);
+        }
+        catch (error) {
+            throw new ReplayReceiptLogError(receipt, error);
+        }
+    }
     async reservation() {
         return this.locked(async () => {
             if (!await fileExists(this.campaignPath))
@@ -65,8 +100,39 @@ function readReview(fixture, request, resumeDigest) {
     });
     return { stepId: step.id, fields, resumeDigest };
 }
-/** Restore only the independently recorded synthetic portal acknowledgment. */
-export async function submissionStatus(root, ownerToken, formRevision) {
+async function writeEvidence(root, file, value, publish = rename) {
+    const temporary = join(root, `.evidence-${randomBytes(16).toString('hex')}.tmp`);
+    try {
+        await writeFile(temporary, canonical(value), { mode: 0o600, flag: 'wx', flush: true });
+        await publish(temporary, join(root, file));
+    }
+    finally {
+        await unlink(temporary).catch(() => { });
+    }
+}
+function denialProof(capability, claimId, reason) {
+    return createHmac('sha256', capability).update(canonical(['pre-portal-denial', claimId, reason])).digest();
+}
+async function readDenial(root, capability, claimId) {
+    const path = join(root, denialFile);
+    if (!await fileExists(path))
+        return null;
+    const record = exactObject(await readJson(path, 'invalid fictional pre-portal denial'), ['claimId', 'reason', 'proof']);
+    if (record.claimId !== claimId || !isDenialReason(record.reason)
+        || typeof record.proof !== 'string' || !/^[a-f0-9]{64}$/.test(record.proof)
+        || !timingSafeEqual(Buffer.from(record.proof, 'hex'), denialProof(capability, claimId, record.reason)))
+        throw new ReplayError('invalid fictional pre-portal denial');
+    return record.reason;
+}
+/** Called while the terminal marker and the run's submission lock fence new claims. */
+export async function manualNeverActivated(root) {
+    if (await fileExists(join(root, acceptanceFile)))
+        return false;
+    const state = await (await getPolicy(root)).reservation();
+    return !state?.application?.attempts.some(attempt => attempt.claimId !== null);
+}
+/** Restore the exact signed synthetic portal acknowledgment or a proven pre-portal denial. */
+export async function submissionStatus(root, ownerToken, formRevision, retainEvidence) {
     await requireSubmissionRun(root);
     const policy = await getPolicy(root);
     const state = await policy.reservation();
@@ -77,15 +143,40 @@ export async function submissionStatus(root, ownerToken, formRevision) {
     if (!attempt?.claimId || !state.application) {
         return { status: (await policy.status()).mode === 'auto_submit' ? 'approved' : 'blocked' };
     }
-    const acceptance = join(root, 'synthetic-portal-acceptance.json');
-    if (!await fileExists(acceptance))
+    const capability = syntheticCapability(ownerToken);
+    const acceptance = join(root, acceptanceFile), accepted = await fileExists(acceptance);
+    const denial = accepted ? null : await readDenial(root, capability, attempt.claimId);
+    const trackStore = await findTrackAutoStore(dirname(root));
+    const runId = basename(root);
+    const run = trackStore?.isBound ? validateState(await readJson(join(root, 'run.json'), 'invalid synthetic run'), runId, root) : null;
+    const ref = run && { runId, jobId: submissionJob(run.jobId).jobId, claimId: attempt.claimId };
+    if (denial) {
+        if (ref)
+            await trackStore.releaseDeniedManualAttempt(ref);
+        return { status: 'blocked', reason: denial };
+    }
+    if (!accepted) {
+        if (ref)
+            await trackStore.recordManualOutcome(ref);
         return { status: 'submission_uncertain' };
+    }
     const event = await readJson(acceptance, 'invalid synthetic submission acknowledgment');
-    const receipt = await policy.outcome(state.campaign.campaignId, state.application.applicationRef, attempt.leaseId, attempt.claimId, 'confirmed_submitted', event, syntheticCapability(ownerToken));
-    return { status: receipt.status, receiptId: receipt.receiptId };
+    try {
+        const receipt = await policy.outcome(state.campaign.campaignId, state.application.applicationRef, attempt.leaseId, attempt.claimId, 'confirmed_submitted', event, capability);
+        if (ref)
+            await trackStore.recordManualOutcome({ ...ref, receiptId: receipt.receiptId });
+        return { status: receipt.status, receiptId: receipt.receiptId };
+    }
+    catch (error) {
+        // The policy reaches the audit append only after verifying the exact signed acceptance.
+        if (!(error instanceof ReplayReceiptLogError) || !ref || !await trackStore.hasManualAttempt(ref))
+            throw error;
+        retainEvidence?.({ campaignId: error.receipt.campaignId, applicationRef: error.receipt.applicationRef });
+        return { status: 'submission_uncertain' };
+    }
 }
-async function acceptAtSyntheticPortal(root, claimId, formRevision, capability) {
-    const path = join(root, 'synthetic-portal-acceptance.json');
+async function acceptAtSyntheticPortal(root, claimId, formRevision, capability, publish) {
+    const path = join(root, acceptanceFile);
     if (await fileExists(path))
         throw new ReplayError('synthetic portal already accepted the application');
     const observed = {
@@ -97,14 +188,7 @@ async function acceptAtSyntheticPortal(root, claimId, formRevision, capability) 
         activationObserved: true,
     };
     const event = { ...observed, proof: createHmac('sha256', capability).update(policyCanonical(observed)).digest('hex') };
-    const temporary = join(root, `.acceptance-${randomBytes(16).toString('hex')}.tmp`);
-    try {
-        await writeFile(temporary, canonical(event), { mode: 0o600, flag: 'wx', flush: true });
-        await rename(temporary, path);
-    }
-    finally {
-        await unlink(temporary).catch(() => { });
-    }
+    await writeEvidence(root, acceptanceFile, event, publish);
 }
 export function createApprovedSubmission(root, origin, fixture, ownerToken, jobId, companion = false) {
     requireLoopbackOrigin(origin);
@@ -143,6 +227,22 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
                 resume: browserResumeFilename, fields: review.fields },
         };
     }
+    const runId = basename(root);
+    async function withManualScope(operation, claimId) {
+        const lab = dirname(root);
+        const authority = await findTrackAutoStore(lab);
+        if (authority)
+            return claimId ? authority.activateManual({ runId, jobId: job.jobId, claimId }, operation)
+                : authority.withManualScope([job.jobId], operation, runId);
+        // Ordinary QA callers may point at a bound lab without inheriting the Store setting.
+        const path = join(lab, 'lab-session.json');
+        if (await fileExists(path)) {
+            const session = await readJson(path, 'The Track lab session is unavailable.');
+            if (session.trackAuto && session.runs.some(run => run.jobId === job.jobId))
+                throw new TrackManualConflict();
+        }
+        await operation();
+    }
     async function ownerAction(action, input) {
         if (await fileExists(join(root, 'completed.json')) || await fileExists(join(root, 'abandoned.json'))) {
             throw new ReplayError('run is terminal');
@@ -172,9 +272,9 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
         const checkBatch = typeof batchId === 'string'
             ? async () => {
                 if (companion && !await labApprovalEnabled(dirname(root))) {
-                    throw new ReplayError('Submit after approval is off.');
+                    throw new ManualPermissionDenied('approval_mode_off');
                 }
-                await requireBatchPermission(batchId, root, job.jobId, reviewRevision);
+                return requireBatchPermission(batchId, root, job.jobId, reviewRevision);
             }
             : undefined;
         await checkBatch?.();
@@ -211,6 +311,14 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
         const status = await submissionStatus(root, ownerToken, scopedRevision);
         if (status.status !== 'approved')
             return status;
+        try {
+            await withManualScope(async () => { });
+        }
+        catch (error) {
+            if (error instanceof TrackManualConflict)
+                return { status: 'blocked', reason: error.reason };
+            throw error;
+        }
         const observed = { ...rule, resumeRevision: current.resumeRevision, answerRevisions: [] };
         const lease = await policy.authorize(observed);
         if (lease.mode !== 'auto_submit' || lease.attempt !== 1)
@@ -219,11 +327,28 @@ export function createApprovedSubmission(root, origin, fixture, ownerToken, jobI
             await checkBatch?.();
             await policy.claim(lease.applicationRef, lease.leaseId, lease.attempt, observed, capability, async (claim) => {
                 const fresh = await currentReview();
-                if (fresh.reviewRevision !== reviewRevision || Date.now() >= Date.parse(lease.leaseExpiresAt)) {
-                    throw new ReplayError('synthetic review or lease changed before activation');
+                if (fresh.reviewRevision !== reviewRevision)
+                    throw new ReplayError('synthetic review changed before activation');
+                const accept = () => acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability, async (temporary, path) => {
+                    const batchDeadline = await checkBatch?.();
+                    const now = Date.now();
+                    if (batchDeadline !== undefined && now >= batchDeadline)
+                        throw new ManualPermissionDenied('batch_approval_expired');
+                    if (now >= Date.parse(lease.leaseExpiresAt))
+                        throw new ManualPermissionDenied('activation_lease_expired');
+                    // Publishing the acceptance is the first operation that can activate the fictional portal.
+                    await rename(temporary, path);
+                });
+                try {
+                    await withManualScope(accept, claim.claimId);
                 }
-                await checkBatch?.();
-                await acceptAtSyntheticPortal(root, claim.claimId, fresh.reviewRevision, capability);
+                catch (error) {
+                    if (error instanceof TrackManualConflict || error instanceof ManualPermissionDenied) {
+                        await writeEvidence(root, denialFile, { claimId: claim.claimId, reason: error.reason,
+                            proof: denialProof(capability, claim.claimId, error.reason).toString('hex') });
+                    }
+                    throw error;
+                }
             });
         }
         catch {

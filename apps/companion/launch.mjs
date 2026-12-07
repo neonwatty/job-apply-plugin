@@ -4,7 +4,7 @@ import { createReadStream, existsSync, fstatSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -20,7 +20,7 @@ if (externalProcessOwner && !fstatSync(3).isFile()) throw new Error('Companion p
 let stopping = false;
 let ownerChannel;
 let windowsWriter;
-let submissionLabRoot;
+let temporaryLabRoot;
 function stopChild(child, signal) {
   if (!Number.isSafeInteger(child.pid) || child.pid <= 0) return;
   try {
@@ -44,7 +44,7 @@ async function shutdown(code) {
     delay(3000, undefined, { ref: false }),
   ]);
   for (const child of children) stopChild(child, "SIGKILL");
-  if (submissionLabRoot) await rm(submissionLabRoot, { recursive: true, force: true }).catch(() => {});
+  if (temporaryLabRoot) await rm(temporaryLabRoot, { recursive: true, force: true }).catch(() => {});
   process.exitCode = code;
 }
 function owned(command, argv, env = process.env, ipc = false) {
@@ -114,15 +114,28 @@ try {
   if (!options.dev && !existsSync(standalone)) throw new Error("Build the Companion before starting it");
   const command = options.dev ? [require.resolve("next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)] : [standalone];
   const labAssets = ["runtime/cli/companion-submission-lab.js", "qa/renderer/lab.js", "qa/renderer/index.html",
-    "qa/renderer/app.js", "qa/renderer/styles.css", "qa/fixtures/greenhouse-single-page-2026-08-v1/fixture.json",
+    "qa/renderer/app.js", "qa/renderer/track-auto.js", "qa/renderer/styles.css", "qa/fixtures/greenhouse-single-page-2026-08-v1/fixture.json",
     "qa/scenarios/greenhouse-complete-profile/synthetic-resume.pdf"];
+  let submissionLabRoot, trackStore;
+  const override = process.env.JOB_APPLY_QA_PERSISTENT_LAB_ROOT;
   if (!windows && labAssets.every(path => existsSync(join(options.pluginRoot, path)))) {
-    submissionLabRoot = await mkdtemp(join(await realpath(tmpdir()), "job-apply-companion-lab-"));
+    if (override) {
+      if (options.writer !== "native-fixture") throw new Error("Persistent submission lab requires a disposable native fixture");
+      const { openTrackAutoStore } = await import(pathToFileURL(join(options.pluginRoot, "runtime/qa-replay/track-auto-store.js")));
+      process.env.JOB_APPLY_QA_TRACK_STORE = options.root;
+      process.env.JOB_APPLY_STORE_DIR = options.root;
+      await openTrackAutoStore(override);
+      trackStore = options.root;
+      submissionLabRoot = override;
+    } else {
+      temporaryLabRoot = await mkdtemp(join(await realpath(tmpdir()), "job-apply-companion-lab-"));
+      submissionLabRoot = temporaryLabRoot;
+    }
   }
   const next = owned(process.execPath, command, { ...process.env, HOSTNAME: "127.0.0.1", PORT: String(port),
     COMPANION_ORIGIN: origin, COMPANION_PYTHON_ORIGIN: upstream, COMPANION_TOKEN: token,
     COMPANION_SUBMISSION_LAB_ROOT: submissionLabRoot ?? "", COMPANION_SUBMISSION_LAB_PLUGIN: options.pluginRoot,
-    COMPANION_SUBMISSION_LAB_STORE: options.root });
+    COMPANION_SUBMISSION_LAB_STORE: options.root, JOB_APPLY_QA_TRACK_STORE: trackStore ?? "" });
   next.stdout.on("data", () => {});
   const deadline = Date.now() + 60000;
   let ready = false;
