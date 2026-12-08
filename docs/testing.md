@@ -58,6 +58,16 @@ independent loopback portal request counts after a lost confirmation response.
 For Lab attachment, scope, review, and receipt checks without building
 Companion, run `node --test tests_js/track_auto_fixture.test.mjs`.
 
+Run `node --test tests_js/workspace_greenhouse_simulator.test.mjs` for the
+multistep ordinary Greenhouse simulator. The installed router exercises manual
+approval and selected-Track Auto-submit with conditional answers, accepted
+résumés, approval invalidation, revocation, and restart after lost confirmation.
+The loopback server counts final requests and accepted applications separately.
+For a retained existing-Chrome run, append `--multistep` to
+`node tools/local-normal-handoff-existing-chrome.mjs <private-binding-path>`.
+Use one new task tab for the fictional loopback application. Manual agent
+submission is exercised through the pinned HTTPS browser suite.
+
 Pass `--receipt /absolute/path/result.json` for a value-free suite receipt and
 `--concurrency N` to bound parallelism. Receipts report failed checks as failed.
 

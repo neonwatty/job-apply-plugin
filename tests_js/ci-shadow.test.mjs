@@ -60,6 +60,15 @@ test('required validation runs native resume onboarding through the CLI and Comp
     assert.ok(read(path));
   }
   const workflow = read('.github/workflows/validate.yml');
-  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser\]/);
+  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse\]/);
   assert.doesNotMatch(workflow, /qa:resume-extraction-onboarding/);
+});
+
+test('hosted and packaged validation both run the multistep Greenhouse simulator', () => {
+  const { suites } = JSON.parse(read('config/test-matrix.json'));
+  const suite = suites.find(row => row.id === 'node-native-greenhouse');
+  assert.ok(suite?.tiers.includes('full'));
+  assert.deepEqual(suite.platforms, ['darwin', 'linux']);
+  assert.deepEqual(suite.include, ['tests_js/workspace_greenhouse_simulator.test.mjs']);
+  assert.match(read('scripts/smoke-plugin.mjs'), /tests_js\/workspace_greenhouse_simulator\.test\.mjs/);
 });

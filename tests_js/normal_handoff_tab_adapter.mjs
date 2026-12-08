@@ -113,7 +113,8 @@ export function tabActivationScript(endpoint) {
   const exact = values => JSON.stringify(values.sort((left,right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
   function matchesWireFields(final, controls) {
     const submitted = [...new FormData(form, final)].map(([id, value]) => ({ id, value }));
-    const expected = controls.filter(control => control.kind === 'text').map(({ id, value }) => ({ id, value }));
+    const expected = controls.flatMap(({ id, kind, value }) => kind === 'text' ? [{ id, value }]
+      : kind === 'choice' ? value.map(value => ({ id, value })) : []);
     expected.push({ id: 'permit', value: '' }, { id: 'session', value: endpoint.split('/').at(-1) },
       { id: 'upload', value: upload.value });
     return exact(submitted) === exact(expected);
@@ -123,10 +124,12 @@ export function tabActivationScript(endpoint) {
     const destination = location.href + '/submit';
     const action = final.hasAttribute('formaction') ? final.formAction : form.action;
     const method = final.hasAttribute('formmethod') ? final.formMethod : form.method;
-    const controls=[...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden])')].map(input => ({
-      id:input.id,kind:input.type==='file'?'file':input.type==='checkbox'?'check':'text',
-      value:input.type==='file'?[...input.files].map(item=>item.name):input.type==='checkbox'?input.checked:input.value
-    }));
+    const controls = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not(:disabled), select:not(:disabled)')]
+      .map(field => {
+        if (field instanceof HTMLSelectElement) return { id: field.id, kind: 'choice', value: [...field.selectedOptions].map(option => option.value) };
+        const kind = field.type === 'file' ? 'file' : field.type === 'checkbox' ? 'check' : 'text';
+        return { id: field.id, kind, value: kind === 'file' ? [...field.files].map(item => item.name) : kind === 'check' ? field.checked : field.value };
+      });
     const complete = HTMLFormElement.prototype.checkValidity.call(form) && !controls.some(control => control.id === 'agreement') && !!file.files[0] &&
       attachment.textContent === 'Accepted: ' + file.files[0].name && !!upload.value &&
       document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination &&

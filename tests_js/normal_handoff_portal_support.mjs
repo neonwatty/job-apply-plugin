@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fixtureReviewAdapter, tabActivationScript } from './normal_handoff_tab_adapter.mjs';
+import { greenhouseAnswers, greenhouseQuestionFields, greenhouseStepScript } from './normal_handoff_greenhouse_variant.mjs';
 
 export const fictionalFacts = Object.freeze({ name: 'Avery Example', email: 'avery@example.invalid', phone: '2025550142' });
 export const fictionalResume = Buffer.from('Avery Example\nSynthetic systems engineer\n');
@@ -24,10 +25,11 @@ export async function fixtureCertificate(root) {
   return { key, cert, spki };
 }
 
-function html(job, mode, session) {
+function html(job, mode, session, multistep) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Fictional application</title>
 <h1 id="stage">Application</h1><h2 id="posting">Fictional Systems Engineer · ${job}</h2>
 <form method="post" action="/jobs/${job}/submit" autocomplete="off">
+  <section id="contact" aria-label="Contact and résumé">
   <label for="name">Full name</label><input id="name" name="name" required>
   <label for="email">Email</label><input id="email" name="email" type="email" required>
   <label for="phone">Phone</label><input id="phone" name="phone" type="tel" required>
@@ -35,13 +37,16 @@ function html(job, mode, session) {
   ${mode === 'consent' ? '<label for="agreement">Fresh legal consent</label><input id="agreement" type="checkbox" required>' : ''}
   <label for="resume">Résumé</label><input id="resume" type="file">
   <output id="attachment" role="status"></output><input type="hidden" id="upload" name="upload">
+  </section>
+  ${multistep ? greenhouseQuestionFields : ''}
   ${session ? `<input type="hidden" name="session" value="${session}"><input type="hidden" name="permit" id="permit">` : ''}
-  <button id="continue" type="button">Review application</button>
+  <button id="continue" type="button">${multistep ? 'Continue to role questions' : 'Review application'}</button>
   <button id="submit" type="submit" hidden>Submit application</button>
 </form>
 <script>
   const form=document.querySelector('form'), file=document.querySelector('#resume');
   const attachment=document.querySelector('#attachment'), upload=document.querySelector('#upload');
+  ${greenhouseStepScript}
   file.addEventListener('change', async () => {
     upload.value=''; attachment.textContent='';
     const current=file.files[0]; if (!current) return;
@@ -54,6 +59,8 @@ function html(job, mode, session) {
   });
   document.querySelector('#continue').addEventListener('click', () => {
     if (!form.reportValidity() || !upload.value) return;
+    if (advanceToQuestions()) return;
+    document.querySelector('#contact').hidden=false;
     document.querySelector('#stage').textContent='Review application';
     document.querySelector('#continue').hidden=true; document.querySelector('#submit').hidden=false;
   });
@@ -72,8 +79,12 @@ async function requestBody(request, maximum = 4096) {
   return Buffer.concat(chunks);
 }
 
-export async function startNormalPortal(root, tls, jobs, { controlKey = opaque(), existingTab = false } = {}) {
-  const records = new Map(jobs.map(job => [job, { requests: 0, accepted: null }]));
+export async function startNormalPortal(root, tls, jobs, { controlKey = opaque(), existingTab = false, greenhouseVariant = {} } = {}) {
+  const expectedAnswers = new Map(Object.entries(greenhouseVariant).map(([job, mode]) => {
+    if (!jobs.includes(job) || !Object.hasOwn(greenhouseAnswers, mode)) throw Error('Invalid fictional Greenhouse variant');
+    return [job, greenhouseAnswers[mode]];
+  }));
+  const records = new Map(jobs.map(job => [job, { requests: 0, acceptedCount: 0, accepted: null }]));
   const uploads = new Map(), permits = new Map(), armed = new Map();
   const reviews = fixtureReviewAdapter(existingTab);
   const tabAdapter = existingTab && reviews;
@@ -143,21 +154,24 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
       if (request.method === 'GET' && !action) {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
           'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
-        return response.end(html(job, behaviors.get(job), tabAdapter ? tabAdapter.open(job) : null));
+        return response.end(html(job, behaviors.get(job), tabAdapter ? tabAdapter.open(job) : null, expectedAnswers.has(job)));
       }
       if (request.method !== 'POST' || request.headers.origin !== origin) return json(403, {});
       if (action === 'upload') {
         const session = request.headers['x-fixture-page-session'];
         if (tabAdapter && !tabAdapter.attached(job, session)) return json(403, {});
-        if (!(await requestBody(request)).equals(fictionalResume)) return json(409, {});
+        const bytes = await requestBody(request);
+        if (!bytes.equals(fictionalResume)) return json(409, {});
         const upload = opaque();
-        uploads.set(upload, { job, session });
+        uploads.set(upload, { job, session, digest: 'sha256:' + digest(bytes) });
         return json(200, { upload });
       }
       if (action !== 'submit') return json(404, {});
       record.requests++;
       const body = new URLSearchParams((await requestBody(request)).toString('utf8'));
-      const names = tabAdapter ? ['email', 'name', 'permit', 'phone', 'session', 'upload'] : ['email', 'name', 'phone', 'upload'];
+      const answers = expectedAnswers.get(job) ?? {};
+      const expected = { ...fictionalFacts, ...answers };
+      const names = [...Object.keys(expected), 'upload', ...(tabAdapter ? ['permit', 'session'] : [])].sort();
       const permit = tabAdapter ? body.get('permit') : request.headers['x-job-apply-browser-permit'];
       const binding = permits.get(permit);
       permits.delete(permit);
@@ -166,8 +180,15 @@ export async function startNormalPortal(root, tls, jobs, { controlKey = opaque()
         && JSON.stringify([...body.keys()].sort()) === JSON.stringify(names)
         && body.get('upload') === binding.acceptance && upload?.job === job
         && (!tabAdapter || upload.session === binding.session && body.get('session') === binding.session)
-        && Object.entries(fictionalFacts).every(([name, value]) => body.get(name) === value);
-      if (valid) record.accepted = { jobId: job, attempt: binding.attempt, confirmation: 'sha256:' + opaque(), attachmentDigest: 'sha256:' + digest(fictionalResume) };
+        && Object.entries(expected).every(([name, value]) => body.get(name) === value);
+      if (valid) {
+        record.acceptedCount++;
+        record.accepted = { jobId: job, attempt: binding.attempt, confirmation: 'sha256:' + opaque(), attachmentDigest: upload.digest };
+        if (expectedAnswers.has(job)) {
+          const submitted = Object.keys(expected).sort().map(name => [name, body.get(name)]);
+          record.answersDigest = 'sha256:' + digest(JSON.stringify(submitted));
+        }
+      }
       await save();
       if (!valid) return json(409, {});
       if (behaviors.get(job) === 'lost') {
