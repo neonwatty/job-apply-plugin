@@ -1,7 +1,7 @@
 import { get, int, object, string } from '../contracts/workspace/values.js';
 import type { ClaimRepository } from './claims.js';
 import type { SubmissionLedger } from './live-submission.js';
-import type { NormalHandoffFixture } from './normal-handoff-fixture.js';
+import { matchesNormalHandoffPosting, type NormalHandoffFixture } from './normal-handoff-fixture.js';
 import { normalHandoffTrackPolicyKey, normalTrackPolicy, type NormalReview } from './normal-handoff-track-policy.js';
 
 export class NormalHandoffReview {
@@ -29,7 +29,8 @@ export class NormalHandoffReview {
       if (raw === null) return false;
       const job = object(raw, 'job');
       if (String(int(get(job, 'revision'))) !== review.jobRevision || string(get(job, 'status')) !== 'awaiting_review'
-        || string(get(job, 'url')) !== review.origin + '/jobs/' + review.jobId || get(job, 'deletedAt') !== null) return false;
+        || review.origin !== this.fixture.origin || get(job, 'deletedAt') !== null
+        || !matchesNormalHandoffPosting(this.fixture, review.jobId, string(get(job, 'url')), string(get(job, 'ats')))) return false;
       const session = tx.sessions.find(entry => string(get(entry, 'applicationId')) === review.jobId);
       const readiness = session && get(session, 'readiness');
       if (!readiness || String(int(get(object(readiness, 'readiness'), 'attemptRevision'))) !== review.attemptRevision) return false;

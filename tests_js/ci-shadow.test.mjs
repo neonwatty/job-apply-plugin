@@ -60,15 +60,19 @@ test('required validation runs native resume onboarding through the CLI and Comp
     assert.ok(read(path));
   }
   const workflow = read('.github/workflows/validate.yml');
-  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse\]/);
+  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse, node-native-lever\]/);
   assert.doesNotMatch(workflow, /qa:resume-extraction-onboarding/);
 });
 
-test('hosted and packaged validation both run the multistep Greenhouse simulator', () => {
+test('hosted and packaged validation both run the ordinary ATS simulators', () => {
   const { suites } = JSON.parse(read('config/test-matrix.json'));
-  const suite = suites.find(row => row.id === 'node-native-greenhouse');
-  assert.ok(suite?.tiers.includes('full'));
-  assert.deepEqual(suite.platforms, ['darwin', 'linux']);
-  assert.deepEqual(suite.include, ['tests_js/workspace_greenhouse_simulator.test.mjs']);
-  assert.match(read('scripts/smoke-plugin.mjs'), /tests_js\/workspace_greenhouse_simulator\.test\.mjs/);
+  const packaged = read('scripts/smoke-plugin.mjs');
+  for (const provider of ['greenhouse', 'lever']) {
+    const suite = suites.find(row => row.id === 'node-native-' + provider);
+    assert.ok(suite?.tiers.includes('full'));
+    assert.deepEqual(suite.platforms, ['darwin', 'linux']);
+    const path = `tests_js/workspace_${provider}_simulator.test.mjs`;
+    assert.deepEqual(suite.include, [path]);
+    assert.ok(packaged.includes(`'${path}'`));
+  }
 });

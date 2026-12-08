@@ -5,8 +5,9 @@ import { exec } from './normal_handoff_browser_support.mjs';
 export async function prepareReview(fixture, jobId, setup, initialFill = false, options = {}) {
   const { cli, file, browser, portal, executable } = fixture;
   const url = portal.origin + '/jobs/' + jobId;
+  const { platformFamily } = portal;
   const { job } = await cli('task', 'intake', '--input',
-    await file({ url, role: 'Fictional Systems Engineer', company: 'Fictional Engineering', ats: 'greenhouse' }));
+    await file({ url, role: 'Fictional Systems Engineer', company: 'Fictional Engineering', ats: platformFamily }));
   const selected = await cli('task', 'select', '--id', jobId, '--expected-revision', String(job.revision), '--owner-confirmed');
   const { attempt } = await cli('attempt', 'start', '--id', jobId, '--owner', 'Fictional session',
     '--expected-revision', String(selected.job.revision));
@@ -19,6 +20,7 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
   }
   await browser.operate('open', { jobId, url });
   const initial = await browser.operate('inspect', { jobId });
+  options.onInitialForm?.(initial);
   async function authorize(operations, answerRefs = []) {
     const { decision } = await cli('attempt', 'authority-evaluate', '--input', await file({
       destinationUrl: url, operations, answerRefs, sensitiveAnswerRefs: [],
@@ -31,15 +33,13 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
   const facts = await cli('store', 'resume-facts-get', '--resume-id', attempt.resume.id);
   assert.equal(facts.state, 'confirmed');
   assert.equal(facts.current, true);
-  for (const field of ['name', 'email', 'phone'])
-    assert.equal((await browser.operate('fill', { jobId, field, value: facts.facts[field] })).verified, true);
+  const contactFields = options.contactFields ?? ['name', 'email', 'phone'].map(field => [field, field]);
+  for (const [field, fact] of contactFields)
+    assert.equal((await browser.operate('fill', { jobId, field, value: facts.facts[fact] })).verified, true);
   assert.equal((await browser.operate('upload', { jobId, resumeId: attempt.resume.id, resumeRevision: attempt.resume.revision,
     path: attempt.resume.path })).accepted, true);
-  let advanced = await browser.operate('continue', { jobId });
-  if (options.answers) {
-    assert.equal(advanced.atReview, false);
-    assert.equal((await browser.operate('inspect', { jobId })).stage, 'Role questions');
-    for (const [field, key] of options.answers) {
+  async function fillAnswers() {
+    for (const [field, key] of options.answers ?? []) {
       const seen = await browser.operate('inspect', { jobId });
       assert.ok(seen.controlInventory.some(control => control.id === field && control.required));
       if (options.checkRequired) assert.equal((await browser.operate('continue', { jobId })).atReview, false);
@@ -48,6 +48,13 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
       assert.equal(answer.state, 'confirmed');
       assert.equal((await browser.operate('fill', { jobId, field, value: answer.value })).verified, true);
     }
+  }
+  if (options.answersOnFirstPage) await fillAnswers();
+  let advanced = await browser.operate('continue', { jobId });
+  if (options.answers && !options.answersOnFirstPage) {
+    assert.equal(advanced.atReview, false);
+    assert.equal((await browser.operate('inspect', { jobId })).stage, 'Role questions');
+    await fillAnswers();
     advanced = await browser.operate('continue', { jobId });
   }
   if (['missing', 'consent'].includes(jobId)) {
@@ -59,7 +66,7 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
   }
   assert.equal(advanced.atReview, true);
   const current = await browser.operate('inspect', { jobId });
-  const input = await file({ attemptRevision: attempt.job.revision, platformFamily: 'greenhouse', observationRevision: current.observationRevision,
+  const input = await file({ attemptRevision: attempt.job.revision, platformFamily, observationRevision: current.observationRevision,
     complete: true, inventories: [{ controls: initial.controlInventory }, { controls: current.controlInventory }],
     verifiedStates: current.verifiedStates, finalControlState: current.finalControlState, adapterState: 'accessible',
     uploadCapability: 'available', validationErrorControlIds: [] });

@@ -9,6 +9,7 @@ import { safeId } from '../contracts/workspace/jobs.js';
 import { fromJSON, get, has, int, integer, keys, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord } from './job-preflight.js';
 import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
+import { matchesNormalHandoffPosting } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, requireNormalTrack } from './normal-handoff-track-policy.js';
 const doc = (value) => object(fromJSON(value), 'application authority value');
 const positive = (value, label, zero = false) => {
@@ -332,7 +333,7 @@ export class ApplicationAuthorityService {
         if (raw === null)
             return null;
         const job = object(raw, 'job');
-        if (string(get(job, 'url')) !== posting || string(get(job, 'ats')) !== 'greenhouse')
+        if (!matchesNormalHandoffPosting(normal.fixture, id, string(get(job, 'url')), string(get(job, 'ats'))))
             return null;
         const policy = await normalTrackPolicy(normal.ledger);
         try {

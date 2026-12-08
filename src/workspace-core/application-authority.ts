@@ -14,7 +14,7 @@ import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord } from './job-preflight.js';
 import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
-import type { NormalHandoffFixture } from './normal-handoff-fixture.js';
+import { matchesNormalHandoffPosting, type NormalHandoffFixture } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, requireNormalTrack } from './normal-handoff-track-policy.js';
 import type { SubmissionLedger } from './live-submission.js';
 
@@ -285,7 +285,7 @@ export class ApplicationAuthorityService {
     const raw = get(object(get(tx.jobs, 'jobs'), 'jobs'), id);
     if (raw === null) return null;
     const job = object(raw, 'job');
-    if (string(get(job, 'url')) !== posting || string(get(job, 'ats')) !== 'greenhouse') return null;
+    if (!matchesNormalHandoffPosting(normal.fixture, id, string(get(job, 'url')), string(get(job, 'ats')))) return null;
     const policy = await normalTrackPolicy(normal.ledger);
     try { requireNormalTrack(policy, tx.jobs, job); } catch { return null; }
     const deny = (reasonCode: string) => doc({ authorized: false, mode: 'guided', reasonCode, interrupt: true });

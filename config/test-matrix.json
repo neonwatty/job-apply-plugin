@@ -1489,6 +1489,20 @@
       ]
     },
     {
+      "id": "node-native-lever",
+      "kind": "node-test",
+      "include": [
+        "tests_js/workspace_lever_simulator.test.mjs"
+      ],
+      "tiers": [
+        "full"
+      ],
+      "platforms": [
+        "darwin",
+        "linux"
+      ]
+    },
+    {
       "id": "macos-native-typescript-adapter",
       "kind": "node-test",
       "include": [
@@ -1587,6 +1601,7 @@
         "node-native-cli",
         "node-native-browser",
         "node-native-greenhouse",
+        "node-native-lever",
         "macos-native-typescript-adapter",
         "docs-links",
         "release-package",
