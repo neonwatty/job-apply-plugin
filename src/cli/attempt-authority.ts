@@ -2,6 +2,7 @@ import type { ClaimsService } from '../workspace-core/claims.js';
 import { get, has, int, keys, object, set, string, text, type Document, type Value } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess, type AttemptLiveRequest, type AttemptResponse, type AttemptRestartRequest, type AttemptStartRequest } from './attempt-protocol.js';
 import type { ApplicationAuthorityService } from '../workspace-core/application-authority.js';
+import type { NormalHandoffReview } from '../workspace-core/normal-handoff-review.js';
 import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
 import { screeningSourceKeys } from '../contracts/workspace/screening-sources.js';
 
@@ -36,9 +37,11 @@ export class AttemptAuthority {
   #revision: bigint | null = null;
   #trackRunId: string | undefined;
   #coverLetterPasteGranted = false;
+  #retainedReview = false;
   #closed = false;
   #pending = Promise.resolve();
-  constructor(service: ClaimsService, options: AuthorityOptions = {}, private readonly application?: ApplicationAuthorityService) {
+  constructor(service: ClaimsService, options: AuthorityOptions = {}, private readonly application?: ApplicationAuthorityService,
+    private readonly normalReview?: NormalHandoffReview) {
     this.#service = service; this.#options = options; this.#timers = options.timers ?? defaultTimers;
   }
   /** Serialize timer and client mutations without exposing the private capability. */
@@ -68,6 +71,8 @@ export class AttemptAuthority {
       set(attempt, 'job', projection(get(acquired, 'job'), ['id', 'revision', 'url']));
       set(attempt, 'resume', projection(get(acquired, 'resume'), ['id', 'revision', 'contentRevision', 'digest', 'path']));
       if (has(acquired, 'coverLetter')) set(attempt, 'coverLetter', get(acquired, 'coverLetter'));
+      if (this.normalReview && !scheduled)
+        this.#retainedReview = await this.normalReview.begin(id, this.#revision!, string(get(object(get(attempt, 'job'), 'job'), 'url')));
       this.#timer = this.#timers.every(async () => {
         try { await this.#serial(() => this.#heartbeat()); }
         catch { await this.close(); this.#options.onHeartbeatFailure?.(); }
@@ -126,8 +131,17 @@ export class AttemptAuthority {
         exact(request, ['command', 'status', 'session']);
         const status = string(get(request, 'status'));
         if (!['needs_info', 'awaiting_review'].includes(status ?? '')) throw new Error('invalid request');
+        const session = object(get(request, 'session'), 'session');
+        const captureReview = this.#retainedReview && status === 'awaiting_review';
+        const needsReviewAck = captureReview && this.normalReview?.browser === 'retained';
+        const acknowledgment = string(get(session, 'fixtureReviewAck'));
+        if (has(session, 'fixtureReviewAck')) {
+          if (!needsReviewAck || !acknowledgment || !/^review-[0-9a-f-]{36}$/.test(acknowledgment))
+            throw new Error('invalid fixture review acknowledgment');
+          session.delete(text('fixtureReviewAck'));
+        }
         try {
-          await this.#service.handoff(this.#jobId!, this.#token, status!, object(get(request, 'session'), 'session'),
+          await this.#service.handoff(this.#jobId!, this.#token, status!, session,
             this.#revision!, this.#trackRunId, this.#coverLetterPasteGranted);
         } catch (error) {
           if (error instanceof Error && error.message === 'job revision conflict') {
@@ -135,8 +149,13 @@ export class AttemptAuthority {
           }
           throw error;
         }
+        const review = captureReview && (!needsReviewAck || acknowledgment)
+          ? await this.normalReview!.capture(this.#jobId!, this.#revision!, acknowledgment ?? undefined) : null;
+        const retained = review ? await this.normalReview!.retain(review).catch(() => false) : false;
         await this.close();
-        return { response: set(attemptSuccess('handed_off'), 'status', text(status!)), complete: true };
+        const response = set(attemptSuccess('handed_off'), 'status', text(status!));
+        if (needsReviewAck) set(response, 'trackReviewBound', retained);
+        return { response, complete: true };
       }
       throw new Error('invalid request');
     });

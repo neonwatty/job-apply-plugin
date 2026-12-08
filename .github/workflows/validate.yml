@@ -76,7 +76,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
+      - name: Run native browser suite with an isolated Companion build
+        if: matrix.suite == 'node-native-browser'
+        run: node tools/ci/run-native-browser.mjs ci-receipts/native.json
+      - name: Run native suite
+        if: matrix.suite != 'node-native-browser'
+        run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

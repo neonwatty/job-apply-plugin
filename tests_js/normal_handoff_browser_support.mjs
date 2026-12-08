@@ -1,0 +1,299 @@
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { chromium } from 'playwright';
+import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core/submission-fingerprint.js';
+
+export const exec = promisify(execFile);
+
+function matchesFinalBody(request, expected) {
+  if (request.method() !== 'POST') return false;
+  const body = new URLSearchParams(request.postData() ?? '');
+  body.sort();
+  return body.toString() === expected;
+}
+
+function inspectFixtureForm({ review, activation }) {
+  const form = document.querySelector('form');
+  const final = document.querySelector('#submit');
+  if (!form || !(final instanceof HTMLButtonElement) || final.form !== form
+    || (review && (form !== review.form || final !== review.final))) return null;
+  const fields = [...form.querySelectorAll('input:not([type=hidden])')].map(input => ({
+    id: input.id,
+    role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : 'textbox',
+    required: input.type === 'file' || input.required,
+    verified: input.type === 'file' ? document.querySelector('#attachment').textContent === 'Accepted: ' + input.files[0]?.name && !!document.querySelector('#upload').value
+      : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
+    exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked : input.value,
+  }));
+  const observed = { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
+    final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
+    destination: location.href, action: final.hasAttribute('formaction') ? final.formAction : form.action,
+    upload: document.querySelector('#upload').value };
+  if (!activation) return observed;
+  if (Date.now() >= activation.deadline || JSON.stringify(observed) !== JSON.stringify(activation.form)) return false;
+  review.form.requestSubmit(review.final);
+  return true;
+}
+
+export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, headed = false }) {
+  const browser = await chromium.launch({
+    channel: headed && process.platform === 'darwin' ? 'chrome' : undefined,
+    headless: !headed,
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      ...(tls ? ['--ignore-certificate-errors-spki-list=' + tls.spki] : [])],
+  });
+  const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
+  await context.routeWebSocket('**/*', socket => socket.close());
+  const pages = new Map(), uploads = new Map(), reviews = new Map(), pinnedSessions = new Map(), actions = [];
+  let dispatch, beforeActivation, afterReviewCheck;
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const controller = portal.existingTab && /^\/jobs\/[a-z0-9-]+\/adapter\/[a-f0-9]{64}$/.test(url.pathname);
+    if (url.origin !== portal.origin || (!controller && !/^\/jobs\/[a-z0-9-]+(?:\/(upload|submit))?$/.test(url.pathname)))
+      return route.abort();
+    if (!portal.existingTab && url.pathname.endsWith('/submit')) {
+      if (!dispatch || dispatch.page !== request.frame().page() || dispatch.url !== request.url()
+        || dispatch.sent || Date.now() >= dispatch.deadline || !matchesFinalBody(request, dispatch.body))
+        return route.abort();
+      dispatch.sent = true;
+      return route.continue({ headers: { ...request.headers(), 'x-job-apply-browser-permit': dispatch.permit } });
+    }
+    return route.continue();
+  });
+
+  function current(jobId) {
+    const page = pages.get(jobId);
+    if (!page || page.url() !== portal.origin + '/jobs/' + jobId) throw Error('The exact fictional tab is unavailable');
+    return page;
+  }
+  const revision = 1;
+  const canonical = (input, jobId) => canonicalFixtureSubmissionObservation(input, portal.origin + '/jobs/' + jobId);
+  async function observation(jobId) {
+    const page = current(jobId);
+    const form = await page.evaluate(inspectFixtureForm, { review: pinnedSessions.get(jobId)?.review });
+    if (!form) throw Error('The fictional final control changed');
+    if (form.action !== page.url() + '/submit') throw Error('The fictional destination changed');
+    const upload = uploads.get(jobId);
+    const accepted = upload && upload.acceptance === form.upload;
+    const acknowledgment = portal.existingTab ? await page.locator('#stage').getAttribute('data-review-ack') : null;
+    return { form, upload: accepted ? upload : null, acknowledgment };
+  }
+
+  function draft({ form, upload }) {
+    if (form.stage !== 'Review application' || !upload || form.fields.some(field => !field.verified || field.id === 'agreement'))
+      throw Error('The fictional application does not have a complete current review');
+    return {
+      complete: true, destination: form.destination, jobIdentity: form.posting, finalControl: form.final,
+      controls: form.fields.map(field => ({ id: field.id, kind: field.role === 'file' ? 'file' : field.role === 'checkbox' ? 'check' : 'text', value: field.exact })),
+    };
+  }
+
+  portal.setActivator(async (input, permit, authorize) => {
+    const { jobId, deadline } = input;
+    const review = pinnedSessions.get(jobId)?.review;
+    if (!review) return { status: 'not_sent' };
+    let page, fresh;
+    try {
+      if (beforeActivation) await beforeActivation(current(jobId));
+      page = current(jobId);
+      fresh = await observation(jobId);
+      const frozen = reviews.get(jobId);
+      if (input.review && (!frozen || canonical(frozen.observation, jobId) !== canonical(input.observation, jobId)
+        || frozen.attachment.acceptance !== input.attachment.acceptance)) return { status: 'not_sent' };
+      if (canonical(draft(fresh), jobId) !== canonical(input.observation, jobId)
+        || fresh.upload.acceptance !== input.attachment.acceptance
+        || fresh.upload.digest !== input.attachment.digest || Date.now() >= deadline) return { status: 'not_sent' };
+    } catch { return { status: 'not_sent' }; }
+    const expected = new URLSearchParams(input.observation.controls.filter(field => field.kind === 'text')
+      .map(field => [field.id, field.value]));
+    expected.append('upload', input.attachment.acceptance);
+    expected.sort();
+    const attempt = { page, url: page.url() + '/submit', permit, sent: false, deadline, body: expected.toString() };
+    try {
+      if (afterReviewCheck) await afterReviewCheck(jobId, page);
+      authorize();
+      dispatch = attempt;
+      const activated = await page.evaluate(inspectFixtureForm, { review, activation: { form: fresh.form, deadline } });
+      if (!activated) return { status: 'not_sent' };
+      await page.waitForURL(attempt.url, { waitUntil: 'commit', timeout: 2500 });
+      if (!attempt.sent) return { status: 'not_sent' };
+      await page.getByRole('heading', { name: 'Application confirmed' }).waitFor({ timeout: 2500 });
+      if (await page.locator('#job').textContent() !== jobId) return { status: 'uncertain' };
+      return { status: 'confirmed', confirmation: await page.locator('#confirmation').textContent() };
+    } catch { return { status: attempt.sent ? 'uncertain' : 'not_sent' }; }
+    finally { if (dispatch === attempt) dispatch = undefined; }
+  });
+
+  async function operate(operation, args) {
+    const { jobId } = args;
+    if (!portal.records.has(jobId)) throw Error('The job is outside the fictional portal');
+    actions.push({ jobId, operation, ...(operation === 'fill' ? { field: args.field } : {}) });
+    if (operation === 'open') {
+      if (args.url !== portal.origin + '/jobs/' + jobId || pages.has(jobId)) throw Error('The fictional posting is not the requested tab');
+      const page = await context.newPage();
+      pages.set(jobId, page);
+      if (portal.openPinnedReview) {
+        const session = portal.openPinnedReview(jobId);
+        pinnedSessions.set(jobId, { session });
+        page.once('close', () => portal.disconnectPinnedReview(session));
+      }
+      await page.goto(args.url);
+      return { status: 'opened', accountRequired: false };
+    }
+    const page = current(jobId);
+    if (operation === 'fill') {
+      if (!['name', 'email', 'phone'].includes(args.field) || typeof args.value !== 'string') throw Error('Unsupported fictional control');
+      const field = page.locator('#' + args.field);
+      await field.fill(args.value);
+      return { verified: await field.inputValue() === args.value };
+    }
+    if (operation === 'upload') {
+      const guard = join(pluginRoot, 'apps/companion/resume-upload-guard.mjs');
+      const result = await exec(process.execPath, [guard, '--root', root, '--id', args.resumeId, '--expected-revision',
+        String(args.resumeRevision), '--candidate-path', args.path]);
+      const resolved = JSON.parse(result.stdout);
+      await page.locator('#resume').setInputFiles(resolved.path);
+      await page.waitForFunction(() => document.querySelector('#attachment').textContent.startsWith('Accepted: '), null, { timeout: 5000 });
+      const id = await page.locator('#upload').inputValue();
+      uploads.set(jobId, { resumeId: resolved.id, resumeRevision: resolved.revision,
+        digest: 'sha256:' + createHash('sha256').update(await readFile(resolved.path)).digest('hex'), acceptance: id });
+      return { accepted: Boolean(id) };
+    }
+    if (operation === 'continue') {
+      await page.getByRole('button', { name: 'Review application', exact: true }).click();
+      const atReview = await page.locator('#stage').textContent() === 'Review application';
+      if (atReview && portal.existingTab) await page.locator('#stage[data-review-recorded=true]').waitFor();
+      if (atReview && !portal.existingTab) {
+        const pinned = pinnedSessions.get(jobId);
+        pinned.review ??= await page.evaluateHandle(() => ({
+          form: document.querySelector('form'), final: document.querySelector('#submit'),
+        }));
+      }
+      return { atReview };
+    }
+    const observed = await observation(jobId);
+    if (operation === 'inspect') {
+      const { form, upload } = observed;
+      if (!reviews.has(jobId) && form.stage === 'Review application' && upload
+        && form.fields.every(field => field.verified && field.id !== 'agreement')) {
+        const exact = draft(observed);
+        reviews.set(jobId, { observation: exact, attachment: upload });
+        portal.recordPinnedReview?.(pinnedSessions.get(jobId).session, { observation: exact, acceptance: upload.acceptance });
+      }
+      return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
+        verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
+          id: field.id, state: field.role === 'file' ? 'accepted' : 'complete',
+        })), observationRevision: revision, finalControlState: form.final.enabled ? 'available' : 'unknown',
+        freshConsent: form.fields.some(field => field.id === 'agreement'),
+        ...(observed.acknowledgment ? { fixtureReviewAck: observed.acknowledgment } : {}) };
+    }
+    if (operation === 'submit') {
+      if (!cli) throw Error('The fixture final action is unavailable');
+      const currentDraft = draft(observed);
+      const review = reviews.get(jobId);
+      if (!review || canonical(currentDraft, jobId) !== canonical(review.observation, jobId)
+        || observed.upload.acceptance !== review.attachment.acceptance || observed.upload.digest !== review.attachment.digest)
+        return { status: 'stopped', reason: 'review_changed' };
+      const input = join(root, '..', 'final-' + randomUUID() + '.json');
+      try {
+        await writeFile(input, JSON.stringify({ jobId, jobRevision: String(args.jobRevision), ...review }), { mode: 0o600, flag: 'wx' });
+        return await cli('submission', 'track-send', '--input', input);
+      } finally { await unlink(input).catch(() => {}); }
+    }
+    throw Error('Unsupported fictional browser operation');
+  }
+  async function settingsPage(url) {
+    const origin = new URL(url).origin;
+    const settings = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
+    await settings.routeWebSocket('**/*', socket => socket.close());
+    await settings.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    const page = await settings.newPage();
+    await page.goto(url);
+    return page;
+  }
+  async function manualSelection(jobId, jobRevision, file) {
+    const observed = await observation(jobId);
+    const exact = { jobId, jobRevision, observation: draft(observed) };
+    const { reviewFingerprint } = await cli('submission', 'fingerprint', '--input', await file(exact));
+    return { jobId, jobRevision, reviewFingerprint };
+  }
+  async function submitManual(jobId, jobRevision, file) {
+    const item = await manualSelection(jobId, jobRevision, file);
+    const input = await file({ jobs: [item] });
+    const preview = await cli('submission', 'preview', '--input', input);
+    const approved = await cli('submission', 'approve', '--preview', preview.previewId, '--input', input, '--owner-confirmed');
+    const claimed = await cli('submission', 'claim', '--approval', approved.approvalId, '--input', await file(item));
+    const observed = await observation(jobId);
+    const result = await portal.dispatch({ jobId, attempt: claimed.claimId, deadline: Date.parse(claimed.useBefore),
+      observation: draft(observed), attachment: observed.upload });
+    return cli('submission', 'outcome', '--input', await file({ jobId, claimId: claimed.claimId,
+      status: result.status === 'confirmed' ? 'confirmed' : 'uncertain', confirmation: result.confirmation ?? null }));
+  }
+  async function deferTestUpload(jobId) {
+    const page = current(jobId);
+    const response = page.waitForResponse(page.url() + '/upload', { timeout: 5000 });
+    const completed = page.evaluate(async () => {
+      const finish = new Promise(resolve => document.addEventListener('fixture-complete-test-upload', resolve, { once: true }));
+      const file = document.querySelector('#resume').files[0];
+      const response = await fetch(location.href + '/upload', { method: 'POST', body: file });
+      if (!response.ok) throw Error('The fictional portal rejected the replacement file');
+      const { upload } = await response.json();
+      await finish;
+      document.querySelector('#upload').value = upload;
+      return upload;
+    });
+    void completed.catch(() => {});
+    if (!(await response).ok()) throw Error('The fictional portal rejected the pending upload');
+    return async () => {
+      await page.evaluate(() => document.dispatchEvent(new Event('fixture-complete-test-upload')));
+      const acceptance = await completed;
+      uploads.set(jobId, { ...uploads.get(jobId), acceptance });
+    };
+  }
+  async function changeTestFormAttribute(jobId, selector, name, value) {
+    const page = current(jobId);
+    const control = page.locator(selector);
+    const previous = await control.getAttribute(name);
+    await control.evaluate((element, { name, value }) => element.setAttribute(name, value), { name, value });
+    let requests = 0, navigations = 0;
+    const countRequest = request => { if (new URL(request.url()).pathname.endsWith('/submit')) requests++; };
+    const countNavigation = frame => { if (frame === page.mainFrame()) navigations++; };
+    context.on('request', countRequest);
+    page.on('framenavigated', countNavigation);
+    return async () => {
+      context.off('request', countRequest);
+      page.off('framenavigated', countNavigation);
+      await control.evaluate((element, { name, previous }) => {
+        if (previous === null) element.removeAttribute(name);
+        else element.setAttribute(name, previous);
+      }, { name, previous });
+      return { requests, navigations };
+    };
+  }
+  return { operate, actions, settingsPage, manualSelection, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
+    setAfterReviewCheck: operation => { afterReviewCheck = operation; },
+    testReview: jobId => structuredClone(reviews.get(jobId)),
+    deferTestUpload, changeTestFormAttribute,
+    testCurrentReview: async jobId => {
+      const observed = await observation(jobId);
+      return { observation: draft(observed), attachment: observed.upload };
+    },
+    restoreFrozenTestAttachment: jobId => { uploads.set(jobId, reviews.get(jobId).attachment); },
+    clearTestAttachment: jobId => current(jobId).locator('#resume').setInputFiles([]),
+    disconnectTestPage: async jobId => {
+      await current(jobId).close();
+      pages.delete(jobId); uploads.delete(jobId); reviews.delete(jobId);
+      pinnedSessions.delete(jobId);
+    },
+    changeTestSubmitDestination: (jobId, destination) => current(jobId).locator('#submit').evaluate((button, action) => {
+      if (action) button.formAction = action;
+      else button.removeAttribute('formaction');
+    }, destination),
+    restoreTestDestination: jobId => current(jobId).locator('form').evaluate(form => { form.action = location.href + '/submit'; }),
+    restoreTestAttachment: jobId => current(jobId).locator('#upload').evaluate((field, acceptance) => { field.value = acceptance; }, uploads.get(jobId)?.acceptance),
+    close: () => browser.close() };
+}

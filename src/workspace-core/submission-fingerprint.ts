@@ -17,16 +17,26 @@ function exactText(value: unknown, allowEmpty = false): string {
   return value;
 }
 
-function destination(value: unknown): string {
+function destination(value: unknown, fixturePosting?: string): string {
   const raw = exactText(value);
   let url: URL;
   try { url = new URL(raw); } catch { invalid(); }
-  if (url.protocol !== 'https:' || url.username || url.password) invalid();
+  if (url.username || url.password || (fixturePosting === undefined ? url.protocol !== 'https:' : raw !== fixturePosting)) invalid();
   return raw;
 }
 
 /** Produces a canonical serialization of the browser's exact current logical controls. */
 export function canonicalSubmissionObservation(input: unknown): string {
+  return canonicalObservation(input);
+}
+
+/** Only for a posting resolved by the isolated normal-handoff binding. */
+export function canonicalFixtureSubmissionObservation(input: unknown, posting: string): string {
+  if (!/^https?:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/jobs\/[a-z0-9-]+$/.test(posting)) invalid();
+  return canonicalObservation(input, posting);
+}
+
+function canonicalObservation(input: unknown, fixturePosting?: string): string {
   const form = record(input, ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete']);
   const final = record(form.finalControl, ['id', 'label', 'enabled']);
   if (form.complete !== true || final.enabled !== true || !Array.isArray(form.controls)
@@ -43,7 +53,7 @@ export function canonicalSubmissionObservation(input: unknown): string {
   }).sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
   if (new Set(controls.map(row => row.id)).size !== controls.length) invalid();
   return JSON.stringify({
-    version: 1, destination: destination(form.destination), jobIdentity: exactText(form.jobIdentity),
+    version: 1, destination: destination(form.destination, fixturePosting), jobIdentity: exactText(form.jobIdentity),
     finalControl: { id: exactText(final.id), label: exactText(final.label), enabled: true }, controls,
   });
 }

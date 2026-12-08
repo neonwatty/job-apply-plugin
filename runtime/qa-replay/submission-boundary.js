@@ -16,6 +16,20 @@ const packageRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const submissionFixturesRoot = join(packageRoot, 'qa/fixtures');
 export const submissionScenariosRoot = join(packageRoot, 'qa/scenarios');
 export const runsRoot = () => resolve(process.env.JOB_APPLY_QA_RUNS_ROOT ?? join(packageRoot, 'qa/runs'));
+export const manualDenialReasons = ['approval_mode_off', 'batch_stopped', 'batch_approval_expired', 'activation_lease_expired'];
+const denialMessages = {
+    approval_mode_off: 'Submit after approval is off.',
+    batch_stopped: 'synthetic batch permission is unavailable',
+    batch_approval_expired: 'synthetic batch permission is unavailable',
+    activation_lease_expired: 'synthetic lease expired before activation',
+};
+export class ManualPermissionDenied extends ReplayError {
+    reason;
+    constructor(reason) {
+        super(denialMessages[reason]);
+        this.reason = reason;
+    }
+}
 export async function labApprovalEnabled(root) {
     const path = join(root, 'lab-mode.json');
     try {
@@ -38,10 +52,10 @@ function within(path, root) {
     const rel = relative(root, path);
     return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
-export async function requireIsolatedPath(path) {
+export async function requireIsolatedPath(path, allowConfiguredFixture = false) {
     const defaultStore = join(await realpath(homedir()), '.job-apply');
     const configured = process.env.JOB_APPLY_STORE_DIR;
-    const possibleStores = [defaultStore, ...(configured ? [resolve(expandRoot(configured))] : [])];
+    const possibleStores = [defaultStore, ...(configured && !allowConfiguredFixture ? [resolve(expandRoot(configured))] : [])];
     for (const store of possibleStores) {
         const actual = await realpath(store).catch(() => store);
         if (within(path, store) || within(path, actual)) {

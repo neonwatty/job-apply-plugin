@@ -4,10 +4,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runJobsCli } from '../cli/native-jobs.js';
 import { canonical, identifier, platforms, readJson, ReplayError, runIdentifier, scenarios, token, validateFixture, validateState } from './contracts.js';
-import { submissionStatus } from './approved-submission.js';
+import { isPrePortalDenial, manualNeverActivated, retainedManualFiles, submissionStatus } from './approved-submission.js';
 import { requireIsolatedPath, requireLoopbackOrigin, requireSubmissionRun, submissionFixture, submissionFixturesRoot, submissionInputs, runsRoot, submissionMode, submissionScenario, submissionScenariosRoot, withSubmissionLifecycle } from './submission-boundary.js';
-import { batchFormRevision } from './submission-batch-store.js';
+import { batchFormRevision, recordUnactivatedBatchRetirement } from './submission-batch-store.js';
 import { submissionJob } from './submission-jobs.js';
+import { awaitTrackProcesses, initializeTrackProcesses } from './track-auto-lifetime.js';
+import { boundTrackStore } from './track-auto-binding.js';
+import { openTrackAutoStore } from './track-auto-store.js';
 import { evaluateRun } from './oracle.js';
 import { identity, request, serverState, shutdown, startServer } from './server-client.js';
 const repositoryRoot = resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -91,6 +94,8 @@ function validSubmissionSummary(value) {
         return Object.keys(summary).length === 2
             && typeof summary.receiptId === 'string' && /^receipt:[a-f0-9]{64}$/.test(summary.receiptId);
     }
+    if (isPrePortalDenial(summary))
+        return true;
     return Object.keys(summary).length === 1 && typeof summary.status === 'string'
         && ['awaiting_approval', 'approved', 'blocked', 'submission_uncertain'].includes(summary.status);
 }
@@ -143,7 +148,7 @@ async function validateSanitized(root, retained, prefix = '') {
         return false;
     }
 }
-export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId, companion = false) {
+export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId, companion = false, trackAuto = false) {
     if (mode !== 'review_only' && mode !== submissionMode)
         throw new ReplayError('invalid replay mode');
     if (jobId !== undefined) {
@@ -151,6 +156,8 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
             throw new ReplayError('synthetic job selection requires submit after approval');
         submissionJob(jobId);
     }
+    if (trackAuto && (!companion || mode !== 'review_only' || jobId === undefined))
+        throw new ReplayError('invalid Track Auto-submit fixture');
     const isolatedFixture = companion || mode === submissionMode;
     if (isolatedFixture && (fixtureId !== submissionFixture || scenarioId !== submissionScenario)) {
         throw new ReplayError('synthetic submission fixture is unsupported');
@@ -164,7 +171,7 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
     await sourceDirectory(fixtureDirectory, 'invalid fixture package');
     await sourceDirectory(scenarioDirectory, 'invalid scenario package');
     const fixture = validateFixture(await readJson(join(fixtureDirectory, 'fixture.json'), 'invalid fixture package'));
-    const profile = await readJson(join(scenarioDirectory, 'profile.json'), 'invalid scenario package'), expected = await readJson(join(scenarioDirectory, 'expected.json'), 'invalid scenario package');
+    const profile = trackAuto ? {} : await readJson(join(scenarioDirectory, 'profile.json'), 'invalid scenario package'), expected = await readJson(join(scenarioDirectory, 'expected.json'), 'invalid scenario package');
     if (fixture.id !== fixtureId || !platforms[fixture.platformFamily])
         throw new ReplayError(fixture.id !== fixtureId ? 'invalid fixture package' : 'unsupported fixture platform');
     const controlIds = fixture.steps.flatMap(step => step.controls.map(control => control.id));
@@ -192,25 +199,32 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
         throw new ReplayError('run directory creation failed');
     runRoot = await realpath(runRoot);
     let state = null;
+    let ownedReplay = trackAuto;
     try {
-        for (const name of ['fixture.json', 'profile.json', 'synthetic-resume.pdf', 'expected.json'])
+        for (const name of ['fixture.json', 'synthetic-resume.pdf', 'expected.json', ...(trackAuto ? [] : ['profile.json'])])
             await copyRegular(join(name === 'fixture.json' ? fixtureDirectory : scenarioDirectory, name), join(runRoot, name), name.endsWith('.pdf') ? 10 * 1024 * 1024 : 1024 * 1024, name === 'fixture.json' ? 'invalid fixture package' : 'invalid scenario package');
         const storeRoot = join(runRoot, 'store');
         await store(storeRoot, ['fixture-init']);
         const inspected = await store(storeRoot, ['profile-inspect']);
         if (!Number.isInteger(inspected.revision) || Number(inspected.revision) < 1)
             throw new ReplayError('isolated store initialization failed');
-        const prepared = { ...profile, resumePath: join(runRoot, 'synthetic-resume.pdf') }, preparedPath = join(runRoot, '.prepared-profile.json');
-        await atomicJson(preparedPath, prepared);
-        await store(storeRoot, ['profile-replace', '--input', preparedPath, '--expected-revision', String(inspected.revision), '--source', 'resume']);
-        await unlink(preparedPath);
+        if (!trackAuto) {
+            const prepared = { ...profile, resumePath: join(runRoot, 'synthetic-resume.pdf') }, preparedPath = join(runRoot, '.prepared-profile.json');
+            await atomicJson(preparedPath, prepared);
+            await store(storeRoot, ['profile-replace', '--input', preparedPath, '--expected-revision', String(inspected.revision), '--source', 'resume']);
+            await unlink(preparedPath);
+        }
         const shutdownToken = randomBytes(32).toString('hex'), routeToken = randomBytes(32).toString('hex');
         if (isolatedFixture)
             await submissionInputs(runRoot, fixture);
-        const startup = await startServer(join(runRoot, 'fixture.json'), 'synthetic-resume.pdf', shutdownToken, mode === submissionMode ? mode : undefined, jobId, companion);
+        if (!companion && mode === submissionMode)
+            ownedReplay = Boolean(await boundTrackStore(dirname(runRoot)));
+        if (ownedReplay)
+            await initializeTrackProcesses(runRoot);
+        const startup = await startServer(join(runRoot, 'fixture.json'), 'synthetic-resume.pdf', shutdownToken, mode === submissionMode ? mode : undefined, jobId, companion, trackAuto, ownedReplay);
         state = { fixtureId, scenarioId, url: startup.url, storeRoot, fixturePath: join(runRoot, 'fixture.json'), routeToken, shutdownToken,
             lifecycleNonce: randomBytes(32).toString('hex'), createdAt: new Date().toISOString(),
-            ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}) };
+            ...(mode === submissionMode ? { mode } : {}), ...(jobId ? { jobId } : {}), ...(trackAuto ? { trackAuto: true } : {}) };
         if (startup.fixtureId !== fixtureId)
             throw new ReplayError('fixture server startup failed');
         await atomicJson(join(runRoot, 'run.json'), state);
@@ -222,6 +236,8 @@ export async function prepare(fixtureId, scenarioId, mode = 'review_only', jobId
     catch (error) {
         if (state)
             await shutdown(state, false);
+        if (ownedReplay)
+            await awaitTrackProcesses(runRoot);
         await rm(runRoot, { recursive: true, force: true });
         throw error;
     }
@@ -314,6 +330,8 @@ export async function submissionCommand(runId, action, reviewRevision, batchId) 
         if (action === 'submit') {
             return withSubmissionLifecycle(root, async () => {
                 const reconciled = await submissionStatus(root, state.shutdownToken, scopedRevision);
+                if (isPrePortalDenial(reconciled))
+                    return reconciled;
                 if (scopedRevision ? reconciled.status !== 'confirmed_submitted' : reconciled.status === 'approved') {
                     return { status: 'submission_uncertain' };
                 }
@@ -329,6 +347,8 @@ export async function submissionCommand(runId, action, reviewRevision, batchId) 
 }
 export async function evaluate(runId) {
     const { root, state, fixture } = await loaded(runId);
+    if (await isTrackRun(root, state))
+        throw new ReplayError('Use the Submission Lab to check Track Auto-submit outcomes.');
     const inspect = () => finishEvaluation(root, state, fixture);
     return state.mode === submissionMode ? withSubmissionLifecycle(root, inspect) : inspect();
 }
@@ -349,7 +369,7 @@ async function finishEvaluation(root, state, fixture) {
     let authenticated = false;
     try {
         const lifecycle = await readJson(join(root, 'lifecycle.json'), 'invalid run state');
-        if (canonical(lifecycle) !== canonical({ state: 'prepared', nonce: state.lifecycleNonce }))
+        if (canonical(lifecycle) !== canonical({ state: 'prepared', nonce: state.lifecycleNonce }) || await exists(join(root, 'abandoned.json')))
             throw new ReplayError('run is abandoned');
         await identity(state);
         authenticated = true;
@@ -374,13 +394,15 @@ async function finishEvaluation(root, state, fixture) {
         await unlink(join(root, '.evaluate.lock')).catch(() => { });
     }
 }
-export async function cleanup(runId) {
-    if (!runIdentifier.test(runId))
-        throw new ReplayError('invalid run identifier');
-    const candidate = join(await realpath(runsRoot()), runId);
+async function cleanedRun(candidate, runId) {
     try {
         const existing = await readJson(join(candidate, 'tombstone.json'), 'invalid cleanup state');
-        const retained = new Set(['tombstone.json', ...(existing.reportRetained === true ? ['report.json'] : [])]), keys = ['runId', 'state', 'reportRetained', 'lifecycleNonce', 'fixtureId', 'scenarioId', 'reportSha256', 'mac'];
+        const manualFiles = Object.hasOwn(existing, 'manualEvidence') ? retainedManualFiles(existing.manualEvidence) : [];
+        if (!manualFiles)
+            throw new ReplayError('invalid retained fictional evidence');
+        const retained = new Set(['tombstone.json', ...manualFiles, ...(existing.reportRetained === true ? ['report.json'] : [])]);
+        const keys = ['runId', 'state', 'reportRetained', 'lifecycleNonce', 'fixtureId', 'scenarioId', 'reportSha256', 'mac',
+            ...(manualFiles.length ? ['manualEvidence'] : [])];
         let digestValid = existing.reportRetained !== true && existing.reportSha256 === null;
         if (existing.reportRetained === true) {
             const report = await readJson(join(candidate, 'report.json'), 'invalid run report');
@@ -392,11 +414,51 @@ export async function cleanup(runId) {
             return { runId, state: existing.state, reportRetained: existing.reportRetained };
     }
     catch { /* An active run has no tombstone. */ }
-    const { root, state, fixture } = await loaded(runId);
-    const retire = () => retireRun(runId, root, state, fixture);
-    return state.mode === submissionMode ? withSubmissionLifecycle(root, retire) : retire();
 }
-async function retireRun(runId, root, state, fixture) {
+export async function cleanup(runId) {
+    if (!runIdentifier.test(runId))
+        throw new ReplayError('invalid run identifier');
+    const prior = await cleanedRun(join(await realpath(runsRoot()), runId), runId);
+    if (prior)
+        return prior;
+    const { root, state, fixture } = await loaded(runId);
+    const track = await isTrackRun(root, state);
+    if (track)
+        await (await openTrackAutoStore(dirname(root))).retire([runId]);
+    const manual = state.mode === submissionMode;
+    const locked = (operation) => manual ? withSubmissionLifecycle(root, operation) : operation();
+    let fenced = false;
+    let evidence;
+    try {
+        await locked(async () => {
+            if (await cleanedRun(root, runId))
+                return;
+            if (!await exists(join(root, 'completed.json')))
+                await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
+            fenced = true;
+            const lab = dirname(root);
+            if (manual && await boundTrackStore(lab)) {
+                const outcome = await submissionStatus(root, state.shutdownToken, undefined, item => { evidence = item; });
+                if (isPrePortalDenial(outcome) || await manualNeverActivated(root))
+                    await recordUnactivatedBatchRetirement(lab, runId, submissionJob(state.jobId).jobId);
+            }
+        });
+    }
+    finally {
+        // An authenticated request may already be waiting for the lifecycle lock.
+        // It must see the terminal marker and finish before the replay can stop.
+        if (fenced) {
+            await shutdown(state, false);
+            await awaitTrackProcesses(root);
+        }
+    }
+    return locked(async () => await cleanedRun(root, runId) ?? await retireRun(runId, root, state, fixture, evidence));
+}
+async function isTrackRun(root, state) {
+    // Earlier disposable labs recorded an accepted upload before arming without a run marker.
+    return state.trackAuto === true || await exists(join(root, 'track-portal-journal.json'));
+}
+async function retireRun(runId, root, state, fixture, manualEvidence) {
     let cleanupState = 'abandoned', reportRetained = false, report = null;
     if (await exists(join(root, 'completed.json'))) {
         const marker = await readJson(join(root, 'completed.json'), 'invalid run state');
@@ -408,16 +470,13 @@ async function retireRun(runId, root, state, fixture) {
         cleanupState = 'completed';
         reportRetained = true;
     }
-    else {
-        await shutdown(state, false);
-        await atomicJson(join(root, 'abandoned.json'), { state: 'abandoned', nonce: state.lifecycleNonce });
-    }
     const fields = { runId, state: cleanupState, reportRetained, lifecycleNonce: state.lifecycleNonce, fixtureId: state.fixtureId, scenarioId: state.scenarioId,
-        reportSha256: report === null ? null : createHash('sha256').update(canonical(report)).digest('hex') };
+        reportSha256: report === null ? null : createHash('sha256').update(canonical(report)).digest('hex'),
+        ...(manualEvidence ? { manualEvidence } : {}) };
     const key = Buffer.concat([Buffer.from(state.routeToken, 'hex'), Buffer.from(state.shutdownToken, 'hex')]);
     const tombstone = { ...fields, mac: createHmac('sha256', key).update(canonical(fields)).digest('hex') };
     await atomicJson(join(root, 'tombstone.json'), tombstone);
-    const retain = new Set(['tombstone.json', ...(reportRetained ? ['report.json'] : [])]);
+    const retain = new Set(['tombstone.json', ...(retainedManualFiles(manualEvidence) ?? []), ...(reportRetained ? ['report.json'] : [])]);
     await sanitize(root, retain);
     return { runId, state: cleanupState, reportRetained };
 }

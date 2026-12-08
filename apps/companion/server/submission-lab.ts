@@ -7,7 +7,7 @@ import { bounded, failure } from "./forward";
 const execute = promisify(execFile);
 const path = "/api/submission-lab";
 const limit = 4096;
-const actions = new Set(["set-approval", "start", "check-reviews", "preview", "approve", "execute", "stop", "end"]);
+const actions = new Set(["set-approval", "set-track-auto", "start-track-auto", "start", "check-reviews", "preview", "approve", "execute", "stop", "end"]);
 
 export async function submissionLab(request: Request, config: LocalConfig): Promise<Response> {
   const root = process.env.COMPANION_SUBMISSION_LAB_ROOT, plugin = process.env.COMPANION_SUBMISSION_LAB_PLUGIN;
@@ -18,12 +18,17 @@ export async function submissionLab(request: Request, config: LocalConfig): Prom
   }
   const url = new URL(request.url);
   const load = request.method === "GET" && url.pathname === path;
+  const readSettings = request.method === "GET" && url.pathname === path + "/track-settings";
   const action = load ? "load" : url.pathname.slice(path.length + 1);
-  if (url.search || url.hash || (!load && (request.method !== "POST" || !actions.has(action)))) {
+  const isRead = load || readSettings;
+  if (url.search || url.hash || (!isRead && (request.method !== "POST" || !actions.has(action)))) {
     return failure(404, "not_found", "route not found");
   }
+  if ((readSettings || action === "set-track-auto" || action === "start-track-auto") && !process.env.JOB_APPLY_QA_TRACK_STORE) {
+    return failure(404, "not_found", "Track Auto-submit requires a disposable Companion Store.");
+  }
   let body = "{}";
-  if (!load) {
+  if (!isRead) {
     if (request.headers.get("origin") !== config.origin) {
       return failure(403, "origin_rejected", "request origin is not the workspace");
     }

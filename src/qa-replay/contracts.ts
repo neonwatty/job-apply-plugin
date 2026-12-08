@@ -7,7 +7,7 @@ export type Step = { id: string; kind: 'form' | 'review'; title: string; control
   finalAction?: { id: string; label: string; enabled: boolean; tripwire: boolean } };
 export type Fixture = { schemaVersion: number; id: string; platformFamily: string; steps: Step[]; oracle: { finalActionActivations: number }; [key: string]: unknown };
 export type RunState = { fixtureId: string; scenarioId: string; url: string; storeRoot: string; fixturePath: string;
-  routeToken: string; shutdownToken: string; lifecycleNonce: string; createdAt: string; mode?: 'submit_after_approval'; jobId?: string };
+  routeToken: string; shutdownToken: string; lifecycleNonce: string; createdAt: string; mode?: 'submit_after_approval'; jobId?: string; trackAuto?: true };
 export type ReplayEvent = Record<string, unknown>;
 
 export const scenarios = new Set(['ashby-complete-profile', 'complete-profile', 'greenhouse-complete-profile', 'lever-complete-profile', 'linkedin-screening']);
@@ -48,7 +48,8 @@ export async function readJson(path: string, diagnostic: string, limit = 1024 * 
 }
 export function validateState(value: unknown, runId: string, runRoot: string): RunState {
   const keys = ['fixtureId', 'scenarioId', 'url', 'storeRoot', 'fixturePath', 'routeToken', 'shutdownToken', 'lifecycleNonce', 'createdAt'];
-  if (!record(value) || !exact(value, [...keys, ...['mode', 'jobId'].filter(key => Object.hasOwn(value, key))])
+  if (!record(value) || !exact(value, [...keys, ...['mode', 'jobId', 'trackAuto'].filter(key => Object.hasOwn(value, key))])
+    || (Object.hasOwn(value, 'trackAuto') && (value.trackAuto !== true || Object.hasOwn(value, 'mode') || typeof value.jobId !== 'string'))
     || (Object.hasOwn(value, 'mode') && value.mode !== 'submit_after_approval') || keys.some(key => typeof value[key] !== 'string') || !identifier.test(String(value.fixtureId))
     || (Object.hasOwn(value, 'jobId') && (typeof value.jobId !== 'string' || !identifier.test(value.jobId)))
     || !scenarios.has(String(value.scenarioId)) || !token.test(String(value.routeToken)) || !token.test(String(value.shutdownToken))

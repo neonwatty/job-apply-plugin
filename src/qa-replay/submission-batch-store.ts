@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { canonical, readJson, ReplayError, runIdentifier } from './contracts.js';
-import { requireIsolatedPath, requirePrivateDirectory, revision, runsRoot, withQaLock } from './submission-boundary.js';
+import { ManualPermissionDenied, requireIsolatedPath, requirePrivateDirectory, revision, runsRoot, withQaLock } from './submission-boundary.js';
 import { submissionJob } from './submission-jobs.js';
 
 const batchIdentifier = /^qa-batch-[a-f0-9]{32}$/;
@@ -125,10 +125,12 @@ export async function requireBatchPermission(batchId: string, runRoot: string, j
   const item = batch.items.find(candidate => candidate.runId === basename(runRoot));
   const approval = await readBatchApproval(batch);
   if (item?.jobId !== jobId || item.reviewRevision !== reviewRevision || !approval
-    || (await readBatchResult(batch, item))?.status !== 'in_progress'
-    || await isBatchStopped(batch) || Date.now() >= approval.expiresAt) {
+    || (await readBatchResult(batch, item))?.status !== 'in_progress') {
     throw new ReplayError('synthetic batch permission is unavailable');
   }
+  if (await isBatchStopped(batch)) throw new ManualPermissionDenied('batch_stopped');
+  if (Date.now() >= approval.expiresAt) throw new ManualPermissionDenied('batch_approval_expired');
+  return approval.expiresAt;
 }
 
 export async function withBatchAction<T>(batchId: string, runRoot: string, operation: () => Promise<T>): Promise<T> {
@@ -152,3 +154,53 @@ export async function readBatchResult(batch: Batch, item: BatchItem): Promise<Ba
 }
 
 export const recordBatchResult = (batch: Batch, item: BatchItem, result: BatchResult) => writeJson(resultPath(batch, item), result);
+
+async function* labBatches(lab: string) {
+  for (const entry of await readdir(lab, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !batchIdentifier.test(entry.name)
+      || !await present(join(lab, entry.name, 'manifest.json'))) continue;
+    yield await readBatch(entry.name, lab);
+  }
+}
+
+const retirementPath = (batch: Batch, item: BatchItem) => join(batch.root, `${item.runId}.retired.json`);
+const retirement = (batch: Batch, item: BatchItem) => ({ ...item, batchId: batch.batchId, batchRevision: batch.batchRevision });
+
+export async function retiredBeforeActivation(batch: Batch, item: BatchItem): Promise<boolean> {
+  const path = retirementPath(batch, item);
+  return await present(path) && canonical(await readJson(path, 'invalid synthetic retirement evidence')) === canonical(retirement(batch, item));
+}
+
+/** Called after fencing a run and verifying that its final action was never claimed. */
+export async function recordUnactivatedBatchRetirement(lab: string, runId: string, jobId: string): Promise<void> {
+  for await (const batch of labBatches(lab)) {
+    const item = batch.items.find(candidate => candidate.runId === runId && candidate.jobId === jobId);
+    if (item && await readBatchApproval(batch)) await writeJson(retirementPath(batch, item), retirement(batch, item));
+  }
+}
+
+/** Manual outcomes survive End. An unresolved send fences only its own fictional job. */
+export async function manualSubmissionState(lab: string, jobIds: string[], exceptRun?: string) {
+  let pending: 'submission_uncertain' | 'in_progress' | null = null;
+  for await (const batch of labBatches(lab)) {
+    for (const item of batch.items) {
+      if (item.runId === exceptRun || !jobIds.includes(item.jobId)) continue;
+      const result = await readBatchResult(batch, item);
+      if (result?.status === 'confirmed_submitted') return result.status;
+      if ((result?.status === 'submission_uncertain' || result?.status === 'in_progress')
+        && !await retiredBeforeActivation(batch, item)) {
+        if (result.status === 'submission_uncertain' || !pending) pending = result.status;
+      }
+    }
+  }
+  return pending;
+}
+
+export async function hasManualSubmission(lab: string, jobIds: string[], exceptRun?: string): Promise<boolean> {
+  return Boolean(await manualSubmissionState(lab, jobIds, exceptRun));
+}
+
+export async function requireNoManualSubmission(lab: string, jobIds: string[]) {
+  if (await hasManualSubmission(lab, jobIds))
+    throw new ReplayError('A selected job already has a manual submission or an unresolved manual send.');
+}

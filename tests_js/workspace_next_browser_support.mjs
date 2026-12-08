@@ -13,6 +13,7 @@ import { nativeJobsBrowser } from './workspace_native_browser_support.mjs';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
+import { packageNativeLock } from '../scripts/smoke/package_native_lock.mjs';
 const execute = promisify(execFile);
 const sourceRepository = dirname(dirname(fileURLToPath(import.meta.url)));
 const repository = process.env.JOB_WORKSPACE_TEST_ROOT
@@ -31,7 +32,7 @@ export async function nextBrowser() {
   } finally { await isolated.cleanup(); }
 }
 
-export async function isolatedCompanionRoot(source = sourceRepository) {
+export async function isolatedCompanionRoot(source = sourceRepository, env = process.env) {
   // Hook snapshots share node_modules for unit checks. Next standalone tracing
   // needs dependencies physically inside its build root, including workspace
   // links. Build from copied current source with its own locked installation.
@@ -45,12 +46,36 @@ export async function isolatedCompanionRoot(source = sourceRepository) {
           && !/\.(?:pyc|tsbuildinfo)$/.test(path) });
     }
     await execute('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'],
-      { cwd: root, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
+      { cwd: root, env, timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
     return { root, cleanup: () => rm(root, { recursive: true, force: true }) };
   } catch (error) {
     await rm(root, { recursive: true, force: true });
     throw error;
   }
+}
+
+export async function prepareRequiredCompanion(env = process.env, report = () => {}) {
+  report('Preparing a disposable Companion checkout and installing locked dependencies');
+  const fixture = await isolatedCompanionRoot(sourceRepository, env);
+  try {
+    report('Packaging the native lock and building production Companion');
+    await packageNativeLock(fixture.root);
+    await execute('npm', ['run', 'companion:build'], {
+      cwd: fixture.root, env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024,
+    });
+    return fixture;
+  } catch (error) {
+    await fixture.cleanup();
+    throw error;
+  }
+}
+
+export async function withRequiredCompanion(run) {
+  const existing = process.env.JOB_WORKSPACE_TEST_ROOT ?? process.env.JOB_REQUIRED_COMPANION_BUILD_ROOT;
+  if (existing) return run(existing);
+  const fixture = await prepareRequiredCompanion();
+  try { return await run(fixture.root); }
+  finally { await fixture.cleanup(); }
 }
 
 async function productionBrowser(root) {

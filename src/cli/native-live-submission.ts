@@ -14,6 +14,7 @@ import { withNativeStore } from '../store/native-store-provider.js';
 import { openPrivateStoreFile } from '../store/private-store-entry.js';
 import { canonicalWindowsRoot } from '../store/windows-activation.js';
 import { LiveSubmissionService } from '../workspace-core/live-submission.js';
+import { loadNormalHandoffFixture } from '../workspace-core/normal-handoff-fixture.js';
 
 const options = {
   root: { type: 'string' }, input: { type: 'string' }, preview: { type: 'string' },
@@ -23,6 +24,7 @@ const options = {
 const commands: Record<string, string[]> = {
   status: [], preview: ['input'], approve: ['input', 'preview', 'owner-confirmed'], claim: ['input', 'approval'],
   outcome: ['input'], inspect: ['id'], fingerprint: ['input'],
+  'track-send': ['input'], 'track-verify': ['id'],
   reconcile: ['source-root', 'id', 'expected-revision', 'owner-confirmed'],
 };
 
@@ -61,8 +63,14 @@ async function run(args: string[]) {
     });
   }
   return withNativeStore(root, addon, async provider => {
-    const input = parsed.values.input ? await privateInput(parsed.values.input, command === 'fingerprint' ? 256 * 1024 : 32_768) : null;
+    const input = parsed.values.input ? await privateInput(parsed.values.input,
+      command === 'fingerprint' || command === 'track-send' ? 256 * 1024 : 32_768) : null;
     const service = make(root, provider);
+    if (command === 'track-send' || command === 'track-verify') {
+      const fixture = await loadNormalHandoffFixture(root);
+      if (!fixture) throw new JobsError('normal Track Auto-submit is available only in the bound fictional fixture');
+      return command === 'track-send' ? service.trackSend(fixture, input) : service.trackVerify(fixture, parsed.values.id!);
+    }
     switch (command) {
       case 'status': return service.status();
       case 'fingerprint': return service.fingerprint(input);

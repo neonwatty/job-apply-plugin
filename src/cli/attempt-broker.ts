@@ -15,6 +15,7 @@ import { acceptPipeClient, attemptLockPath, attemptPipePath, connectPipeBroker, 
 import { openPrivateStoreFile } from '../store/private-store-entry.js';
 import { windowsFileIdentity, windowsMetadata } from '../store/windows-store.js';
 import type { ApplicationAuthorityService } from '../workspace-core/application-authority.js';
+import type { NormalHandoffReview } from '../workspace-core/normal-handoff-review.js';
 
 const windows = process.platform === 'win32';
 async function runtimePath(root: string): Promise<string> {
@@ -80,7 +81,7 @@ async function publishPid(root: string, processPath: string): Promise<void> {
     }
   }
 }
-interface BrokerOptions { idleMilliseconds?: number; heartbeatMilliseconds?: number }
+interface BrokerOptions { idleMilliseconds?: number; heartbeatMilliseconds?: number; normalReview?: NormalHandoffReview }
 export async function runAttemptBroker(root: string, service: ClaimsService, provider: PosixFlockProvider,
   options: BrokerOptions = {}, application?: ApplicationAuthorityService): Promise<void> {
   const processPath = join(root, nativeAttemptPidName);
@@ -100,7 +101,7 @@ export async function runAttemptBroker(root: string, service: ClaimsService, pro
   const stoppedPromise = new Promise<void>(resolve => { resolveStopped = resolve; });
   const stop = () => { stopped = true; resolveStopped(); };
   const authority = new AttemptAuthority(service,
-    { heartbeatMilliseconds: options.heartbeatMilliseconds ?? attemptHeartbeatMilliseconds, onHeartbeatFailure: stop }, application);
+    { heartbeatMilliseconds: options.heartbeatMilliseconds ?? attemptHeartbeatMilliseconds, onHeartbeatFailure: stop }, application, options.normalReview);
   const clients = new Set<Socket>();
   let begin!: () => void;
   let queue = new Promise<void>(resolve => { begin = resolve; });
