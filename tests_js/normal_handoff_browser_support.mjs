@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core/submission-fingerprint.js';
 import { greenhouseQuestions } from './normal_handoff_greenhouse_variant.mjs';
 import { leverExpected } from './normal_handoff_lever_variant.mjs';
+import { inspectFixtureForm } from './normal_handoff_form_observation.mjs';
 
 export const exec = promisify(execFile);
 
@@ -17,34 +18,8 @@ function matchesFinalBody(request, expected) {
   return body.toString() === expected;
 }
 
-function inspectFixtureForm({ review, activation }) {
-  const form = document.querySelector('form');
-  const final = document.querySelector('#submit');
-  if (!form || !(final instanceof HTMLButtonElement) || final.form !== form
-    || (review && (form !== review.form || final !== review.final))) return null;
-  const fields = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not([type=radio]):not(:disabled), select:not(:disabled)')].map(input => ({
-    id: input.id,
-    role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : input instanceof HTMLSelectElement ? 'combobox' : 'textbox',
-    required: input.type === 'file' || input.required,
-    verified: input.type === 'file' ? document.querySelector('#attachment').textContent === 'Accepted: ' + input.files[0]?.name && !!document.querySelector('#upload').value
-      : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
-    exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked
-      : input instanceof HTMLSelectElement ? [...input.selectedOptions].map(option => option.value) : input.value,
-  }));
-  for (const group of Element.prototype.querySelectorAll.call(form, 'fieldset[data-fixture-radio]')) {
-    const radios = [...group.querySelectorAll('input[type=radio]:not(:disabled)')];
-    const selected = radios.filter(radio => radio.checked).map(radio => radio.value);
-    fields.push({ id: group.id, role: 'radiogroup', required: radios.some(radio => radio.required),
-      verified: selected.length === 1 && radios.every(radio => radio.validity.valid), exact: selected });
-  }
-  const observed = { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
-    final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
-    destination: location.href, action: final.hasAttribute('formaction') ? final.formAction : form.action,
-    upload: document.querySelector('#upload').value };
-  if (!activation) return observed;
-  if (Date.now() >= activation.deadline || JSON.stringify(observed) !== JSON.stringify(activation.form)) return false;
-  review.form.requestSubmit(review.final);
-  return true;
+function isReviewedField(field) {
+  return field.id !== 'agreement' && (field.verified || (field.role === 'radiogroup' && !field.required && field.exact.length === 0));
 }
 
 export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, headed = false }) {
@@ -93,7 +68,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   }
 
   function draft({ form, upload }) {
-    if (form.stage !== 'Review application' || !upload || form.fields.some(field => !field.verified || field.id === 'agreement'))
+    if (form.stage !== 'Review application' || !upload || !form.fields.every(isReviewedField))
       throw Error('The fictional application does not have a complete current review');
     return {
       complete: true, destination: form.destination, jobIdentity: form.posting, finalControl: form.final,
@@ -104,13 +79,15 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
 
   portal.setActivator(async (input, permit, authorize) => {
     const { jobId, deadline } = input;
-    const review = pinnedSessions.get(jobId)?.review;
+    const pinned = pinnedSessions.get(jobId);
+    const review = pinned?.review;
     if (!review) return { status: 'not_sent' };
     let page, fresh;
     try {
       if (beforeActivation) await beforeActivation(current(jobId));
       page = current(jobId);
       fresh = await observation(jobId);
+      if (fresh.form.radioInventory !== pinned.reviewedRadioInventory) return { status: 'not_sent' };
       const frozen = reviews.get(jobId);
       if (input.review && (!frozen || canonical(frozen.observation, jobId) !== canonical(input.observation, jobId)
         || frozen.attachment.acceptance !== input.attachment.acceptance)) return { status: 'not_sent' };
@@ -197,11 +174,14 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     const observed = await observation(jobId);
     if (operation === 'inspect') {
       const { form, upload } = observed;
-      if (!reviews.has(jobId) && form.stage === 'Review application' && upload
-        && form.fields.every(field => field.verified && field.id !== 'agreement')) {
+      if (!reviews.has(jobId) && form.stage === 'Review application' && upload && form.fields.every(isReviewedField)) {
         const exact = draft(observed);
         reviews.set(jobId, { observation: exact, attachment: upload });
-        portal.recordPinnedReview?.(pinnedSessions.get(jobId).session, { observation: exact, acceptance: upload.acceptance });
+        const pinned = pinnedSessions.get(jobId);
+        if (pinned) {
+          pinned.reviewedRadioInventory = form.radioInventory;
+          portal.recordPinnedReview(pinned.session, { observation: exact, acceptance: upload.acceptance });
+        }
       }
       return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
         verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
@@ -213,6 +193,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     if (operation === 'submit') {
       if (!cli) throw Error('The fixture final action is unavailable');
       const currentDraft = draft(observed);
+      if (observed.form.radioInventory !== pinnedSessions.get(jobId)?.reviewedRadioInventory)
+        return { status: 'stopped', reason: 'review_changed' };
       const review = reviews.get(jobId);
       if (!review || canonical(currentDraft, jobId) !== canonical(review.observation, jobId)
         || observed.upload.acceptance !== review.attachment.acceptance || observed.upload.digest !== review.attachment.digest)
@@ -237,6 +219,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   async function manualReview(jobId, jobRevision, file) {
     const observed = await observation(jobId);
     const review = draft(observed);
+    if (observed.form.radioInventory !== pinnedSessions.get(jobId)?.reviewedRadioInventory)
+      throw Error('The fictional radio controls changed after review');
     const { reviewFingerprint } = await cli('submission', 'fingerprint', '--input', await file({ jobId, jobRevision, observation: review }));
     return { item: { jobId, jobRevision, reviewFingerprint }, review, upload: observed.upload };
   }
@@ -299,10 +283,34 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       return { requests, navigations };
     };
   }
+  async function addTestOptionalRadioGroup(jobId, name) {
+    const group = await current(jobId).locator('form').evaluateHandle((form, name) => {
+      const fieldset = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = 'Optional fictional question';
+      fieldset.append(legend);
+      for (const value of ['email', 'phone']) {
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = name;
+        radio.id = `${name}-${value}`;
+        radio.value = value;
+        label.append(radio, value);
+        fieldset.append(label);
+      }
+      form.append(fieldset);
+      return fieldset;
+    }, name);
+    return async () => {
+      await group.evaluate(element => element.remove());
+      await group.dispose();
+    };
+  }
   return { operate, actions, settingsPage, manualSelection, submitApprovedManual, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
     setAfterReviewCheck: operation => { afterReviewCheck = operation; },
     testReview: jobId => structuredClone(reviews.get(jobId)),
-    deferTestUpload, changeTestFormAttribute,
+    deferTestUpload, changeTestFormAttribute, addTestOptionalRadioGroup,
     testCurrentReview: async jobId => {
       const observed = await observation(jobId);
       return { observation: draft(observed), attachment: observed.upload };

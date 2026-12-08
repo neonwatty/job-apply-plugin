@@ -16,20 +16,36 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const resumeDigest = 'sha256:' + hash(leverResume);
 const confirmedAnswersDigest = 'sha256:' + hash(JSON.stringify(Object.keys(leverExpected).sort().map(field => [field, leverExpected[field]])));
 const discovery = 'source.discovery_radio';
+const initialOptionalRadio = 'fictional.optional-outreach';
+const lateOptionalRadio = 'fictional.late-outreach';
 const primaryTrack = 'Normal Handoff Engineering';
 const labTrack = 'Fictional Engineering';
 const counts = ({ requests, acceptedCount }) => ({ requests, acceptedCount });
 const noRequests = { requests: 0, acceptedCount: 0 };
 const oneAccepted = { requests: 1, acceptedCount: 1 };
 
-async function reviewLever(fixture, id, setup, manualFill = false) {
-  return prepareReview(fixture, id, setup, manualFill, {
+async function reviewLever(fixture, id, setup, manualFill = false, includeOptionalRadio = false) {
+  const { browser } = fixture;
+  const preparedFixture = includeOptionalRadio ? {
+    ...fixture,
+    browser: { ...browser, async operate(operation, args) {
+      const result = await browser.operate(operation, args);
+      if (operation === 'open') await browser.addTestOptionalRadioGroup(id, initialOptionalRadio);
+      return result;
+    } },
+  } : fixture;
+  return prepareReview(preparedFixture, id, setup, manualFill, {
     contactFields: leverContactFields, answersOnFirstPage: true,
     answers: Object.keys(leverAnswers).map(field => [field, leverAnswerKey(field)]), checkRequired: true,
     onInitialForm(form) {
       assert.equal(form.stage, 'Job posting');
       assert.deepEqual(form.controlInventory.find(control => control.id === discovery),
         { id: discovery, role: 'radiogroup', required: true });
+      if (includeOptionalRadio) {
+        assert.deepEqual(form.controlInventory.find(control => control.id === initialOptionalRadio),
+          { id: initialOptionalRadio, role: 'radiogroup', required: false });
+        assert.ok(!form.verifiedStates.some(control => control.id === initialOptionalRadio));
+      }
     },
   });
 }
@@ -52,8 +68,8 @@ test('the fictional Lever form exercises both installed approval paths and share
     assert.deepEqual(await cli('submission', 'status'), { enabled: true });
 
     const revisions = new Map();
-    async function review(id, manualFill) {
-      revisions.set(id, await reviewLever(fixture, id, setup, manualFill));
+    async function review(id, manualFill, includeOptionalRadio) {
+      revisions.set(id, await reviewLever(fixture, id, setup, manualFill, includeOptionalRadio));
     }
     const journal = async id => (JSON.parse(await readFile(portal.journal, 'utf8')))[id];
     async function preview(id) {
@@ -69,7 +85,9 @@ test('the fictional Lever form exercises both installed approval paths and share
     }));
     const fillDiscovery = (jobId, value) => browser.operate('fill', { jobId, field: discovery, value });
     async function didNotSend(id) {
-      assert.deepEqual(counts(await journal(id)), noRequests);
+      const row = await journal(id);
+      assert.deepEqual(counts(row), noRequests);
+      assert.equal(row.accepted, null);
       assert.equal((await cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt');
       assert.equal((await cli('store', 'job-get', '--id', id)).status, 'awaiting_review');
     }
@@ -117,11 +135,29 @@ test('the fictional Lever form exercises both installed approval paths and share
     const waiting = await sendTrack('waiting');
     await confirmed('waiting', waiting);
 
-    await review('later');
+    await review('later', false, true);
     await fillDiscovery('later', 'Referral');
     assert.deepEqual(await sendTrack('later'), { status: 'stopped', reason: 'review_changed' });
     await didNotSend('later');
     await fillDiscovery('later', leverAnswers[discovery]);
+    const restoreOption = await browser.changeTestFormAttribute('later', `[id="${initialOptionalRadio}-email"]`, 'value', 'mail');
+    try {
+      assert.deepEqual(await sendTrack('later'), { status: 'stopped', reason: 'review_changed' });
+      await didNotSend('later');
+    } finally { await restoreOption(); }
+    let removeLateGroup;
+    browser.setAfterReviewCheck(async jobId => {
+      assert.equal(jobId, 'later');
+      removeLateGroup = await browser.addTestOptionalRadioGroup(jobId, lateOptionalRadio);
+    });
+    try {
+      assert.deepEqual(await sendTrack('later'), { status: 'stopped', reason: 'review_changed' });
+      assert.equal(typeof removeLateGroup, 'function');
+      await didNotSend('later');
+    } finally {
+      browser.setAfterReviewCheck(undefined);
+      await removeLateGroup?.();
+    }
     await confirmed('later', await sendTrack('later'));
     await review('unselected', true);
     await assert.rejects(sendTrack('unselected'), error => /outside the selected Track scope/.test(error.stderr));
@@ -178,7 +214,8 @@ test('the fictional Lever form exercises both installed approval paths and share
     await didNotSend('held');
     t.diagnostic(JSON.stringify({
       portal: Object.fromEntries(await Promise.all(ids.map(async id => [id, counts(await journal(id))]))),
-      beforeManualApproval: 0, staleManual: 0, staleTrack: 0, wrongProviderBinding: 0, revokedTrack: 0,
+      beforeManualApproval: 0, staleManual: 0, staleTrack: 0, changedOptionalRadioOption: 0,
+      unreviewedRadioAfterFinalCheck: 0, wrongProviderBinding: 0, revokedTrack: 0,
       duplicateTrackAndManualAfterRestart: 0, autoWhileHeldAfterRestart: 0, labWhileHeld: 0, labAfterExactProof: 1,
       holdSurvivedOffOn: true, wrongAttemptVerified: false, trackApprovalsForWaitingAndLater: 0, exactReceipts: 5,
     }));
@@ -198,18 +235,33 @@ test('the retained Lever browser requires the exact reviewed radio choice and ma
     const setup = await fixture.seed([jobId]);
     await seedLeverAnswers(fixture);
     await fixture.launch();
-    const jobRevision = await reviewLever(fixture, jobId, setup, true);
+    const jobRevision = await reviewLever(fixture, jobId, setup, true, true);
     const attachment = { resumeId: setup.resume.id, resumeRevision: setup.resume.revision, digest: resumeDigest };
     const input = await fixture.file({ jobId, jobRevision, attachment });
     const submit = () => fixture.cli('submission', 'track-send', '--input', input);
     await fixture.selectTrack();
     await fixture.setOptIn(true);
     const fill = value => fixture.browser.operate('fill', { jobId, field: discovery, value });
+    async function didNotSend() {
+      assert.deepEqual(counts(fixture.portal.records.get(jobId)), noRequests);
+      assert.equal(fixture.portal.records.get(jobId).accepted, null);
+      assert.equal((await fixture.cli('submission', 'inspect', '--id', jobId)).status, 'no_agent_attempt');
+      assert.equal((await fixture.cli('store', 'job-get', '--id', jobId)).status, 'awaiting_review');
+    }
     await fill('Referral');
     assert.deepEqual(await submit(), { status: 'stopped', reason: 'review_changed' });
-    assert.deepEqual(counts(fixture.portal.records.get(jobId)), noRequests);
-    assert.equal((await fixture.cli('submission', 'inspect', '--id', jobId)).status, 'no_agent_attempt');
+    await didNotSend();
     await fill(leverAnswers[discovery]);
+    const restoreOption = await fixture.browser.changeTestFormAttribute(jobId, `[id="${initialOptionalRadio}-email"]`, 'value', 'mail');
+    try {
+      assert.deepEqual(await submit(), { status: 'stopped', reason: 'review_changed' });
+      await didNotSend();
+    } finally { await restoreOption(); }
+    const removeLateGroup = await fixture.browser.addTestOptionalRadioGroup(jobId, lateOptionalRadio);
+    try {
+      assert.deepEqual(await submit(), { status: 'stopped', reason: 'review_changed' });
+      await didNotSend();
+    } finally { await removeLateGroup(); }
     const result = await submit();
     const row = fixture.portal.records.get(jobId);
     assert.deepEqual(counts(row), oneAccepted);
@@ -217,7 +269,9 @@ test('the retained Lever browser requires the exact reviewed radio choice and ma
     assert.equal(row.answersDigest, confirmedAnswersDigest);
     assert.equal(result.status, 'confirmed_submitted');
     assert.equal(result.receiptId, 'receipt:' + hash(`${jobId}:${row.accepted.attempt}`));
-    t.diagnostic(JSON.stringify({ changedRadio: noRequests, restoredReview: oneAccepted }));
+    t.diagnostic(JSON.stringify({
+      changedRadio: noRequests, changedOptionalRadioOption: noRequests, unreviewedRadio: noRequests, restoredReview: oneAccepted,
+    }));
   } finally {
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });

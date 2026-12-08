@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { inspectFixtureForm } from './normal_handoff_form_observation.mjs';
 
 const token = () => randomBytes(32).toString('hex');
 const id = /^[a-f0-9]{64}$/;
@@ -110,6 +111,7 @@ export function fixtureReviewAdapter(existingTab) {
 export function tabActivationScript(endpoint) {
   return `
   const endpoint = ${JSON.stringify(endpoint)};
+  const inspectFixtureForm = ${inspectFixtureForm.toString()};
   const exact = values => JSON.stringify(values.sort((left,right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
   function matchesWireFields(final, controls) {
     const submitted = [...new FormData(form, final)].map(([id, value]) => ({ id, value }));
@@ -119,21 +121,15 @@ export function tabActivationScript(endpoint) {
       { id: 'upload', value: upload.value });
     return exact(submitted) === exact(expected);
   }
-  function observe(final) {
+  function observe(final, snapshot) {
+    if (!snapshot) return null;
     if (!(final instanceof HTMLButtonElement) || final.type !== 'submit' || final.form !== form) return null;
     const destination = location.href + '/submit';
     const action = final.hasAttribute('formaction') ? final.formAction : form.action;
     const method = final.hasAttribute('formmethod') ? final.formMethod : form.method;
-    const controls = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not([type=radio]):not(:disabled), select:not(:disabled)')]
-      .map(field => {
-        if (field instanceof HTMLSelectElement) return { id: field.id, kind: 'choice', value: [...field.selectedOptions].map(option => option.value) };
-        const kind = field.type === 'file' ? 'file' : field.type === 'checkbox' ? 'check' : 'text';
-        return { id: field.id, kind, value: kind === 'file' ? [...field.files].map(item => item.name) : kind === 'check' ? field.checked : field.value };
-      });
-    for (const group of Element.prototype.querySelectorAll.call(form, 'fieldset[data-fixture-radio]')) {
-      const selected = [...group.querySelectorAll('input[type=radio]:checked:not(:disabled)')].map(radio => radio.value);
-      controls.push({ id: group.id, kind: 'choice', value: selected });
-    }
+    const controls = snapshot.fields.map(({ id, role, exact: value }) => ({
+      id, kind: { file: 'file', checkbox: 'check', combobox: 'choice', radiogroup: 'choice' }[role] ?? 'text', value,
+    }));
     const complete = HTMLFormElement.prototype.checkValidity.call(form) && !controls.some(control => control.id === 'agreement') && !!file.files[0] &&
       attachment.textContent === 'Accepted: ' + file.files[0].name && !!upload.value &&
       document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination &&
@@ -142,13 +138,16 @@ export function tabActivationScript(endpoint) {
       finalControl:{id:final.id,label:final.textContent,enabled:!final.hidden&&!final.disabled}};
   }
   const stream = new EventSource(endpoint);
+  let reviewedRadioInventory;
   document.querySelector('#continue').addEventListener('click', async () => {
-    const observation=observe(document.querySelector('#submit'));
+    const snapshot=inspectFixtureForm({});
+    const observation=observe(document.querySelector('#submit'), snapshot);
     if (!observation?.complete || !observation.finalControl.enabled) return;
     const recorded=await fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({status:'review',observation,acceptance:upload.value})});
     if (recorded.ok) {
       const {acknowledgment}=await recorded.json();
+      reviewedRadioInventory=snapshot.radioInventory;
       const heading=document.querySelector('#stage');
       heading.dataset.reviewAck=acknowledgment;
       heading.dataset.reviewRecorded='true';
@@ -157,8 +156,10 @@ export function tabActivationScript(endpoint) {
   stream.onmessage = event => {
     const {observation,acceptance,deadline,permit}=JSON.parse(event.data);
     const final=document.querySelector('#submit');
-    const current=observe(final);
+    const snapshot=inspectFixtureForm({});
+    const current=observe(final, snapshot);
     if (!current?.complete || !current.finalControl.enabled || upload.value !== acceptance || Date.now() >= deadline ||
+      snapshot.radioInventory !== reviewedRadioInventory ||
       current.destination !== observation.destination || current.jobIdentity !== observation.jobIdentity ||
       current.finalControl.id !== observation.finalControl.id || current.finalControl.label !== observation.finalControl.label ||
       exact(current.controls) !== exact(observation.controls)) {
