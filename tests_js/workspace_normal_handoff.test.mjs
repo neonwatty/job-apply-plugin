@@ -11,60 +11,7 @@ import { installNormalPackage, normalHarness } from './normal_handoff_store_supp
 import { fictionalFacts, fictionalResume } from './normal_handoff_portal_support.mjs';
 import { portalJournal, verifyPortalRun } from './track_auto_portal_support.mjs';
 
-async function prepareReview(fixture, jobId, setup, initialFill = false, options = {}) {
-  const { cli, file, browser, portal, executable } = fixture;
-  const url = portal.origin + '/jobs/' + jobId;
-  const { job } = await cli('task', 'intake', '--input',
-    await file({ url, role: 'Fictional Systems Engineer', company: 'Fictional Engineering', ats: 'greenhouse' }));
-  const selected = await cli('task', 'select', '--id', jobId, '--expected-revision', String(job.revision), '--owner-confirmed');
-  const { attempt } = await cli('attempt', 'start', '--id', jobId, '--owner', 'Fictional session',
-    '--expected-revision', String(selected.job.revision));
-  assert.equal(attempt.job.id, jobId);
-  options.onAttempt?.(attempt);
-  if (initialFill) {
-    const authority = await cli('store', 'application-authority-status');
-    await cli('store', 'application-authority-set', '--expected-revision', String(authority.revision), '--input',
-      await file({ runId: setup.run.runId, mode: 'autofill_to_review', jobIds: [jobId], sensitiveAnswerRefs: [], durationMinutes: 10 }));
-  }
-  await browser.operate('open', { jobId, url });
-  const initial = await browser.operate('inspect', { jobId });
-  const { decision } = await cli('attempt', 'authority-evaluate', '--input', await file({
-    destinationUrl: url, operations: ['fill_canonical_profile', 'upload_managed_resume', 'navigate_non_final'],
-    answerRefs: [], sensitiveAnswerRefs: [], interrupts: { missingOrUncertainData: false, captcha: false, mfa: false,
-      emailVerification: false, providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false, ambiguity: false, finalAction: false },
-  }));
-  assert.equal(decision.authorized, true);
-  for (const [field, value] of Object.entries(fictionalFacts)) assert.equal((await browser.operate('fill', { jobId, field, value })).verified, true);
-  assert.equal((await browser.operate('upload', { jobId, resumeId: attempt.resume.id, resumeRevision: attempt.resume.revision,
-    path: attempt.resume.path })).accepted, true);
-  const advanced = await browser.operate('continue', { jobId });
-  if (['missing', 'consent'].includes(jobId)) {
-    assert.equal(advanced.atReview, false);
-    assert.equal((await browser.operate('inspect', { jobId })).freshConsent, jobId === 'consent');
-    await assert.rejects(browser.operate('submit', { jobId, jobRevision: String(attempt.job.revision) }), /complete current review/);
-    await cli('attempt', 'handoff', '--status', 'needs_info', '--input', await file({ status: 'active' }));
-    return;
-  }
-  assert.equal(advanced.atReview, true);
-  const current = await browser.operate('inspect', { jobId });
-  const input = await file({ attemptRevision: attempt.job.revision, platformFamily: 'greenhouse', observationRevision: current.observationRevision,
-    complete: true, inventories: [{ controls: initial.controlInventory }, { controls: current.controlInventory }],
-    verifiedStates: current.verifiedStates, finalControlState: current.finalControlState, adapterState: 'accessible',
-    uploadCapability: 'available', validationErrorControlIds: [] });
-  const { stdout } = await exec(process.execPath, [join(executable, '..', 'readiness-packet.mjs'), '--input', input]);
-  const packet = JSON.parse(stdout);
-  assert.equal(packet.readiness.status, 'ready');
-  const handoffPacket = { status: 'review', readinessInput: packet.readinessInput, attemptRevision: attempt.job.revision,
-    ...(portal.existingTab ? { fixtureReviewAck: current.fixtureReviewAck } : {}) };
-  const shouldBind = await options.beforeHandoff?.({ attempt, handoffPacket }) ?? true;
-  const handoff = await cli('attempt', 'handoff', '--status', 'awaiting_review', '--input',
-    await file(handoffPacket));
-  assert.equal(handoff.event, 'handed_off');
-  if (portal.existingTab) assert.equal(handoff.trackReviewBound, shouldBind);
-  const saved = await cli('store', 'job-get', '--id', jobId);
-  assert.equal(saved.status, 'awaiting_review');
-  return String(saved.revision);
-}
+import { prepareReview } from './normal_handoff_review_support.mjs';
 
 test('packaged fictional HTTPS handoff uses the ordinary router and exact Track outcome', { timeout: 150_000 }, async t => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'normal-handoff-test-'));
@@ -291,7 +238,7 @@ test('HTTP handoff requires the exact bound fictional Store, origin and posting'
       const restore = await fixture.browser.changeTestFormAttribute(id, selector, name, value);
       assert.deepEqual(await submit(), { status: 'stopped', reason: 'review_changed' }, id);
       assert.deepEqual(await restore(), { requests: 0, navigations: 0 }, id);
-      assert.deepEqual(fixture.portal.records.get(id), { requests: 0, accepted: null }, id);
+      assert.deepEqual(fixture.portal.records.get(id), { requests: 0, acceptedCount: 0, accepted: null }, id);
       assert.equal((await fixture.cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt', id);
       assert.equal((await fixture.cli('store', 'job-get', '--id', id)).status, 'awaiting_review', id);
       assert.equal((await submit()).status, 'confirmed_submitted', id);

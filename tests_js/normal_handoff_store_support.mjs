@@ -62,7 +62,7 @@ export async function installNormalPackage(directory, { modelTransport = false, 
 }
 
 export async function normalHarness(directory, plugin, jobs,
-  { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '' } = {}) {
+  { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '', greenhouseVariant = {} } = {}) {
   const lease = await resolvePackagedNativeLock(plugin);
   const provider = loadPosixFlockProvider(lease);
   const root = join(directory, 'store'), binding = join(directory, 'normal'), lab = join(directory, 'lab');
@@ -70,7 +70,7 @@ export async function normalHarness(directory, plugin, jobs,
   await mkdir(lab, { mode: 0o700 });
   await initializeJobsFixture(root);
   const tls = loopbackHttp ? null : await fixtureCertificate(binding);
-  const portal = await startNormalPortal(binding, tls, jobs, { existingTab });
+  const portal = await startNormalPortal(binding, tls, jobs, { existingTab, greenhouseVariant });
   const { dev, ino } = await lstat(root, { bigint: true });
   await writeFile(join(binding, 'normal-handoff.json'), JSON.stringify({ version: 2, storeIdentity: `${dev}:${ino}`,
     origin: portal.origin, controlKey: portal.controlKey, certificate: tls?.cert.toString('utf8') ?? null,
@@ -141,10 +141,16 @@ export async function normalHarness(directory, plugin, jobs,
     await Promise.all([settings.waitForResponse(response => response.url().endsWith('/set-track-auto') && response.ok()), control.click()]);
     await control.and(settings.locator(enabled ? ':checked' : ':not(:checked)')).waitFor();
   }
-  async function selectTrack() {
-    const control = settings.getByRole('checkbox', { name: 'Normal Handoff Engineering', exact: true });
+  async function setTrackSelected(name, selected) {
+    const control = settings.getByRole('checkbox', { name, exact: true });
+    if (await control.isChecked() === selected) return;
     await Promise.all([settings.waitForResponse(response => response.url().endsWith('/set-track-auto') && response.ok()), control.click()]);
-    await control.and(settings.locator(':checked')).waitFor();
+    await control.and(settings.locator(selected ? ':checked' : ':not(:checked)')).waitFor();
+  }
+  const selectTrack = () => setTrackSelected('Normal Handoff Engineering', true);
+  async function enableManualApproval() {
+    await settings.getByRole('switch', { name: 'Submit after approval', exact: true }).click();
+    await settings.getByText('Submit after approval is on.', { exact: true }).waitFor();
   }
   async function restart() {
     await settings?.context().close();
@@ -191,6 +197,7 @@ export async function normalHarness(directory, plugin, jobs,
     } catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error; }
     await rm(directory, { recursive: true, force: true });
   }
-  return { browser, cli, env, root, file, portal, seed, launch, launchOwner, restart, setOptIn, selectTrack, toggle, verifyAttention, dispose,
+  return { browser, cli, env, root, file, portal, seed, launch, launchOwner, restart, setOptIn, selectTrack, setTrackSelected,
+    enableManualApproval, toggle, verifyAttention, dispose,
     executable, binding, lab, labRequest, reloadSettings, provider };
 }

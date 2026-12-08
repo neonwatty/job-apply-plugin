@@ -62,7 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        suite: [node-native-unit, node-native-cli, node-native-browser]
+        suite: [node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse]
         include:
           - os: macos-latest
             suite: macos-native-typescript-adapter

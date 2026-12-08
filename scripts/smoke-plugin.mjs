@@ -45,6 +45,7 @@ try {
   await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/required_companion.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
   await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/required_track_auto_companion.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
   await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/workspace_normal_handoff.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
+  await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/workspace_greenhouse_simulator.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
   const marketplace = join(fixture, '.claude-plugin/marketplace.json');
   const manifest = JSON.parse(await readFile(marketplace, 'utf8')); manifest.plugins[0].source = './';
   await writeFile(marketplace, JSON.stringify(manifest));

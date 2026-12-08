@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core/submission-fingerprint.js';
+import { greenhouseQuestions } from './normal_handoff_greenhouse_variant.mjs';
 
 export const exec = promisify(execFile);
 
@@ -20,13 +21,14 @@ function inspectFixtureForm({ review, activation }) {
   const final = document.querySelector('#submit');
   if (!form || !(final instanceof HTMLButtonElement) || final.form !== form
     || (review && (form !== review.form || final !== review.final))) return null;
-  const fields = [...form.querySelectorAll('input:not([type=hidden])')].map(input => ({
+  const fields = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not(:disabled), select:not(:disabled)')].map(input => ({
     id: input.id,
-    role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : 'textbox',
+    role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : input instanceof HTMLSelectElement ? 'combobox' : 'textbox',
     required: input.type === 'file' || input.required,
     verified: input.type === 'file' ? document.querySelector('#attachment').textContent === 'Accepted: ' + input.files[0]?.name && !!document.querySelector('#upload').value
       : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
-    exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked : input.value,
+    exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked
+      : input instanceof HTMLSelectElement ? [...input.selectedOptions].map(option => option.value) : input.value,
   }));
   const observed = { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
     final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
@@ -88,7 +90,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       throw Error('The fictional application does not have a complete current review');
     return {
       complete: true, destination: form.destination, jobIdentity: form.posting, finalControl: form.final,
-      controls: form.fields.map(field => ({ id: field.id, kind: field.role === 'file' ? 'file' : field.role === 'checkbox' ? 'check' : 'text', value: field.exact })),
+      controls: form.fields.map(field => ({ id: field.id, kind: { file: 'file', checkbox: 'check', combobox: 'choice' }[field.role] ?? 'text',
+        value: field.exact })),
     };
   }
 
@@ -108,8 +111,8 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
         || fresh.upload.acceptance !== input.attachment.acceptance
         || fresh.upload.digest !== input.attachment.digest || Date.now() >= deadline) return { status: 'not_sent' };
     } catch { return { status: 'not_sent' }; }
-    const expected = new URLSearchParams(input.observation.controls.filter(field => field.kind === 'text')
-      .map(field => [field.id, field.value]));
+    const expected = new URLSearchParams(input.observation.controls.flatMap(({ id, kind, value }) => kind === 'text'
+      ? [[id, value]] : kind === 'choice' ? value.map(value => [id, value]) : []));
     expected.append('upload', input.attachment.acceptance);
     expected.sort();
     const attempt = { page, url: page.url() + '/submit', permit, sent: false, deadline, body: expected.toString() };
@@ -146,9 +149,11 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     }
     const page = current(jobId);
     if (operation === 'fill') {
-      if (!['name', 'email', 'phone'].includes(args.field) || typeof args.value !== 'string') throw Error('Unsupported fictional control');
+      if ((!['name', 'email', 'phone'].includes(args.field) && !Object.hasOwn(greenhouseQuestions, args.field))
+        || typeof args.value !== 'string') throw Error('Unsupported fictional control');
       const field = page.locator('#' + args.field);
-      await field.fill(args.value);
+      if (args.field === 'work-mode') await field.selectOption(args.value);
+      else await field.fill(args.value);
       return { verified: await field.inputValue() === args.value };
     }
     if (operation === 'upload') {
@@ -164,7 +169,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       return { accepted: Boolean(id) };
     }
     if (operation === 'continue') {
-      await page.getByRole('button', { name: 'Review application', exact: true }).click();
+      await page.locator('#continue').click();
       const atReview = await page.locator('#stage').textContent() === 'Review application';
       if (atReview && portal.existingTab) await page.locator('#stage[data-review-recorded=true]').waitFor();
       if (atReview && !portal.existingTab) {
@@ -215,23 +220,29 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     await page.goto(url);
     return page;
   }
-  async function manualSelection(jobId, jobRevision, file) {
+  async function manualReview(jobId, jobRevision, file) {
     const observed = await observation(jobId);
-    const exact = { jobId, jobRevision, observation: draft(observed) };
-    const { reviewFingerprint } = await cli('submission', 'fingerprint', '--input', await file(exact));
-    return { jobId, jobRevision, reviewFingerprint };
+    const review = draft(observed);
+    const { reviewFingerprint } = await cli('submission', 'fingerprint', '--input', await file({ jobId, jobRevision, observation: review }));
+    return { item: { jobId, jobRevision, reviewFingerprint }, review, upload: observed.upload };
+  }
+  async function manualSelection(jobId, jobRevision, file) {
+    return (await manualReview(jobId, jobRevision, file)).item;
+  }
+  async function submitApprovedManual(jobId, jobRevision, approvalId, file) {
+    const { item, review, upload } = await manualReview(jobId, jobRevision, file);
+    const claimed = await cli('submission', 'claim', '--approval', approvalId, '--input', await file(item));
+    const result = await portal.dispatch({ jobId, attempt: claimed.claimId, deadline: Date.parse(claimed.useBefore),
+      observation: review, attachment: upload });
+    return cli('submission', 'outcome', '--input', await file({ jobId, claimId: claimed.claimId,
+      status: result.status === 'confirmed' ? 'confirmed' : 'uncertain', confirmation: result.confirmation ?? null }));
   }
   async function submitManual(jobId, jobRevision, file) {
     const item = await manualSelection(jobId, jobRevision, file);
     const input = await file({ jobs: [item] });
     const preview = await cli('submission', 'preview', '--input', input);
     const approved = await cli('submission', 'approve', '--preview', preview.previewId, '--input', input, '--owner-confirmed');
-    const claimed = await cli('submission', 'claim', '--approval', approved.approvalId, '--input', await file(item));
-    const observed = await observation(jobId);
-    const result = await portal.dispatch({ jobId, attempt: claimed.claimId, deadline: Date.parse(claimed.useBefore),
-      observation: draft(observed), attachment: observed.upload });
-    return cli('submission', 'outcome', '--input', await file({ jobId, claimId: claimed.claimId,
-      status: result.status === 'confirmed' ? 'confirmed' : 'uncertain', confirmation: result.confirmation ?? null }));
+    return submitApprovedManual(jobId, jobRevision, approved.approvalId, file);
   }
   async function deferTestUpload(jobId) {
     const page = current(jobId);
@@ -274,7 +285,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       return { requests, navigations };
     };
   }
-  return { operate, actions, settingsPage, manualSelection, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
+  return { operate, actions, settingsPage, manualSelection, submitApprovedManual, submitManual, setBeforeActivation: operation => { beforeActivation = operation; },
     setAfterReviewCheck: operation => { afterReviewCheck = operation; },
     testReview: jobId => structuredClone(reviews.get(jobId)),
     deferTestUpload, changeTestFormAttribute,
