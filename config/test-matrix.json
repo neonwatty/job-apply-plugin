@@ -1534,6 +1534,7 @@
     {
       "id": "release-package",
       "kind": "command",
+      "timeoutMs": 1380000,
       "command": [
         "node",
         "scripts/smoke-plugin.mjs"

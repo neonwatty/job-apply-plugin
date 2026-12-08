@@ -13,9 +13,9 @@ import { packagedTitleDiscoveryJourney } from '../tests_js/workspace_title_disco
 const execute = promisify(execFile);
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const temporary = await realpath(await mkdtemp(join(tmpdir(), 'job-apply-native-package-')));
-async function run(command, args, environment = {}, quiet = false) {
+async function run(command, args, environment = {}, quiet = false, timeout = 240_000) {
   const result = await execute(command, args, { cwd: root, env: { ...process.env, ...environment },
-    timeout: 240_000, maxBuffer: 4 * 1024 * 1024 });
+    timeout, maxBuffer: 4 * 1024 * 1024 });
   if (result.stdout && !quiet) process.stdout.write(result.stdout);
   return result.stdout;
 }
@@ -42,10 +42,19 @@ try {
   await copyCritical(fixture, prior);
   await run('codex', ['plugin', 'add', 'job-apply@neonwatty-plugins', '--json'], { CODEX_HOME: upgradeHome });
   await installedCodex(upgradeHome, JSON.parse(await run('codex', ['plugin', 'list', '--json'], { CODEX_HOME: upgradeHome })), fixture);
-  await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/required_companion.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
-  await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/required_track_auto_companion.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
-  await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/workspace_normal_handoff.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
-  await run(process.execPath, ['--test', '--test-concurrency=1', 'tests_js/workspace_greenhouse_simulator.test.mjs'], { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot });
+  const installedEnvironment = { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot };
+  // Bound each packaged browser file separately. Its scenario timeouts remain active
+  // and should have time to report and clean up before the parent kills the process.
+  const packagedBrowserTimeout = 480_000;
+  for (const test of [
+    'tests_js/required_companion.test.mjs',
+    'tests_js/required_track_auto_companion.test.mjs',
+    'tests_js/workspace_normal_handoff.test.mjs',
+    'tests_js/workspace_greenhouse_simulator.test.mjs',
+  ]) {
+    console.log(`Running installed browser test ${test}`);
+    await run(process.execPath, ['--test', '--test-concurrency=1', test], installedEnvironment, false, packagedBrowserTimeout);
+  }
   const marketplace = join(fixture, '.claude-plugin/marketplace.json');
   const manifest = JSON.parse(await readFile(marketplace, 'utf8')); manifest.plugins[0].source = './';
   await writeFile(marketplace, JSON.stringify(manifest));
