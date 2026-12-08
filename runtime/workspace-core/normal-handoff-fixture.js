@@ -7,6 +7,9 @@ import { requireIsolatedPath, requirePrivateDirectory } from '../qa-replay/submi
 import { nativeFixtureMarker, nativeFixtureMarkerName } from '../store/native-store-layout.js';
 import { openPrivateStoreFile } from '../store/private-store-entry.js';
 import { JobsError } from '../contracts/workspace/values.js';
+export function matchesNormalHandoffPosting(fixture, jobId, url, ats) {
+    return ats === fixture.platformFamily && url === fixture.origin + '/jobs/' + jobId;
+}
 async function readPrivate(path, maximum) {
     const file = await openPrivateStoreFile(path, constants.O_RDONLY, 'the fictional handoff binding is unavailable');
     try {
@@ -36,12 +39,14 @@ export async function loadNormalHandoffFixture(root) {
     const tls = validOrigin && binding.origin.startsWith('https:');
     const validCertificate = tls ? typeof binding.certificate === 'string' && binding.certificate.startsWith('-----BEGIN CERTIFICATE-----')
         : binding?.certificate === null;
-    if (!validOrigin || binding.version !== 2 || binding.storeIdentity !== `${dev}:${ino}` || Object.keys(binding).length !== 6
+    const platformFamily = binding?.version === 2 && !Object.hasOwn(binding, 'platformFamily') && Object.keys(binding).length === 6
+        ? 'greenhouse' : binding?.version === 3 && binding.platformFamily === 'lever' && Object.keys(binding).length === 7 ? 'lever' : null;
+    if (!validOrigin || !platformFamily || binding.storeIdentity !== `${dev}:${ino}`
         || typeof binding.controlKey !== 'string' || !/^[a-f0-9]{64}$/.test(binding.controlKey)
         || binding.browser !== (tls ? 'isolated' : 'retained')
         || !validCertificate)
         throw new JobsError('the fictional handoff binding is invalid');
-    return { origin: binding.origin, browser: binding.browser, request: (action, input) => new Promise((resolve, reject) => {
+    return { origin: binding.origin, browser: binding.browser, platformFamily, request: (action, input) => new Promise((resolve, reject) => {
             const body = JSON.stringify(input);
             const request = tls ? httpsRequest : httpRequest;
             const connection = request(binding.origin + '/__normal/' + action, {

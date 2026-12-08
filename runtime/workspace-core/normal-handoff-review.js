@@ -1,4 +1,5 @@
 import { get, int, object, string } from '../contracts/workspace/values.js';
+import { matchesNormalHandoffPosting } from './normal-handoff-fixture.js';
 import { normalHandoffTrackPolicyKey, normalTrackPolicy } from './normal-handoff-track-policy.js';
 export class NormalHandoffReview {
     fixture;
@@ -30,7 +31,8 @@ export class NormalHandoffReview {
                 return false;
             const job = object(raw, 'job');
             if (String(int(get(job, 'revision'))) !== review.jobRevision || string(get(job, 'status')) !== 'awaiting_review'
-                || string(get(job, 'url')) !== review.origin + '/jobs/' + review.jobId || get(job, 'deletedAt') !== null)
+                || review.origin !== this.fixture.origin || get(job, 'deletedAt') !== null
+                || !matchesNormalHandoffPosting(this.fixture, review.jobId, string(get(job, 'url')), string(get(job, 'ats'))))
                 return false;
             const session = tx.sessions.find(entry => string(get(entry, 'applicationId')) === review.jobId);
             const readiness = session && get(session, 'readiness');

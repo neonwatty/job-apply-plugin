@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core/submission-fingerprint.js';
 import { greenhouseQuestions } from './normal_handoff_greenhouse_variant.mjs';
+import { leverExpected } from './normal_handoff_lever_variant.mjs';
 
 export const exec = promisify(execFile);
 
@@ -21,7 +22,7 @@ function inspectFixtureForm({ review, activation }) {
   const final = document.querySelector('#submit');
   if (!form || !(final instanceof HTMLButtonElement) || final.form !== form
     || (review && (form !== review.form || final !== review.final))) return null;
-  const fields = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not(:disabled), select:not(:disabled)')].map(input => ({
+  const fields = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not([type=radio]):not(:disabled), select:not(:disabled)')].map(input => ({
     id: input.id,
     role: input.type === 'file' ? 'file' : input.type === 'checkbox' ? 'checkbox' : input instanceof HTMLSelectElement ? 'combobox' : 'textbox',
     required: input.type === 'file' || input.required,
@@ -30,6 +31,12 @@ function inspectFixtureForm({ review, activation }) {
     exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked
       : input instanceof HTMLSelectElement ? [...input.selectedOptions].map(option => option.value) : input.value,
   }));
+  for (const group of Element.prototype.querySelectorAll.call(form, 'fieldset[data-fixture-radio]')) {
+    const radios = [...group.querySelectorAll('input[type=radio]:not(:disabled)')];
+    const selected = radios.filter(radio => radio.checked).map(radio => radio.value);
+    fields.push({ id: group.id, role: 'radiogroup', required: radios.some(radio => radio.required),
+      verified: selected.length === 1 && radios.every(radio => radio.validity.valid), exact: selected });
+  }
   const observed = { fields, posting: document.querySelector('#posting').textContent, stage: document.querySelector('#stage').textContent,
     final: { id: final.id, label: final.textContent, enabled: !final.hidden && !final.disabled },
     destination: location.href, action: final.hasAttribute('formaction') ? final.formAction : form.action,
@@ -90,7 +97,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       throw Error('The fictional application does not have a complete current review');
     return {
       complete: true, destination: form.destination, jobIdentity: form.posting, finalControl: form.final,
-      controls: form.fields.map(field => ({ id: field.id, kind: { file: 'file', checkbox: 'check', combobox: 'choice' }[field.role] ?? 'text',
+      controls: form.fields.map(field => ({ id: field.id, kind: { file: 'file', checkbox: 'check', combobox: 'choice', radiogroup: 'choice' }[field.role] ?? 'text',
         value: field.exact })),
     };
   }
@@ -149,10 +156,17 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     }
     const page = current(jobId);
     if (operation === 'fill') {
-      if ((!['name', 'email', 'phone'].includes(args.field) && !Object.hasOwn(greenhouseQuestions, args.field))
-        || typeof args.value !== 'string') throw Error('Unsupported fictional control');
-      const field = page.locator('#' + args.field);
-      if (args.field === 'work-mode') await field.selectOption(args.value);
+      const allowed = portal.platformFamily === 'lever' ? Object.hasOwn(leverExpected, args.field)
+        : ['name', 'email', 'phone'].includes(args.field) || Object.hasOwn(greenhouseQuestions, args.field);
+      if (!allowed || typeof args.value !== 'string') throw Error('Unsupported fictional control');
+      const field = page.locator(`[id=${JSON.stringify(args.field)}]`);
+      const kind = await field.evaluate(control => control.tagName);
+      if (kind === 'FIELDSET') {
+        const choice = field.getByRole('radio', { name: args.value, exact: true });
+        await choice.check();
+        return { verified: await choice.isChecked() };
+      }
+      if (kind === 'SELECT') await field.selectOption(args.value);
       else await field.fill(args.value);
       return { verified: await field.inputValue() === args.value };
     }

@@ -16,6 +16,7 @@ import { isolatedCompanionRoot } from './workspace_next_browser_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { exec, startNormalBrowser } from './normal_handoff_browser_support.mjs';
 import { fictionalFacts, fictionalResume, fixtureCertificate, startNormalPortal } from './normal_handoff_portal_support.mjs';
+import { leverFacts, leverResume } from './normal_handoff_lever_variant.mjs';
 
 const source = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const nativeEnv = { ...process.env };
@@ -62,7 +63,7 @@ export async function installNormalPackage(directory, { modelTransport = false, 
 }
 
 export async function normalHarness(directory, plugin, jobs,
-  { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '', greenhouseVariant = {} } = {}) {
+  { headed = false, loopbackHttp = false, existingTab = false, browserless = false, labFault = '', greenhouseVariant = {}, platformFamily = 'greenhouse' } = {}) {
   const lease = await resolvePackagedNativeLock(plugin);
   const provider = loadPosixFlockProvider(lease);
   const root = join(directory, 'store'), binding = join(directory, 'normal'), lab = join(directory, 'lab');
@@ -70,11 +71,12 @@ export async function normalHarness(directory, plugin, jobs,
   await mkdir(lab, { mode: 0o700 });
   await initializeJobsFixture(root);
   const tls = loopbackHttp ? null : await fixtureCertificate(binding);
-  const portal = await startNormalPortal(binding, tls, jobs, { existingTab, greenhouseVariant });
+  const portal = await startNormalPortal(binding, tls, jobs, { existingTab, greenhouseVariant, platformFamily });
+  const lever = platformFamily === 'lever';
   const { dev, ino } = await lstat(root, { bigint: true });
-  await writeFile(join(binding, 'normal-handoff.json'), JSON.stringify({ version: 2, storeIdentity: `${dev}:${ino}`,
+  await writeFile(join(binding, 'normal-handoff.json'), JSON.stringify({ version: lever ? 3 : 2, storeIdentity: `${dev}:${ino}`,
     origin: portal.origin, controlKey: portal.controlKey, certificate: tls?.cert.toString('utf8') ?? null,
-    browser: existingTab ? 'retained' : 'isolated' }), { mode: 0o600 });
+    browser: existingTab ? 'retained' : 'isolated', ...(lever ? { platformFamily } : {}) }), { mode: 0o600 });
   const executable = join(plugin, 'apps/companion/command.mjs');
   const env = { ...nativeEnv, JOB_APPLY_NORMAL_HANDOFF_FIXTURE: binding, JOB_APPLY_STORE_DIR: root };
   const cli = async (surface, ...args) => JSON.parse((await exec(process.execPath, [executable, surface, '--root', root, ...args],
@@ -162,17 +164,17 @@ export async function normalHarness(directory, plugin, jobs,
     await settings.getByRole('button', { name: /Fictional Engineering Fictional Systems Engineer Verify submission status/ }).waitFor();
   }
   async function seed(assign) {
-    const resumePath = join(directory, 'fictional-resume.txt');
-    await writeFile(resumePath, fictionalResume, { mode: 0o600 });
+    const resumePath = join(directory, lever ? 'synthetic-resume.pdf' : 'fictional-resume.txt');
+    await writeFile(resumePath, lever ? leverResume : fictionalResume, { mode: 0o600 });
     const resume = await cli('store', 'resume-import', '--path', resumePath, '--input', await file({ id: 'normal-resume', label: 'Fictional résumé' }));
     const draft = await cli('store', 'resume-facts-draft', '--resume-id', resume.id,
-      '--expected-resume-revision', String(resume.revision), '--input', await file(fictionalFacts));
+      '--expected-resume-revision', String(resume.revision), '--input', await file(lever ? leverFacts : fictionalFacts));
     const facts = await cli('store', 'resume-facts-confirm', '--resume-id', resume.id,
       '--expected-fact-revision', String(draft.revision), '--expected-content-revision', draft.contentRevision);
     const track = await cli('store', 'track-create', '--input', await file({ name: 'Normal Handoff Engineering' }));
     for (const id of jobs) {
       await cli('store', 'job-create', '--input', await file({ id, url: portal.origin + '/jobs/' + id,
-        role: 'Fictional Systems Engineer', company: 'Fictional Engineering', ats: 'greenhouse' }));
+        role: 'Fictional Systems Engineer', company: 'Fictional Engineering', ats: platformFamily }));
     }
     // Fixture-only seeding of membership. Ordinary intake, selection, and attempt are public-router calls.
     await repo.claimTransaction(async tx => {

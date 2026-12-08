@@ -124,12 +124,16 @@ export function tabActivationScript(endpoint) {
     const destination = location.href + '/submit';
     const action = final.hasAttribute('formaction') ? final.formAction : form.action;
     const method = final.hasAttribute('formmethod') ? final.formMethod : form.method;
-    const controls = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not(:disabled), select:not(:disabled)')]
+    const controls = [...Element.prototype.querySelectorAll.call(form, 'input:not([type=hidden]):not([type=radio]):not(:disabled), select:not(:disabled)')]
       .map(field => {
         if (field instanceof HTMLSelectElement) return { id: field.id, kind: 'choice', value: [...field.selectedOptions].map(option => option.value) };
         const kind = field.type === 'file' ? 'file' : field.type === 'checkbox' ? 'check' : 'text';
         return { id: field.id, kind, value: kind === 'file' ? [...field.files].map(item => item.name) : kind === 'check' ? field.checked : field.value };
       });
+    for (const group of Element.prototype.querySelectorAll.call(form, 'fieldset[data-fixture-radio]')) {
+      const selected = [...group.querySelectorAll('input[type=radio]:checked:not(:disabled)')].map(radio => radio.value);
+      controls.push({ id: group.id, kind: 'choice', value: selected });
+    }
     const complete = HTMLFormElement.prototype.checkValidity.call(form) && !controls.some(control => control.id === 'agreement') && !!file.files[0] &&
       attachment.textContent === 'Accepted: ' + file.files[0].name && !!upload.value &&
       document.querySelector('#stage').textContent === 'Review application' && form.action === destination && action === destination &&

@@ -51,6 +51,7 @@ try {
     'tests_js/required_track_auto_companion.test.mjs',
     'tests_js/workspace_normal_handoff.test.mjs',
     'tests_js/workspace_greenhouse_simulator.test.mjs',
+    'tests_js/workspace_lever_simulator.test.mjs',
   ]) {
     console.log(`Running installed browser test ${test}`);
     await run(process.execPath, ['--test', '--test-concurrency=1', test], installedEnvironment, false, packagedBrowserTimeout);

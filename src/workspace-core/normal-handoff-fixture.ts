@@ -11,8 +11,13 @@ import { JobsError } from '../contracts/workspace/values.js';
 export type NormalHandoffFixture = {
   origin: string;
   browser: 'retained' | 'isolated';
+  platformFamily: 'greenhouse' | 'lever';
   request(action: 'activate' | 'verify' | 'review' | 'begin-review' | 'bind-review', input: Record<string, unknown>): Promise<unknown>;
 };
+
+export function matchesNormalHandoffPosting(fixture: NormalHandoffFixture, jobId: string, url: string | null, ats: string | null) {
+  return ats === fixture.platformFamily && url === fixture.origin + '/jobs/' + jobId;
+}
 
 async function readPrivate(path: string, maximum: number) {
   const file = await openPrivateStoreFile(path, constants.O_RDONLY, 'the fictional handoff binding is unavailable');
@@ -35,20 +40,22 @@ export async function loadNormalHandoffFixture(root: string): Promise<NormalHand
   const { dev, ino } = await lstat(root, { bigint: true });
   const binding = JSON.parse(await readPrivate(join(fixture, 'normal-handoff.json'), 8192)) as {
     version: number; storeIdentity: string; origin: string; controlKey: string; certificate: string | null;
-    browser: NormalHandoffFixture['browser'];
+    browser: NormalHandoffFixture['browser']; platformFamily?: NormalHandoffFixture['platformFamily'];
   };
   const validOrigin = typeof binding?.origin === 'string' && /^https?:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(binding.origin)
     && Number(binding.origin.split(':').at(-1)) <= 65535;
   const tls = validOrigin && binding.origin.startsWith('https:');
   const validCertificate = tls ? typeof binding.certificate === 'string' && binding.certificate.startsWith('-----BEGIN CERTIFICATE-----')
     : binding?.certificate === null;
-  if (!validOrigin || binding.version !== 2 || binding.storeIdentity !== `${dev}:${ino}` || Object.keys(binding).length !== 6
+  const platformFamily = binding?.version === 2 && !Object.hasOwn(binding, 'platformFamily') && Object.keys(binding).length === 6
+    ? 'greenhouse' : binding?.version === 3 && binding.platformFamily === 'lever' && Object.keys(binding).length === 7 ? 'lever' : null;
+  if (!validOrigin || !platformFamily || binding.storeIdentity !== `${dev}:${ino}`
     || typeof binding.controlKey !== 'string' || !/^[a-f0-9]{64}$/.test(binding.controlKey)
     || binding.browser !== (tls ? 'isolated' : 'retained')
     || !validCertificate)
     throw new JobsError('the fictional handoff binding is invalid');
 
-  return { origin: binding.origin, browser: binding.browser, request: (action, input) => new Promise((resolve, reject) => {
+  return { origin: binding.origin, browser: binding.browser, platformFamily, request: (action, input) => new Promise((resolve, reject) => {
     const body = JSON.stringify(input);
     const request = tls ? httpsRequest : httpRequest;
     const connection = request(binding.origin + '/__normal/' + action, {

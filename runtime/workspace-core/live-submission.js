@@ -5,6 +5,7 @@ import { liveSubmissionEnabled } from '../contracts/workspace/submission-prefere
 import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { canonicalFixtureSubmissionObservation, canonicalSubmissionObservation, isSubmissionFingerprint, matchesSubmissionFingerprint, privateSubmissionFingerprint } from './submission-fingerprint.js';
+import { matchesNormalHandoffPosting } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
 import { hasUnresolvedFixtureAutoSend, liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
@@ -203,7 +204,7 @@ export class LiveSubmissionService {
             : fields(packet.attachment, ['resumeId', 'resumeRevision', 'digest', 'acceptance']);
         const result = await this.repository.claimTransaction(async (tx) => {
             const job = requireAgentSubmittableReview(tx, { jobId, jobRevision });
-            check(string(get(job, 'url')) === posting && string(get(job, 'ats')) === 'greenhouse', 'the fictional job does not match the portal');
+            check(matchesNormalHandoffPosting(fixture, jobId, string(get(job, 'url')), string(get(job, 'ats'))), 'the fictional job does not match the portal');
             const policy = await normalTrackPolicy(this.ledger);
             requireNormalTrack(policy, tx.jobs, job);
             const key = liveSubmissionJobKey(jobId);
