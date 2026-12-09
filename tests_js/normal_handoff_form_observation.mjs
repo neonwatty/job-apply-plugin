@@ -12,6 +12,7 @@ export function inspectFixtureForm({ review, activation }) {
       : input.type === 'checkbox' ? input.checked : input.value.trim().length > 0 && input.validity.valid,
     exact: input.type === 'file' ? [...input.files].map(file => file.name) : input.type === 'checkbox' ? input.checked
       : input instanceof HTMLSelectElement ? [...input.selectedOptions].map(option => option.value) : input.value,
+    visuallyMasked: input.type === 'tel' && getComputedStyle(input).color === 'rgba(0, 0, 0, 0)',
   }));
   const elements = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get.call(form);
   const radioGroups = new Map();

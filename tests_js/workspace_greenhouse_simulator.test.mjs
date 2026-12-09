@@ -9,7 +9,7 @@ import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { liveSubmissionJobKey } from '../runtime/workspace-core/live-submission.js';
 import { greenhouseAnswerKey, greenhouseAnswers, seedGreenhouseAnswers } from './normal_handoff_greenhouse_variant.mjs';
 import { fictionalFacts, fictionalResume } from './normal_handoff_portal_support.mjs';
-import { prepareReview } from './normal_handoff_review_support.mjs';
+import { assertCarriedFieldStates, prepareReview } from './normal_handoff_review_support.mjs';
 import { installNormalPackage, normalHarness } from './normal_handoff_store_support.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -19,6 +19,55 @@ const variant = Object.freeze({
 });
 const primaryTrack = 'Normal Handoff Engineering';
 const controlTrack = 'Empty Simulator Track';
+
+test('per-field observations stop when carried values change or disappear', () => {
+  const carried = new Map([['contact.phone', 'phone-proof'], ['resume.file', 'resume-proof']]);
+  assert.throws(() => assertCarriedFieldStates(carried, [
+    { id: 'contact.phone', fingerprint: 'changed-phone-proof' }, { id: 'resume.file', fingerprint: 'resume-proof' },
+  ]), /carried field state changed/);
+  assert.throws(() => assertCarriedFieldStates(carried, [{ id: 'contact.phone', fingerprint: 'phone-proof' }]),
+    /carried field state disappeared/);
+  const optional = new Map([['contact.optional', 'blank-and-unverified']]);
+  assert.throws(() => assertCarriedFieldStates(optional, [{ id: 'contact.optional', fingerprint: 'now-verified' }]),
+    /carried field state changed/);
+  assert.throws(() => assertCarriedFieldStates(optional, []), /carried field state disappeared/);
+});
+
+test('a previously verified field changed, cleared, or removed before Review never reaches the send path', { timeout: 120_000 }, async t => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'greenhouse-progressive-state-'));
+  let fixture;
+  try {
+    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
+    const ids = ['changed-earlier', 'cleared-earlier', 'removed-earlier', 'changed-before-first-fill'];
+    fixture = await normalHarness(directory, plugin, ids, { greenhouseVariant: Object.fromEntries(ids.map(id => [id, 'remote'])) });
+    const setup = await fixture.seed(ids);
+    await seedGreenhouseAnswers(fixture);
+    await fixture.launch();
+    for (const [id, action, expected] of [
+      [ids[0], 'change', /carried field state changed: name/],
+      [ids[1], 'clear', /carried field state changed: name/],
+      [ids[2], 'remove', /carried field state disappeared: name/],
+    ]) {
+      await assert.rejects(prepareReview(fixture, id, setup, true, {
+        afterFieldRecorded: async (field, browser, jobId) => {
+          if (field === 'phone') await browser.operate('fixture-mutate', { jobId, field: 'name', action });
+        },
+      }), expected);
+      assert.deepEqual(fixture.portal.records.get(id), { requests: 0, acceptedCount: 0, accepted: null }, id);
+      assert.equal((await fixture.cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt');
+      await fixture.cli('attempt', 'handoff', '--status', 'needs_info', '--input', await fixture.file({ status: 'active' }));
+    }
+    await assert.rejects(prepareReview(fixture, ids[3], setup, true, {
+      beforeFirstField: (browser, jobId) => browser.operate('fixture-mutate', { jobId, field: 'email', action: 'change' }),
+    }), /carried field state changed: email/);
+    assert.deepEqual(fixture.portal.records.get(ids[3]), { requests: 0, acceptedCount: 0, accepted: null });
+    assert.equal((await fixture.cli('submission', 'inspect', '--id', ids[3])).status, 'no_agent_attempt');
+    t.diagnostic(JSON.stringify({ earlierFieldMutations: { changed: 0, cleared: 0, removed: 0, changedBeforeFirstFill: 0 }, submissions: 0, attemptClaims: 0 }));
+  } finally {
+    if (fixture) await fixture.dispose();
+    else await rm(directory, { recursive: true, force: true });
+  }
+});
 
 async function approve({ browser, cli, file }, id, revision) {
   const item = await browser.manualSelection(id, revision, file);
@@ -49,7 +98,11 @@ test('the multistep fictional Greenhouse simulator exercises both installed appr
     async function review(id, initialFill = false, checkRequired = false) {
       const mode = variant[id];
       const answers = Object.keys(greenhouseAnswers[mode]).map(field => [field, greenhouseAnswerKey(mode, field)]);
-      const revision = await prepareReview(fixture, id, setup, initialFill, { answers, checkRequired });
+      const revision = await prepareReview(fixture, id, setup, initialFill, {
+        answers, checkRequired,
+        onInitialForm: form => assert.deepEqual(form.visualMaskIds, ['phone']),
+      });
+      assert.deepEqual((await browser.operate('inspect', { jobId: id })).visualMaskIds, []);
       revisions.set(id, revision);
     }
     const journal = async id => (JSON.parse(await readFile(portal.journal, 'utf8')))[id];

@@ -132,6 +132,14 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
       return { status: 'opened', accountRequired: false };
     }
     const page = current(jobId);
+    if (operation === 'fixture-mutate') {
+      if (!['name', 'email', 'phone', 'office'].includes(args.field) || !['change', 'clear', 'remove'].includes(args.action))
+        throw Error('Unsupported fictional form mutation');
+      const field = page.locator(`[id=${JSON.stringify(args.field)}]`);
+      if (args.action === 'remove') await field.evaluate(control => control.remove());
+      else await field.fill(args.action === 'clear' ? '' : 'Changed fictional value');
+      return { mutated: true };
+    }
     if (operation === 'fill') {
       const allowed = portal.platformFamily === 'lever' ? Object.hasOwn(leverExpected, args.field)
         : ['name', 'email', 'phone'].includes(args.field) || Object.hasOwn(greenhouseQuestions, args.field);
@@ -184,6 +192,10 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
         }
       }
       return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
+        visualMaskIds: form.fields.filter(field => field.visuallyMasked).map(field => field.id),
+        observedStateFingerprints: form.fields.map(field => ({
+          id: field.id, fingerprint: createHash('sha256').update(JSON.stringify([field.role, field.required, field.verified, field.exact])).digest('hex'),
+        })),
         verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
           id: field.id, state: field.role === 'file' ? 'accepted' : 'complete',
         })), observationRevision: revision, finalControlState: form.final.enabled ? 'available' : 'unknown',
