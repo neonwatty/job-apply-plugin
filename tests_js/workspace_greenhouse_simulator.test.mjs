@@ -38,7 +38,7 @@ test('a previously verified field changed, cleared, or removed before Review nev
   let fixture;
   try {
     const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
-    const ids = ['changed-earlier', 'cleared-earlier', 'removed-earlier'];
+    const ids = ['changed-earlier', 'cleared-earlier', 'removed-earlier', 'changed-before-first-fill'];
     fixture = await normalHarness(directory, plugin, ids, { greenhouseVariant: Object.fromEntries(ids.map(id => [id, 'remote'])) });
     const setup = await fixture.seed(ids);
     await seedGreenhouseAnswers(fixture);
@@ -57,7 +57,12 @@ test('a previously verified field changed, cleared, or removed before Review nev
       assert.equal((await fixture.cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt');
       await fixture.cli('attempt', 'handoff', '--status', 'needs_info', '--input', await fixture.file({ status: 'active' }));
     }
-    t.diagnostic(JSON.stringify({ earlierFieldMutations: { changed: 0, cleared: 0, removed: 0 }, submissions: 0, attemptClaims: 0 }));
+    await assert.rejects(prepareReview(fixture, ids[3], setup, true, {
+      beforeFirstField: (browser, jobId) => browser.operate('fixture-mutate', { jobId, field: 'email', action: 'change' }),
+    }), /carried field state changed: email/);
+    assert.deepEqual(fixture.portal.records.get(ids[3]), { requests: 0, acceptedCount: 0, accepted: null });
+    assert.equal((await fixture.cli('submission', 'inspect', '--id', ids[3])).status, 'no_agent_attempt');
+    t.diagnostic(JSON.stringify({ earlierFieldMutations: { changed: 0, cleared: 0, removed: 0, changedBeforeFirstFill: 0 }, submissions: 0, attemptClaims: 0 }));
   } finally {
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });

@@ -29,7 +29,7 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
   await browser.operate('open', { jobId, url });
   const initial = await browser.operate('inspect', { jobId });
   if (options.onInitialForm) options.onInitialForm(initial);
-  const carriedState = new Map();
+  const carriedState = new Map(initial.observedStateFingerprints.map(state => [state.id, state.fingerprint]));
   async function recordCurrentState(allowedChangedIds = []) {
     const observation = await browser.operate('inspect', { jobId });
     const current = new Map(observation.observedStateFingerprints.map(state => [state.id, state.fingerprint]));
@@ -52,6 +52,7 @@ export async function prepareReview(fixture, jobId, setup, initialFill = false, 
   const facts = await cli('store', 'resume-facts-get', '--resume-id', attempt.resume.id);
   assert.equal(facts.state, 'confirmed');
   assert.equal(facts.current, true);
+  await options.beforeFirstField?.(browser, jobId);
   const contactFields = options.contactFields ?? ['name', 'email', 'phone'].map(field => [field, field]);
   for (const [field, fact] of contactFields) {
     assert.equal((await browser.operate('fill', { jobId, field, value: facts.facts[fact] })).verified, true);
