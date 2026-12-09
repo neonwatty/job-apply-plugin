@@ -184,6 +184,10 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
         }
       }
       return { destination: form.destination, stage: form.stage, controlInventory: form.fields.map(({ id, role, required }) => ({ id, role, required })),
+        visualMaskIds: form.fields.filter(field => field.visuallyMasked).map(field => field.id),
+        observedStateFingerprints: form.fields.filter(field => field.verified).map(field => ({
+          id: field.id, fingerprint: createHash('sha256').update(JSON.stringify(field.exact)).digest('hex'),
+        })),
         verifiedStates: form.fields.filter(field => field.verified && (field.role !== 'file' || observed.upload)).map(field => ({
           id: field.id, state: field.role === 'file' ? 'accepted' : 'complete',
         })), observationRevision: revision, finalControlState: form.final.enabled ? 'available' : 'unknown',

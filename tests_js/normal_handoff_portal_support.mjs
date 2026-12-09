@@ -47,8 +47,11 @@ ${lever ? leverPostingDetails : ''}
   <button id="continue" type="button">${multistep ? 'Continue to role questions' : 'Review application'}</button>
   <button id="submit" type="submit" hidden>${lever ? 'Submit my application' : 'Submit application'}</button>
 </form>
+<style>#phone { color: transparent; text-shadow: 0 0 8px #222; }</style>
 <script>
   const form=document.querySelector('form'), file=document.querySelector('#resume');
+  document.querySelector('#phone')?.style.setProperty('color', 'transparent');
+  document.querySelector('#phone')?.style.setProperty('text-shadow', '0 0 8px #222');
   const attachment=document.querySelector('#attachment'), upload=document.querySelector('#upload');
   ${greenhouseStepScript}
   file.addEventListener('change', async () => {
@@ -65,6 +68,8 @@ ${lever ? leverPostingDetails : ''}
     if (!form.reportValidity() || !upload.value) return;
     if (advanceToQuestions()) return;
     document.querySelector('#contact').hidden=false;
+    document.querySelector('#phone')?.style.setProperty('color', '');
+    document.querySelector('#phone')?.style.setProperty('text-shadow', '');
     document.querySelector('#stage').textContent='Review application';
     document.querySelector('#continue').hidden=true; document.querySelector('#submit').hidden=false;
   });

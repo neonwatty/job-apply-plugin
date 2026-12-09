@@ -9,7 +9,7 @@ import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { liveSubmissionJobKey } from '../runtime/workspace-core/live-submission.js';
 import { greenhouseAnswerKey, greenhouseAnswers, seedGreenhouseAnswers } from './normal_handoff_greenhouse_variant.mjs';
 import { fictionalFacts, fictionalResume } from './normal_handoff_portal_support.mjs';
-import { prepareReview } from './normal_handoff_review_support.mjs';
+import { assertCarriedFieldStates, prepareReview } from './normal_handoff_review_support.mjs';
 import { installNormalPackage, normalHarness } from './normal_handoff_store_support.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -19,6 +19,15 @@ const variant = Object.freeze({
 });
 const primaryTrack = 'Normal Handoff Engineering';
 const controlTrack = 'Empty Simulator Track';
+
+test('per-field observations stop when carried values change or disappear', () => {
+  const carried = new Map([['contact.phone', 'phone-proof'], ['resume.file', 'resume-proof']]);
+  assert.throws(() => assertCarriedFieldStates(carried, [
+    { id: 'contact.phone', fingerprint: 'changed-phone-proof' }, { id: 'resume.file', fingerprint: 'resume-proof' },
+  ]), /carried field state changed/);
+  assert.throws(() => assertCarriedFieldStates(carried, [{ id: 'contact.phone', fingerprint: 'phone-proof' }]),
+    /carried field state disappeared/);
+});
 
 async function approve({ browser, cli, file }, id, revision) {
   const item = await browser.manualSelection(id, revision, file);
@@ -49,7 +58,11 @@ test('the multistep fictional Greenhouse simulator exercises both installed appr
     async function review(id, initialFill = false, checkRequired = false) {
       const mode = variant[id];
       const answers = Object.keys(greenhouseAnswers[mode]).map(field => [field, greenhouseAnswerKey(mode, field)]);
-      const revision = await prepareReview(fixture, id, setup, initialFill, { answers, checkRequired });
+      const revision = await prepareReview(fixture, id, setup, initialFill, {
+        answers, checkRequired,
+        onInitialForm: form => assert.deepEqual(form.visualMaskIds, ['phone']),
+      });
+      assert.deepEqual((await browser.operate('inspect', { jobId: id })).visualMaskIds, []);
       revisions.set(id, revision);
     }
     const journal = async id => (JSON.parse(await readFile(portal.journal, 'utf8')))[id];
