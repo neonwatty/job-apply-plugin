@@ -27,6 +27,41 @@ test('per-field observations stop when carried values change or disappear', () =
   ]), /carried field state changed/);
   assert.throws(() => assertCarriedFieldStates(carried, [{ id: 'contact.phone', fingerprint: 'phone-proof' }]),
     /carried field state disappeared/);
+  const optional = new Map([['contact.optional', 'blank-and-unverified']]);
+  assert.throws(() => assertCarriedFieldStates(optional, [{ id: 'contact.optional', fingerprint: 'now-verified' }]),
+    /carried field state changed/);
+  assert.throws(() => assertCarriedFieldStates(optional, []), /carried field state disappeared/);
+});
+
+test('a previously verified field changed, cleared, or removed before Review never reaches the send path', { timeout: 120_000 }, async t => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'greenhouse-progressive-state-'));
+  let fixture;
+  try {
+    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
+    const ids = ['changed-earlier', 'cleared-earlier', 'removed-earlier'];
+    fixture = await normalHarness(directory, plugin, ids, { greenhouseVariant: Object.fromEntries(ids.map(id => [id, 'remote'])) });
+    const setup = await fixture.seed(ids);
+    await seedGreenhouseAnswers(fixture);
+    await fixture.launch();
+    for (const [id, action, expected] of [
+      [ids[0], 'change', /carried field state changed: name/],
+      [ids[1], 'clear', /carried field state changed: name/],
+      [ids[2], 'remove', /carried field state disappeared: name/],
+    ]) {
+      await assert.rejects(prepareReview(fixture, id, setup, true, {
+        afterFieldRecorded: async (field, browser, jobId) => {
+          if (field === 'phone') await browser.operate('fixture-mutate', { jobId, field: 'name', action });
+        },
+      }), expected);
+      assert.deepEqual(fixture.portal.records.get(id), { requests: 0, acceptedCount: 0, accepted: null }, id);
+      assert.equal((await fixture.cli('submission', 'inspect', '--id', id)).status, 'no_agent_attempt');
+      await fixture.cli('attempt', 'handoff', '--status', 'needs_info', '--input', await fixture.file({ status: 'active' }));
+    }
+    t.diagnostic(JSON.stringify({ earlierFieldMutations: { changed: 0, cleared: 0, removed: 0 }, submissions: 0, attemptClaims: 0 }));
+  } finally {
+    if (fixture) await fixture.dispose();
+    else await rm(directory, { recursive: true, force: true });
+  }
 });
 
 async function approve({ browser, cli, file }, id, revision) {
