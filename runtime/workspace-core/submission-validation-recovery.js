@@ -9,21 +9,28 @@ export function exactBrowserAttempt(observed, expected) {
         && observed.claimId === expected.claimId && observed.targetFingerprint === expected.targetFingerprint
         && observed.reviewFingerprint === expected.reviewFingerprint && observed.useBefore === expected.useBefore;
 }
-export async function callSubmissionBrowser(call, ms = browserBudgetMs) {
-    if (ms <= 0)
+export async function callSubmissionBrowser(call, ms = browserBudgetMs, parentSignal) {
+    if (ms <= 0 || parentSignal?.aborted)
         return null;
     const controller = new AbortController();
+    const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
     let timeout;
+    let cancel = () => { };
     try {
-        return await Promise.race([new Promise(resolve => {
-                timeout = setTimeout(() => { controller.abort(); resolve(null); }, Math.min(ms, browserBudgetMs));
-            }), call(controller.signal)]);
+        const cancellation = new Promise(resolve => {
+            cancel = () => resolve(null);
+            signal.addEventListener('abort', cancel, { once: true });
+            timeout = setTimeout(() => controller.abort(), Math.min(ms, browserBudgetMs));
+        });
+        return await Promise.race([cancellation, call(signal)]);
     }
     catch {
         return null;
     }
     finally {
         clearTimeout(timeout);
+        signal.removeEventListener('abort', cancel);
+        controller.abort();
     }
 }
 export async function dispatchReviewedApplication(browser, attempt, now, authorize) {

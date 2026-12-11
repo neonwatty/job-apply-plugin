@@ -23,8 +23,10 @@ export type BrowserDispatchGate = (activate: (signal: AbortSignal) => Promise<Br
 /** Supply this capability from the application-owned browser host only. Never decode it from agent or page input. */
 export interface VerifiedSubmissionBrowser {
   /**
-   * Recheck the exact approved draft before passing one actual activation to the gate.
-   * The activation runs under canonical Store authority and must not call back into the Store.
+   * Pass one actual activation to the gate. Inside that callback, recheck the exact approved
+   * draft and activate together in the browser, with no intervening work. The host must enforce
+   * both the signal and useBefore at activation, including queued browser work.
+   * The callback runs under Store authority and must not call back into the Store.
    * Report validation_blocked only with positive evidence that the final request could not leave.
    * Lost control, absent receipts, and field errors after an unobserved click do not qualify.
    */
@@ -40,17 +42,26 @@ export function exactBrowserAttempt(observed: BrowserSubmissionAttempt | null, e
 }
 
 export async function callSubmissionBrowser<T>(
-  call: (signal: AbortSignal) => Promise<T>, ms = browserBudgetMs,
+  call: (signal: AbortSignal) => Promise<T>, ms = browserBudgetMs, parentSignal?: AbortSignal,
 ): Promise<T | null> {
-  if (ms <= 0) return null;
+  if (ms <= 0 || parentSignal?.aborted) return null;
   const controller = new AbortController();
+  const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  let cancel = () => {};
   try {
-    return await Promise.race([new Promise<null>(resolve => {
-      timeout = setTimeout(() => { controller.abort(); resolve(null); }, Math.min(ms, browserBudgetMs));
-    }), call(controller.signal)]);
+    const cancellation = new Promise<null>(resolve => {
+      cancel = () => resolve(null);
+      signal.addEventListener('abort', cancel, { once: true });
+      timeout = setTimeout(() => controller.abort(), Math.min(ms, browserBudgetMs));
+    });
+    return await Promise.race([cancellation, call(signal)]);
   } catch { return null; }
-  finally { clearTimeout(timeout); }
+  finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', cancel);
+    controller.abort();
+  }
 }
 
 export async function dispatchReviewedApplication(browser: VerifiedSubmissionBrowser, attempt: BrowserSubmissionAttempt,

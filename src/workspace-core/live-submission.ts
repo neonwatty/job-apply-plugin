@@ -250,7 +250,7 @@ export class LiveSubmissionService {
         reviewFingerprint: attempt.reviewFingerprint });
       check(JSON.stringify(permitted) === JSON.stringify(current), 'the application changed after approval');
       if (signal.aborted) return null;
-      return callSubmissionBrowser(activate, Date.parse(attempt.useBefore) - this.now());
+      return callSubmissionBrowser(activate, Date.parse(attempt.useBefore) - this.now(), signal);
     });
   }
 
