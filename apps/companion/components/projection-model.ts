@@ -27,6 +27,15 @@ export type AttentionReason = keyof typeof attentionReasons;
 export const recoveryGuidance = {
   expired: 'Ask Job Apply to reset this expired attempt after confirming the application was not submitted.',
   interrupted: 'Open Job details and change this interrupted attempt to Needs information, then resolve it before starting a new attempt.',
+  validation(outcome: ValidationRecovery, submitAfterApproval: boolean): string {
+    const {invalidControlCount, remainingCorrections} = outcome;
+    const fields = `${invalidControlCount} flagged ${invalidControlCount === 1 ? 'field' : 'fields'}`;
+    const nextAction = !remainingCorrections
+      ? 'The agent reached the recovery limit. Review the draft yourself before submitting.'
+      : submitAfterApproval ? 'Job Apply needs to verify the corrected draft and get fresh approval before another agent attempt.'
+        : 'Review the draft yourself before submitting on the employer site.';
+    return `Validation blocked the submission. Check the ${fields} in your preserved browser draft. ${nextAction}`;
+  },
 };
 export const attentionGuidance: Record<AttentionReason, string> = {
   expired_agent_attempt: recoveryGuidance.expired, claimless_interrupted_attempt: recoveryGuidance.interrupted,
@@ -158,16 +167,6 @@ type ValidationRecovery = { status: 'validation_recovery_required'; invalidContr
 type SubmissionOutcome = { status: 'verify_submission_status' }
   | { status: 'confirmed_submitted'; receiptId: string }
   | ValidationRecovery;
-
-export function validationRecoveryGuidance(outcome: ValidationRecovery, submitAfterApproval: boolean): string {
-  const {invalidControlCount, remainingCorrections} = outcome;
-  const fields = `${invalidControlCount} flagged ${invalidControlCount === 1 ? 'field' : 'fields'}`;
-  const nextAction = !remainingCorrections
-    ? 'The agent reached the recovery limit. Review the draft yourself before submitting.'
-    : submitAfterApproval ? 'Job Apply needs to verify the corrected draft and get fresh approval before another agent attempt.'
-      : 'Review the draft yourself before submitting on the employer site.';
-  return `Validation blocked the submission. Check the ${fields} in your preserved browser draft. ${nextAction}`;
-}
 
 function submissionOutcome(value: Value | undefined): SubmissionOutcome | null {
   const outcome = nullableRecord(value);

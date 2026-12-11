@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { screeningSourceLabels } from '../../../src/contracts/workspace/screening-sources';
 import type { Job } from './contracts';
-import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, validationRecoveryGuidance, type ActivityProjection } from './projection-model';
+import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, recoveryGuidance, type ActivityProjection } from './projection-model';
 import { formatActivityTime, humanize, type ProjectionState } from './projection-view';
 
 export function JobHandoff({job, activity, children}: {
@@ -30,7 +30,7 @@ export function JobHandoff({job, activity, children}: {
         <p>The agent found confirmation on the employer portal.</p>
         <p>Receipt <code>{submission.receiptId}</code></p>
       </> : <p>{submission.status === 'validation_recovery_required'
-        ? validationRecoveryGuidance(submission, Boolean(data?.submitAfterApproval)) : attentionGuidance.verify_submission_status}</p>}
+        ? recoveryGuidance.validation(submission, Boolean(data?.submitAfterApproval)) : attentionGuidance.verify_submission_status}</p>}
       {children}
     </section>;
   }

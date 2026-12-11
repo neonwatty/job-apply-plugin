@@ -12,24 +12,17 @@ import { matchesNormalHandoffPosting, type NormalHandoffFixture } from './normal
 import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
 import { hasUnresolvedFixtureAutoSend, liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
-import { callSubmissionBrowser, correctedDraftHistory, exactBrowserAttempt, validFieldCount, validationRecovery,
-  type BrowserSubmissionAttempt, type ValidationBlock, type VerifiedSubmissionBrowser } from './submission-validation-recovery.js';
-import { greenhouseRecoveryObservation, receipt, saveApplied } from './submission-portal-receipt.js';
+import { callSubmissionBrowser, correctedDraftHistory, dispatchReviewedApplication, exactBrowserAttempt, validFieldCount,
+  validationRecovery, type BrowserDispatchGate, type BrowserSubmissionAttempt,
+  type VerifiedSubmissionBrowser } from './submission-validation-recovery.js';
+import { receipt, recordGreenhouseRecovery, saveApplied } from './submission-portal-receipt.js';
+import { approvalLifetimeMs, type ActionRecord, type ReconciledReceipt, type SubmissionLedger } from './submission-ledger-record.js';
 
 type JobRevision = { jobId: string; jobRevision: string };
 type Item = JobRevision & { reviewFingerprint: string };
 type Bound = Item & { workspaceFingerprint: string };
 type Approval = { expiresAt: number; profileRevision: string; items: Bound[] };
-type ActionRecord = { approvalId: string; claimId: string; jobRevision: string;
-  status: 'claimed' | 'uncertain' | 'confirmed' | 'validation_blocked';
-  confirmation?: string; targetFingerprint?: string; normalFixture?: string; attachmentDigest?: string;
-  browserAttempt?: BrowserSubmissionAttempt; validationBlock?: ValidationBlock; previousValidationBlocks?: ValidationBlock[] };
-type ReconciledReceipt = { status: 'confirmed'; receiptId: string; targetFingerprint: string;
-  browserRecovery?: { previousAttempt: ActionRecord; confirmation: string; observedAt: string } };
-export interface SubmissionLedger {
-  read(key: string): Promise<unknown>;
-  write(key: string, value: unknown): Promise<void>;
-}
+export type { SubmissionLedger } from './submission-ledger-record.js';
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const revision = (value: unknown) => `sha256:${sha(JSON.stringify(value))}`;
 const opaque = () => randomBytes(32).toString('hex');
@@ -180,7 +173,7 @@ export class LiveSubmissionService {
       const previewId = revision({ profile, items: bound });
       if (approvedId === undefined) return { status: 'awaiting_approval', previewId, jobs: items.map(item => item.jobId) };
       check(approvedId === previewId, 'submission preview changed; request a fresh approval');
-      const approvalId = opaque(), expiresAt = this.now() + 300_000;
+      const approvalId = opaque(), expiresAt = this.now() + approvalLifetimeMs;
       const approval: Approval = { expiresAt, profileRevision: profile, items: bound };
       await this.ledger.write(`approval-${approvalId}`, approval);
       return { status: 'approved', approvalId, expiresAt: new Date(expiresAt).toISOString() };
@@ -217,7 +210,7 @@ export class LiveSubmissionService {
       const targetFingerprint = postingFingerprint(activeJob(tx, item.jobId)!);
       const browserAttempt = browserOwned ? Object.freeze({ ...item, claimId, useBefore, targetFingerprint }) : undefined;
       const action: ActionRecord = { approvalId, claimId, jobRevision: item.jobRevision, status: 'claimed',
-        targetFingerprint, ...(browserAttempt ? { browserAttempt } : {}),
+        claimedAt: now, targetFingerprint, ...(browserAttempt ? { browserAttempt } : {}),
         ...(previousValidationBlocks.length ? { previousValidationBlocks } : {}) };
       await this.ledger.write(key, action);
       if (this.now() >= cutoff) {
@@ -233,8 +226,8 @@ export class LiveSubmissionService {
     const browser = this.requireBrowser();
     const { browserAttempt } = await this.claimApproved(approvalId, input, true);
     const attempt = browserAttempt!;
-    const dispatched = await callSubmissionBrowser(signal => browser.dispatch(attempt, signal),
-      Date.parse(attempt.useBefore) - this.now());
+    const dispatched = await dispatchReviewedApplication(browser, attempt, this.now,
+      (signal, activate) => this.authorizeBrowserDispatch(attempt, signal, activate));
     if (exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'validation_blocked'
       && validFieldCount(dispatched.invalidControlCount)) {
       return this.recordValidationBlock(attempt, dispatched.invalidControlCount);
@@ -242,6 +235,23 @@ export class LiveSubmissionService {
     const confirmation = exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'dispatched'
       ? await this.browserConfirmation(browser, attempt) : null;
     return this.recordBrowserOutcome(attempt, confirmation);
+  }
+
+  private authorizeBrowserDispatch(attempt: BrowserSubmissionAttempt, signal: AbortSignal,
+    activate: Parameters<BrowserDispatchGate>[0]) {
+    return this.repository.claimTransaction(async tx => {
+      const action = await this.ledger.read(liveSubmissionJobKey(attempt.jobId)) as ActionRecord | null;
+      check(action?.status === 'claimed' && exactBrowserAttempt(action.browserAttempt ?? null, attempt),
+        'the browser attempt is no longer current');
+      const approval = await this.ledger.read(`approval-${action!.approvalId}`) as Approval | null;
+      check(approval?.profileRevision === profileRevision(tx), 'the saved submission setting changed');
+      const permitted = approval!.items.find(item => item.jobId === attempt.jobId);
+      const current = await bind(tx, { jobId: attempt.jobId, jobRevision: attempt.jobRevision,
+        reviewFingerprint: attempt.reviewFingerprint });
+      check(JSON.stringify(permitted) === JSON.stringify(current), 'the application changed after approval');
+      if (signal.aborted) return null;
+      return callSubmissionBrowser(activate, Date.parse(attempt.useBefore) - this.now());
+    });
   }
 
   async verifyBrowserSubmission(jobId: string) {
@@ -421,35 +431,12 @@ export class LiveSubmissionService {
     const packet = fields(input, ['jobId', 'jobRevision', 'observation']);
     const { jobId, jobRevision } = readJobRevision(packet);
     return this.repository.claimTransaction(async tx => {
-      const key = liveSubmissionJobKey(jobId);
       const job = activeJob(tx, jobId);
       if (job === null || string(get(job, 'ats')) !== 'greenhouse')
         throw new JobsError('the exact Greenhouse job is required');
       requireJobUnclaimed(tx.coordinator, jobId);
-      const now = this.now(), targetFingerprint = postingFingerprint(job);
-      const { observedAt, proof } = greenhouseRecoveryObservation(packet.observation,
-        string(get(job, 'normalizedUrl')) ?? '', string(get(job, 'company')) ?? '', now);
-      const confirmation = revision(['browser-recovery', proof]);
-      const prior = await this.ledger.read(key) as ActionRecord | ReconciledReceipt | null;
-      check(prior?.targetFingerprint === targetFingerprint, 'no matching uncertain submission to reconcile');
-      const current = int(get(job, 'revision')), currentStatus = string(get(job, 'status'));
-      const expected = BigInt(jobRevision);
-      if (prior && 'receiptId' in prior && prior.browserRecovery?.confirmation === confirmation
-        && currentStatus === 'applied' && (current === expected || current === expected + 1n))
-        return receipt(jobId, prior, true);
-      check(current === expected && currentStatus === 'awaiting_review', 'job review is no longer current');
-      let recovered: ReconciledReceipt;
-      if (prior && 'receiptId' in prior && prior.browserRecovery?.confirmation === confirmation) recovered = prior;
-      else {
-        if (prior?.status !== 'uncertain' || prior.normalFixture || prior.jobRevision !== jobRevision || !opaqueId(prior.claimId))
-          throw new JobsError('no matching uncertain submission to reconcile');
-        recovered = { status: 'confirmed', targetFingerprint,
-          receiptId: `receipt:${sha(`${jobId}:${prior.claimId}:${confirmation}`)}`,
-          browserRecovery: { previousAttempt: prior, confirmation, observedAt } };
-        await this.ledger.write(key, recovered);
-      }
-      await saveApplied(tx, jobId, job, now);
-      return receipt(jobId, recovered, true);
+      return recordGreenhouseRecovery(tx, this.ledger, { jobId, jobRevision, job,
+        targetFingerprint: postingFingerprint(job) }, packet.observation, this.now());
     });
   }
 

@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { validateJob } from '../contracts/workspace/jobs.js';
-import { get, int, integer, object, set, text, JobsError } from '../contracts/workspace/values.js';
+import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document } from '../contracts/workspace/values.js';
 import type { ClaimTransaction } from './claims.js';
+import { approvalLifetimeMs, type ActionRecord, type ReconciledReceipt, type SubmissionLedger } from './submission-ledger-record.js';
+import { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 
 export function receipt(jobId: string, action: { claimId: string } | { receiptId: string }, storeUpdated: boolean) {
   const receiptId = 'receiptId' in action ? action.receiptId
@@ -42,4 +44,39 @@ export function greenhouseRecoveryObservation(input: unknown, posting: string, e
     || !greenhouseHosts.has(expected.hostname) || !/^\/[a-z0-9._-]+\/jobs\/[0-9]+$/iu.test(expected.pathname)
     || url !== expected.origin + expected.pathname + '/confirmation') throw rejected();
   return { observedAt, proof: [url, normalize(notice)] };
+}
+
+type RecoveryTarget = { jobId: string; jobRevision: string; job: Document; targetFingerprint: string };
+
+export async function recordGreenhouseRecovery(tx: ClaimTransaction, ledger: SubmissionLedger,
+  target: RecoveryTarget, observation: unknown, now: number) {
+  const { jobId, jobRevision, job, targetFingerprint } = target;
+  const { observedAt, proof } = greenhouseRecoveryObservation(observation,
+    string(get(job, 'normalizedUrl')) ?? '', string(get(job, 'company')) ?? '', now);
+  const confirmation = 'sha256:' + createHash('sha256').update(JSON.stringify(['browser-recovery', proof])).digest('hex');
+  const key = liveSubmissionJobKey(jobId), stored = await ledger.read(key) as ActionRecord | ReconciledReceipt | null;
+  if (stored?.targetFingerprint !== targetFingerprint) throw new JobsError('no matching uncertain submission to reconcile');
+  const prior = 'receiptId' in stored && stored.browserRecovery?.confirmation === confirmation ? stored : null;
+  const current = int(get(job, 'revision')), status = string(get(job, 'status')), expected = BigInt(jobRevision);
+  if (prior && status === 'applied' && (current === expected || current === expected + 1n))
+    return receipt(jobId, prior, true);
+  if (current !== expected || status !== 'awaiting_review') throw new JobsError('job review is no longer current');
+  const recovered = prior ?? await preserveRecoveryReceipt(ledger, key, stored, confirmation, observedAt, target);
+  await saveApplied(tx, jobId, job, now);
+  return receipt(jobId, recovered, true);
+}
+
+async function preserveRecoveryReceipt(ledger: SubmissionLedger, key: string, previous: ActionRecord | ReconciledReceipt,
+  confirmation: string, observedAt: string, { jobId, targetFingerprint }: RecoveryTarget) {
+  if (previous.status !== 'uncertain' || previous.normalFixture || !/^[a-f0-9]{64}$/.test(previous.claimId))
+    throw new JobsError('no matching uncertain submission to reconcile');
+  const approval = previous.claimedAt === undefined ? await ledger.read(`approval-${previous.approvalId}`) as { expiresAt?: number } | null : null;
+  const earliest = previous.claimedAt ?? (Number(approval?.expiresAt) - approvalLifetimeMs);
+  if (!Number.isSafeInteger(earliest) || Date.parse(observedAt) < earliest)
+    throw new JobsError('the portal observation must be newer than the previous attempt began');
+  const receiptId = 'receipt:' + createHash('sha256').update(`${jobId}:${previous.claimId}:${confirmation}`).digest('hex');
+  const recovered: ReconciledReceipt = { status: 'confirmed', targetFingerprint, receiptId,
+    browserRecovery: { previousAttempt: previous, confirmation, observedAt } };
+  await ledger.write(key, recovered);
+  return recovered;
 }

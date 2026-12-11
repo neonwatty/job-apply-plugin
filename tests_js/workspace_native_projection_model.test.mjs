@@ -91,10 +91,10 @@ test('Companion distinguishes blocked validation from an uncertain submission', 
  assert.equal(blocked.guidance, guidance);
  assert.deepEqual(activity({status:'verify_submission_status'}).submission,{status:'verify_submission_status'});
  const recoverable = activity({status,invalidControlCount:1,remainingCorrections:2}).submission;
- assert.match(model.validationRecoveryGuidance(recoverable,true),/1 flagged field.*fresh approval/);
- assert.match(model.validationRecoveryGuidance(recoverable,false),/review the draft yourself/i);
+ assert.match(model.recoveryGuidance.validation(recoverable,true),/1 flagged field.*fresh approval/);
+ assert.match(model.recoveryGuidance.validation(recoverable,false),/review the draft yourself/i);
  const exhausted = activity({status,invalidControlCount:3,remainingCorrections:0}).submission;
- assert.match(model.validationRecoveryGuidance(exhausted,true),/3 flagged fields.*recovery limit/);
+ assert.match(model.recoveryGuidance.validation(exhausted,true),/3 flagged fields.*recovery limit/);
  assert.throws(() => activity({status,invalidControlCount:0,remainingCorrections:1}), /Invalid submission outcome/);
  assert.throws(() => activity({status,invalidControlCount:3,remainingCorrections:3}), /Invalid submission outcome/);
 });

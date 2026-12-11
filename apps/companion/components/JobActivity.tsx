@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { repeatReviewRequest } from '../repeat-review-request';
-import { attentionGuidance, attentionReasons, handoffChecklistLabels, isCurrentHandoff, recordedFormActions, recoveryGuidance, validationRecoveryGuidance, type ActivityProjection } from './projection-model';
+import { attentionGuidance, attentionReasons, handoffChecklistLabels, isCurrentHandoff, recordedFormActions, recoveryGuidance, type ActivityProjection } from './projection-model';
 import { humanize, type ProjectionState } from './projection-view';
 export function JobActivity({activity,jobId,openAnswers}:{activity:ProjectionState<ActivityProjection>;jobId:string;openAnswers?:()=>void}) {
   const [copyNotice,setCopyNotice]=useState('');
@@ -31,7 +31,7 @@ export function JobActivity({activity,jobId,openAnswers}:{activity:ProjectionSta
         ? <><h4>Submission recorded in Companion</h4><p>The agent’s submission attempt had an uncertain outcome.</p></>
         : <><h4>Verify submission status</h4><p>{attentionGuidance.verify_submission_status}</p></>)}
       {data.submission?.status === 'validation_recovery_required' && (data.job.status === 'awaiting_review'
-        ? <><h4>{attentionReasons.validation_recovery_required}</h4><p>{validationRecoveryGuidance(data.submission, data.submitAfterApproval)}</p></>
+        ? <><h4>{attentionReasons.validation_recovery_required}</h4><p>{recoveryGuidance.validation(data.submission, data.submitAfterApproval)}</p></>
         : <><h4>Earlier validation block</h4><p>The employer form blocked a previous attempt before it was sent.</p></>)}
       {data.job.status==='awaiting_review' && !data.submission && data.claim.state==='none' && !loading && !error && <>
         <p>Want to repeat this review from a blank form? The agent will ask you to confirm the previous form was not submitted and request fresh form-specific approval.</p>

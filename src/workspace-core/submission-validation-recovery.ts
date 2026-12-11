@@ -15,18 +15,20 @@ export type ValidationBlock = {
   claimId: string; jobRevision: string; reviewFingerprint: string; invalidControlCount: number;
 };
 
-type BrowserDispatch = (BrowserSubmissionAttempt & { status: 'validation_blocked'; invalidControlCount: number })
+export type BrowserDispatch = (BrowserSubmissionAttempt & { status: 'validation_blocked'; invalidControlCount: number })
   | (BrowserSubmissionAttempt & { status: 'dispatched' });
 export type BrowserReceipt = BrowserSubmissionAttempt & { confirmation: string };
+export type BrowserDispatchGate = (activate: (signal: AbortSignal) => Promise<BrowserDispatch>) => Promise<BrowserDispatch | null>;
 
 /** Supply this capability from the application-owned browser host only. Never decode it from agent or page input. */
 export interface VerifiedSubmissionBrowser {
   /**
-   * Recheck the exact approved draft and enforce the deadline at the action boundary.
+   * Recheck the exact approved draft before passing one actual activation to the gate.
+   * The activation runs under canonical Store authority and must not call back into the Store.
    * Report validation_blocked only with positive evidence that the final request could not leave.
    * Lost control, absent receipts, and field errors after an unobserved click do not qualify.
    */
-  dispatch(attempt: BrowserSubmissionAttempt, signal: AbortSignal): Promise<BrowserDispatch>;
+  dispatch(attempt: BrowserSubmissionAttempt, signal: AbortSignal, gate: BrowserDispatchGate): Promise<BrowserDispatch | null>;
   /** Independently observe newly accepted, exact-payload portal evidence for this attempt. */
   confirmation(attempt: BrowserSubmissionAttempt, signal: AbortSignal): Promise<BrowserReceipt | null>;
 }
@@ -49,6 +51,20 @@ export async function callSubmissionBrowser<T>(
     }), call(controller.signal)]);
   } catch { return null; }
   finally { clearTimeout(timeout); }
+}
+
+export async function dispatchReviewedApplication(browser: VerifiedSubmissionBrowser, attempt: BrowserSubmissionAttempt,
+  now: () => number, authorize: (signal: AbortSignal, activate: Parameters<BrowserDispatchGate>[0]) => Promise<BrowserDispatch | null>) {
+  const gate: { used: boolean; result: BrowserDispatch | null } = { used: false, result: null };
+  const deadline = Date.parse(attempt.useBefore);
+  const report = await callSubmissionBrowser(signal => browser.dispatch(attempt, signal, async activate => {
+    if (gate.used || signal.aborted) return null;
+    gate.used = true;
+    gate.result = await authorize(signal, activate);
+    return gate.result;
+  }), deadline - now());
+  // Once activation is requested, only its verified result can establish what happened.
+  return gate.used ? gate.result : report?.status === 'validation_blocked' ? report : null;
 }
 
 export function validFieldCount(value: unknown): value is number {

@@ -117,7 +117,11 @@ test('browser dispatch alone never marks Applied and only an exact later receipt
     let receiptMatches = false;
     let issued;
     const browser = {
-      dispatch(attempt) { issued = attempt; return Promise.resolve({ ...attempt, status: 'dispatched' }); },
+      async dispatch(attempt, _signal, gate) {
+        issued = attempt;
+        await gate(() => Promise.resolve({ ...attempt, status: 'dispatched' }));
+        return { ...attempt, status: 'validation_blocked', invalidControlCount: 1 };
+      },
       confirmation(attempt) {
         return Promise.resolve({ ...attempt, targetFingerprint: receiptMatches ? attempt.targetFingerprint : digest('e'),
           confirmation: digest('d') });
@@ -141,6 +145,39 @@ test('browser dispatch alone never marks Applied and only an exact later receipt
   } finally { await fixture.cleanup(); }
 });
 
+test('revoking submission during browser review prevents the final action at the dispatch gate', async () => {
+  const fixture = await nativeFixture();
+  const poised = Promise.withResolvers(), continueReview = Promise.withResolvers();
+  try {
+    const { root, claims, repository } = await setup(fixture, 'browser-revocation');
+    const reviewed = await review(claims, 'job');
+    await enable(repository);
+    let clicks = 0;
+    const browser = {
+      async dispatch(attempt, _signal, gate) {
+        poised.resolve();
+        await continueReview.promise;
+        return gate(async () => {
+          clicks += 1;
+          return { ...attempt, status: 'dispatched' };
+        });
+      },
+      confirmation() { return Promise.resolve(null); },
+    };
+    const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root), Date.now, browser);
+    const item = await bindBrowser(service, reviewed);
+    const pending = service.submitWithVerifiedBrowser(await approve(service, item), item);
+    await Promise.race([poised.promise, pending]);
+    const profile = new ProfileService(repository);
+    await profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: false } }),
+      int(get(await profile.inspect(), 'revision')), 'user');
+    continueReview.resolve();
+    assert.deepEqual(await pending, { status: 'verify_submission_status' });
+    assert.equal(clicks, 0);
+    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'awaiting_review');
+  } finally { continueReview.resolve(); await fixture.cleanup(); }
+});
+
 test('an agent-observed browser recovery can reconcile an exact Greenhouse receipt without reusing the claim', async () => {
   const fixture = await nativeFixture();
   try {
@@ -155,7 +192,11 @@ test('an agent-observed browser recovery can reconcile an exact Greenhouse recei
     const claim = await service.claim(await approve(service, item), item);
     const uncertain = { jobId: item.jobId, claimId: claim.claimId, status: 'uncertain', confirmation: null };
     await service.outcome(uncertain);
-    const input = { ...reviewItem, observation: { url: posting + '/confirmation',
+    const { claimedAt, ...legacyAttempt } = await ledger.read(liveSubmissionJobKey(item.jobId));
+    assert.equal(typeof claimedAt, 'number');
+    await ledger.write(liveSubmissionJobKey(item.jobId), legacyAttempt);
+    const edited = plain(await jobs.update(item.jobId, fromJSON({ notes: 'Keep the owner notes' }), BigInt(item.jobRevision)));
+    const input = { jobId: item.jobId, jobRevision: String(edited.revision), observation: { url: posting + '/confirmation',
       notice: 'Thank you for applying to Synthetic!', observedAt: new Date().toISOString(), formAbsent: true } };
     await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: { ...input.observation, formAbsent: false } }),
       /observed confirmation/);
@@ -163,6 +204,8 @@ test('an agent-observed browser recovery can reconcile an exact Greenhouse recei
       ...input.observation, url: 'https://job-boards.greenhouse.io/synthetic/jobs/123/confirmation' } }), /exact Greenhouse posting/);
     await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
       ...input.observation, notice: 'Thank you for applying to a different employer!' } }), /observed confirmation/);
+    await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
+      ...input.observation, observedAt: '2000-01-01T00:00:00.000Z' } }), /must be newer/);
     assert.deepEqual(await service.inspect(item.jobId), { status: 'verify_submission_status' });
     const privateFile = join(fixture.root, 'recovery-receipt.json');
     await writeFile(privateFile, JSON.stringify(input), { mode: 0o600 });
@@ -179,7 +222,9 @@ test('an agent-observed browser recovery can reconcile an exact Greenhouse recei
     assert.equal(record.browserRecovery.previousAttempt.status, 'uncertain');
     assert.doesNotMatch(JSON.stringify(record), /Thank you|greenhouse\.io/);
     await assert.rejects(service.outcome(uncertain), /submission attempt does not match/);
-    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'applied');
+    const job = (await read(root, 'jobs.json')).jobs.job;
+    assert.equal(job.status, 'applied');
+    assert.equal(job.notes, edited.notes);
   } finally { await fixture.cleanup(); }
 });
 

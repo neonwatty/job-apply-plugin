@@ -26,6 +26,19 @@ export async function callSubmissionBrowser(call, ms = browserBudgetMs) {
         clearTimeout(timeout);
     }
 }
+export async function dispatchReviewedApplication(browser, attempt, now, authorize) {
+    const gate = { used: false, result: null };
+    const deadline = Date.parse(attempt.useBefore);
+    const report = await callSubmissionBrowser(signal => browser.dispatch(attempt, signal, async (activate) => {
+        if (gate.used || signal.aborted)
+            return null;
+        gate.used = true;
+        gate.result = await authorize(signal, activate);
+        return gate.result;
+    }), deadline - now());
+    // Once activation is requested, only its verified result can establish what happened.
+    return gate.used ? gate.result : report?.status === 'validation_blocked' ? report : null;
+}
 export function validFieldCount(value) {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 256;
 }
