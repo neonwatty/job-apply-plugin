@@ -25,6 +25,7 @@ const commands = {
     outcome: ['input'], inspect: ['id'], fingerprint: ['input'],
     'track-send': ['input'], 'track-verify': ['id'],
     reconcile: ['source-root', 'id', 'expected-revision', 'owner-confirmed'],
+    'reconcile-browser': ['input', 'owner-confirmed'],
 };
 async function privateInput(path, maxBytes) {
     const file = await openPrivateStoreFile(expandRoot(path), constants.O_RDONLY, 'submission input must be private and owned');
@@ -84,6 +85,7 @@ async function run(args) {
             case 'approve': return service.preview(input, parsed.values.preview);
             case 'claim': return service.claim(parsed.values.approval, input);
             case 'outcome': return service.outcome(input);
+            case 'reconcile-browser': return service.reconcileBrowserRecovery(input);
             default: return service.inspect(parsed.values.id);
         }
     });

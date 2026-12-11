@@ -7,6 +7,7 @@ export const attentionReasons = {
   owner_confirmation_required: 'Confirmation needed', pending_live_reconfirmation: 'Live confirmation needed',
   site_consent_conflict: 'Site consent conflict',
   verify_submission_status: 'Verify submission status', reconcile_submission_receipt: 'Record confirmed submission',
+  validation_recovery_required: 'Fix application validation',
 } as const;
 export const handoffActionLabels: Record<string,string> = {
   resume_upload: 'Attach resume', passport_country: 'Answer passport country',
@@ -37,6 +38,7 @@ export const attentionGuidance: Record<AttentionReason, string> = {
   site_consent_conflict: 'The site requires an opt-in that conflicts with a saved decline. Review the visible notice and draft; do not opt in merely to advance.',
   verify_submission_status: 'Check the employer portal or confirmation email for this exact application before trying again.',
   reconcile_submission_receipt: 'Companion has a portal receipt. Open Job details to review it and record the submission.',
+  validation_recovery_required: 'Validation blocked the submission. Open Job details to review the preserved draft and next steps.',
 };
 function str(d: Document, key: string, fallback?: string): string {
   const value = get(d,key);
@@ -136,6 +138,7 @@ export function isCurrentHandoff(session: SessionSummary, jobRevision: bigint): 
 }
 export interface AttentionItem {
   jobId:string; status:string; revision:bigint; reasonCode:AttentionReason; attentionAt:string; missingInformationCount:bigint; session:SessionSummary;
+  guidance?: string;
 }
 export function attentionProjection(raw:string): {items:AttentionItem[]} {
   const doc=object(parse(raw),'attention');
@@ -143,21 +146,42 @@ export function attentionProjection(raw:string): {items:AttentionItem[]} {
     const item=object(value,'attention item'), reasonCode=str(item,'reasonCode');
     if (!Object.hasOwn(attentionReasons,reasonCode)) throw Error('Invalid attention reason');
     return {jobId:str(item,'jobId'),status:str(item,'status'),revision:revision(item,'revision'),reasonCode:reasonCode as AttentionReason,
-      attentionAt:str(item,'attentionAt'),missingInformationCount:revision(item,'missingInformationCount',0n),session:summary(nullableRecord(get(item,'session')))};
+      attentionAt:str(item,'attentionAt'),missingInformationCount:revision(item,'missingInformationCount',0n),session:summary(nullableRecord(get(item,'session'))),
+      ...(reasonCode === 'validation_recovery_required' ? {guidance:str(item,'guidance')} : {})};
   });
   if (new Set(items.map(item=>item.jobId)).size !== items.length) throw Error('Duplicate attention job');
   // The server sorts by reason, descending priority, timestamp, then canonical id.
   return {items};
 }
 export function filterAttention<T extends AttentionItem>(items:T[],reason:string):T[] { return reason ? items.filter(item=>item.reasonCode===reason) : items; }
+type ValidationRecovery = { status: 'validation_recovery_required'; invalidControlCount: number; remainingCorrections: number };
 type SubmissionOutcome = { status: 'verify_submission_status' }
-  | { status: 'confirmed_submitted'; receiptId: string };
+  | { status: 'confirmed_submitted'; receiptId: string }
+  | ValidationRecovery;
+
+export function validationRecoveryGuidance(outcome: ValidationRecovery, submitAfterApproval: boolean): string {
+  const {invalidControlCount, remainingCorrections} = outcome;
+  const fields = `${invalidControlCount} flagged ${invalidControlCount === 1 ? 'field' : 'fields'}`;
+  const nextAction = !remainingCorrections
+    ? 'The agent reached the recovery limit. Review the draft yourself before submitting.'
+    : submitAfterApproval ? 'Job Apply needs to verify the corrected draft and get fresh approval before another agent attempt.'
+      : 'Review the draft yourself before submitting on the employer site.';
+  return `Validation blocked the submission. Check the ${fields} in your preserved browser draft. ${nextAction}`;
+}
 
 function submissionOutcome(value: Value | undefined): SubmissionOutcome | null {
   const outcome = nullableRecord(value);
   if (outcome === null) return null;
   const status = str(outcome, 'status');
   if (status === 'verify_submission_status') return { status };
+  if (status === 'validation_recovery_required') {
+    const invalidControlCount = int(get(outcome, 'invalidControlCount'));
+    const remainingCorrections = int(get(outcome, 'remainingCorrections'));
+    if (invalidControlCount !== null && invalidControlCount > 0n && invalidControlCount <= 256n
+      && remainingCorrections !== null && remainingCorrections >= 0n && remainingCorrections <= 2n) {
+      return { status, invalidControlCount: Number(invalidControlCount), remainingCorrections: Number(remainingCorrections) };
+    }
+  }
   if (status === 'confirmed_submitted' && str(outcome, 'evidence') === 'agent_observed_portal_confirmation') {
     const receiptId = str(outcome, 'receiptId');
     if (/^receipt:[a-f0-9]{64}$/.test(receiptId)) return { status, receiptId };
