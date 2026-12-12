@@ -16,6 +16,7 @@ import { callSubmissionBrowser, correctedDraftHistory, dispatchReviewedApplicati
   validationRecovery, type BrowserDispatchGate, type BrowserSubmissionAttempt,
   type VerifiedSubmissionBrowser } from './submission-validation-recovery.js';
 import { receipt, recordGreenhouseRecovery, saveApplied } from './submission-portal-receipt.js';
+import { verifyBrowserReviewProof } from './browser-review-proof.js';
 import { approvalLifetimeMs, type ActionRecord, type ReconciledReceipt, type SubmissionLedger } from './submission-ledger-record.js';
 
 type JobRevision = { jobId: string; jobRevision: string };
@@ -93,6 +94,14 @@ function postingFingerprint(job: NonNullable<ReturnType<typeof activeJob>>) {
   return revision(['canonical-posting', string(get(job, 'normalizedUrl'))]);
 }
 
+function verifyBrowserFingerprint(packet: Record<string, unknown>, job: Document, item: JobRevision,
+  serializedObservation: string, now: number) {
+  const { destination, validation } = packet.observation as Record<string, unknown>;
+  check(destination === string(get(job, 'normalizedUrl')) && validation !== undefined,
+    'a complete browser observation of this exact posting is required');
+  verifyBrowserReviewProof(packet.browserProof, { ...item, serializedObservation }, now);
+}
+
 function profileRevision(tx: ClaimTransaction) {
   check(liveSubmissionEnabled(tx.profile), 'Submit after approval is off');
   return (int(get(object(get(tx.profile, 'metadata'), 'profile metadata'), 'revision')) ?? 1n).toString();
@@ -129,12 +138,15 @@ export class LiveSubmissionService {
   }
 
   fingerprint(input: unknown) {
-    const packet = fields(input, ['jobId', 'jobRevision', 'observation']);
+    const hasBrowserProof = typeof input === 'object' && input !== null && Object.hasOwn(input, 'browserProof');
+    const packet = fields(input, hasBrowserProof
+      ? ['jobId', 'jobRevision', 'observation', 'browserProof'] : ['jobId', 'jobRevision', 'observation']);
     const { jobId, jobRevision } = readJobRevision(packet);
     const observation = canonicalSubmissionObservation(packet.observation);
     return this.repository.claimTransaction(async tx => {
       profileRevision(tx);
-      requireAgentSubmittableReview(tx, { jobId, jobRevision });
+      const job = requireAgentSubmittableReview(tx, { jobId, jobRevision });
+      if (hasBrowserProof) verifyBrowserFingerprint(packet, job, { jobId, jobRevision }, observation, this.now());
       const key = await this.fingerprintKey(true);
       return { reviewFingerprint: privateSubmissionFingerprint(observation, key, jobId, jobRevision) };
     });
