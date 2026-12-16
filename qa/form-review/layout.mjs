@@ -39,6 +39,10 @@ export function setup(id) {
       field.nextElementSibling.textContent = !file ? 'empty' : file.name === 'failed.txt' ? 'rejected' : 'accepted';
     };
   }
+  // This fictional portal resets specialty when the experience category changes.
+  document.querySelector('#remote').onchange = () => {
+    document.querySelector('article #name, #specialty').value = '';
+  };
   document.proof = { id, edits: 0, mutations: 0 };
   for (const event of ['input', 'change']) {
     document.addEventListener(event, () => document.proof.edits++, true);

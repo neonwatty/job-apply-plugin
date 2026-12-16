@@ -8,7 +8,7 @@ Bundled fixtures remain for deterministic QA replay and older packets. A live AT
 
 ### Ordinary preparation
 
-Use [independent review](form-review.md) and its required `--review` input. Never downgrade to the compatibility helper on failure. Prior-step completion requires current independent evidence. The Store recomputes the base readiness checks and does not authenticate verifier identity.
+Use [independent review](form-review.md) through the required `openReview` controller. The `--review` helper alone is diagnostic. Never downgrade to the compatibility helper on failure. Prior-step completion requires current independent evidence. The Store recomputes the base readiness checks and does not authenticate verifier identity.
 
 ### Compatibility only for older workflows and fixture replay
 

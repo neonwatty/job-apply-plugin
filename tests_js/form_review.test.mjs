@@ -109,8 +109,8 @@ for (const mode of ['single', 'steps']) {
       await draft.request(['next']);
       await assert.rejects(set(first, 'name', 'Changed'));
     }
-    await set(second, specialty, 'Art');
     await set(second, 'remote', true);
+    await set(second, specialty, 'Art');
     await set(second, 'letter', 'letter');
     await set(second, 'resume', 'resume');
     const { frozen } = await draft.request(['freeze']);
