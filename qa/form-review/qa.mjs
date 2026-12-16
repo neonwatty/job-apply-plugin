@@ -7,7 +7,7 @@ if (action === 'documents') {
   console.log(JSON.stringify(documents));
 } else if (action === 'serve') {
   process.umask(0o077);
-  const draft = await openDraft();
+  const draft = await openDraft(socket);
   const folder = await mkdtemp('/tmp/fv-');
   const path = folder + '/local';
   let queue = Promise.resolve();
@@ -17,7 +17,7 @@ if (action === 'documents') {
     client.setTimeout(5000, () => client.destroy());
     client.setEncoding('utf8').on('data', chunk => {
       data += chunk;
-      if (data.length > 2048) client.destroy();
+      if (data.length > 65536) client.destroy();
     });
     client.on('end', () => {
       queue = queue.then(async () => {
@@ -45,6 +45,7 @@ if (action === 'documents') {
   server.listen(path, () => console.log(JSON.stringify({ path, chromium: draft.version })));
 } else {
   if (!/^\/tmp\/fv-[a-zA-Z0-9]{6}\/local$/.test(socket)) throw Error('Expected private QA socket');
+  if (action === 'audit') args.push((await import('node:fs')).readFileSync(0, 'utf8'));
   const client = createConnection(socket);
   let output = '';
   client.setEncoding('utf8').on('data', chunk => { output += chunk; });
