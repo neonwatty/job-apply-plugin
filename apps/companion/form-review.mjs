@@ -112,6 +112,9 @@ export function compareReview({ current, observation, sources }) {
     if (passing.includes(status) && field.valid !== true) status = 'invalid';
     results.push({ id, role: (field ?? source).role, status });
   }
+  if (blockers.length || observation.adapterState !== 'accessible') {
+    for (const item of results) item.status = 'unverified';
+  }
   return { results, blockers, passed: !blockers.length && results.every(item => passing.includes(item.status)) };
 }
 

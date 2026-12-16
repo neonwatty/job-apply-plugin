@@ -73,6 +73,35 @@ field as `page.key`. Resolve reused DOM IDs by meaning and step. Never use a
 label, answer, URL, filename or raw browser handle as an ID. Record inaccessible
 controls explicitly and retain earlier page identities even when unavailable.
 
+## Preserve pending work
+
+Before pausing, the writer reads `task activity --id <job-id>` on the same
+Store and assembles `current.session` privately. Bind it to the exact job
+and re-read it during validation. Never pass the Store session to the
+verifier. The host combines it with the independent observations.
+
+- Set `stored` to the matching `store session-load --id <job-id>` result,
+  or null only if activity confirms no session. Never infer absence from a
+  failed read.
+- Supply `pending` as an ordered list of `{id,field}` entries. Reconstruct
+  each original pending input including question and scope privately using
+  the same application evidence. Keep prior entries first in stored order,
+  then append newly missing questions as in [application filling](application.md).
+  Use the exact semantic control ID only when the match is certain. Omit
+  the ID to retain an unresolved item. If original pending identities cannot
+  be reconstructed, stop and preserve the existing session.
+- Supply `checklist` as `{id,action}` entries. Keep the original checklist
+  order and repeated codes, followed by new required actions. Only map a
+  code to the exact corresponding control. Leave the ID absent for unresolved
+  actions without a matching control. Use empty arrays only for empty lists.
+- Include the [screening attribution](screening-sources.md#review) as
+  `screeningSources` whenever those sources contributed. Recheck its revision
+  and permissions before sending. Do not omit a rejected marker.
+
+The controller sends explicit remaining fields and actions. It clears only
+items mapped to verified controls. Keep the private session, source text,
+question text and references out of logs and owner reports.
+
 ## Corrections and handoff
 
 1. Before the first audit the writer opens

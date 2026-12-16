@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstat, open, readFile, readdir, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { reviewSession } from './form-review-session.mjs';
 import { buildReviewedPacket } from './readiness-packet.mjs';
 
 const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -13,7 +14,22 @@ function requireCurrent(condition) {
   if (!condition) throw Error('Independent review continuity unavailable');
 }
 
-async function append(folder, index, record) {
+// A second durable log commits the ordered digest of every reservation.
+async function confirm(folder, records) {
+  const entries = await readdir(folder);
+  requireCurrent(entries.length === records.length + 1);
+  const checkpoint = join(folder, 'checkpoint');
+  requireCurrent((await lstat(checkpoint)).isFile());
+  const committed = await readFile(checkpoint, 'utf8');
+  requireCurrent(committed === records.map(record => digest(record) + '\n').join(''));
+  for (const [index, record] of records.entries()) {
+    const path = join(folder, String(index));
+    requireCurrent((await lstat(path)).isFile() && await readFile(path, 'utf8') === JSON.stringify(record));
+  }
+}
+
+async function append(folder, records, record) {
+  const index = records.length;
   // Exclusive creation is the compare-and-set. A partial record blocks all
   // further edits, including a retry after a lost write response.
   const file = await open(join(folder, String(index)), 'wx', 0o600);
@@ -23,8 +39,16 @@ async function append(folder, index, record) {
   } finally {
     await file.close();
   }
+  const checkpoint = await open(join(folder, 'checkpoint'), index === 0 ? 'wx' : 'a', 0o600);
+  try {
+    await checkpoint.writeFile(digest(record) + '\n');
+    await checkpoint.sync();
+  } finally {
+    await checkpoint.close();
+  }
   const directory = await open(folder, 'r');
   try { await directory.sync(); } finally { await directory.close(); }
+  await confirm(folder, [...records, record]);
 }
 
 function authorizedChange(result, field, source) {
@@ -62,20 +86,21 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
   const binding = digest([draft, attemptRevision, writer, platformFamily]);
   if (initialize) {
     await mkdir(folder, { mode: 0o700 });
-    await append(folder, 0, { binding, salt: randomBytes(32).toString('hex') });
+    await append(folder, [], { binding, salt: randomBytes(32).toString('hex') });
     const parent = await open(directory, 'r');
     try { await parent.sync(); } finally { await parent.close(); }
   }
   const stat = await lstat(folder);
   requireCurrent(stat.isDirectory() && !(stat.mode & 0o077));
   const entries = await readdir(folder);
-  requireCurrent(entries.length >= 1 && entries.length <= 3);
+  requireCurrent(entries.length >= 2 && entries.length <= 4);
   const records = [];
-  for (let i = 0; i < entries.length; i++) {
+  for (let i = 0; i < entries.length - 1; i++) {
     const file = join(folder, String(i));
     requireCurrent((await lstat(file)).isFile());
     records.push(JSON.parse(await readFile(file, 'utf8')));
   }
+  await confirm(folder, records);
   const [origin, ...history] = records;
   requireCurrent(origin.binding === binding && /^[a-f0-9]{64}$/.test(origin.salt));
   for (const row of history) {
@@ -94,6 +119,7 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
       current.attemptRevision === attemptRevision && current.platformFamily === platformFamily &&
       current.observationRevision > (history.at(-1)?.revision ?? 0));
     const packet = buildReviewedPacket(evidence);
+    const session = reviewSession(evidence, packet);
     const { results, blockers } = packet.audit;
     const fields = new Map(observation.fields.map(field => [key(field), field]));
     const answers = new Map(sources.map(source => [key(source), source]));
@@ -121,9 +147,18 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
     else if (problems.length && history.length >= 2) stop = 'correction-limit';
     else if (problems.some(item => !authorizedChange(item, fields.get(item.id), answers.get(item.id)) ||
         (item.role === 'file' && observation.uploadCapability !== 'available'))) stop = 'owner-action';
+    if (!stop && !problems.length && (session.pendingFields.length || session.handoffChecklist.length)) {
+      stop = 'remaining-session-actions';
+    }
     const ids = stop ? [] : problems.map(item => item.id);
     const report = summary(packet, history, stop, ids);
-    pending = { evidence, packet, before, ids, report };
+    report.pendingCount = session.pendingFields.length;
+    report.remainingActions = [...session.handoffChecklist];
+    if (report.pendingCount) report.status = 'Needs Info';
+    if (packet.readiness.screeningSourceControlIds) {
+      report.screeningSources = packet.readiness.screeningSourcesByControl;
+    }
+    pending = { evidence, packet, before, ids, report, session };
     return structuredClone(report);
   }
 
@@ -135,9 +170,9 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
     const { evidence, before, ids } = decision;
     requireCurrent(isDeepStrictEqual(await validate(), evidence));
     const latest = await lstat(folder);
-    requireCurrent(latest.ino === stat.ino && latest.dev === stat.dev &&
-      (await readdir(folder)).length === records.length);
-    await append(folder, records.length, { kind, binding, before, ids, revision: evidence.current.observationRevision });
+    requireCurrent(latest.ino === stat.ino && latest.dev === stat.dev);
+    await confirm(folder, records);
+    await append(folder, records, { kind, binding, before, ids, revision: evidence.current.observationRevision });
     return decision;
   }
 
@@ -153,7 +188,7 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
   }
 
   async function handoff({ validate, send }) {
-    const { packet, report } = await take('handoff', validate);
+    const { packet, report, session: remaining } = await take('handoff', validate);
     const info = report.status === 'Needs Info';
     const ready = report.status === 'Ready';
     const status = ready ? 'awaiting_review' : 'needs_info';
@@ -161,7 +196,7 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
       : { status: 'active', attemptRevision, blockers: [info
         ? { type: 'information', code: 'owner-input-required' }
         : { type: 'browser_handoff', code: 'browser-state-uncertain' }] };
-    requireCurrent(await send(status, session) === status);
+    requireCurrent(await send(status, { ...session, ...remaining }) === status);
     return { ...report, saved: status };
   }
   return { audit, correct, handoff };

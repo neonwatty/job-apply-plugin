@@ -67,6 +67,17 @@ export async function startStore(home, platform, resume, name) {
   try {
     if (!resume.equals(await readFile(attempt.resume.path))) throw Error('Unexpected managed document');
     return { attemptRevision: attempt.job.revision, handoff, close,
+      async session() {
+        const { activity } = await cli('task', 'activity', ['--id', id]);
+        return activity.session ? cli('store', 'session-load', ['--id', id]) : null;
+      },
+      async progress(input) {
+        return cli('attempt', 'progress', [], input);
+      },
+      async screening() {
+        return cli('task', 'screening-sources-update', ['--owner-confirmed'],
+          { expectedRevision: 0, sources: { github: { content: 'Fictional portfolio work' } } });
+      },
       async check() {
         if (!active || (await cli('attempt', 'heartbeat')).event !== 'heartbeat') throw Error('Lost attempt');
         const current = await cli('store', 'resume-facts-get', ['--resume-id', selected.id]);

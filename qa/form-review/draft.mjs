@@ -41,7 +41,7 @@ export async function openDraft(mode = 'single', directory) {
       return snapshot;
     }
 
-    let frozen, store, sources, review, report;
+    let frozen, store, sources, review, report, stored;
     let reads = 0;
     let writes = 0;
     let round = 0;
@@ -54,7 +54,8 @@ export async function openDraft(mode = 'single', directory) {
       const observationRevision = writes + round + 1;
       const common = { draft: identity, attemptRevision: binding().attemptRevision, observationRevision };
       return {
-        current: { ...common, writer: 'filler', platformFamily, pages: snapshot.pages },
+        current: { ...common, writer: 'filler', platformFamily, pages: snapshot.pages,
+          session: { stored, pending: [], checklist: [] } },
         observation: { ...common, verifier: 'observer', pages: snapshot.pages, complete: snapshot.final,
           adapterState: 'accessible', uploadCapability: 'available',
           finalControlState: snapshot.final ? 'available' : 'unavailable', validationErrorControlIds: [],
@@ -82,6 +83,7 @@ export async function openDraft(mode = 'single', directory) {
     async function freeze(initialize) {
       if (directory) {
         check(store);
+        stored = await store.session();
         review = await openReview({ ...binding(), initialize });
       }
       round++;
@@ -96,7 +98,7 @@ export async function openDraft(mode = 'single', directory) {
     async function validate() {
       await store.check();
       const snapshot = await inspect();
-      check(fingerprint(snapshot) === frozen);
+      check(fingerprint(snapshot) === frozen && isDeepStrictEqual(await store.session(), stored));
       return evidence(snapshot, sources);
     }
 
