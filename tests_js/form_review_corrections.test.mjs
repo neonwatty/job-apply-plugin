@@ -383,3 +383,71 @@ test('an authorized matching checklist entry clears only after a fresh successfu
   assert.deepEqual(after.remainingActions, []);
   assert.deepEqual(after.corrected, [id]);
 });
+
+for (const ats of ['lever', 'Greenhouse']) {
+  test('filtered pending identities use the exact Store scope and preserve FIFO references on ' + ats, async t => {
+    const { startStore } = await import('../qa/form-review/store.mjs');
+    const { binding, capture, create } = await context(t);
+    const store = await startStore(binding.directory, ats, Buffer.from('Synthetic resume'), 'Correct Name');
+    try {
+      const field = { question: 'Synthetic name?', state: 'missing' };
+      await store.progress({ status: 'active', pendingFields: [field, field] });
+      const stored = await store.session();
+      assert.equal(stored.ats, ats);
+      const [a, b] = stored.pendingFields.map(row => row.reference);
+      assert.notEqual(a, b);
+      binding.platformFamily = ats.toLowerCase();
+      binding.attemptRevision = store.attemptRevision;
+      const input = capture(1, 'Correct Name');
+      const controller = await create();
+      const resolved = { id: 'profile.name', field };
+      input.current.session = { stored, pending: [resolved, { field }], checklist: [] };
+      assert.throws(() => controller.audit(input), /Unverified session continuity/);
+      input.current.session.pending = [resolved, resolved, { field }];
+      assert.throws(() => controller.audit(input), /Unverified session continuity/);
+      input.current.session.pending = [{ field }, resolved];
+      assert.equal(controller.audit(input).pendingCount, 1);
+      const result = await controller.handoff({ validate: () => input, send: store.handoff });
+      assert.equal(result.saved, 'needs_info');
+      const saved = await store.session();
+      assert.deepEqual(saved.pendingFields.map(row => row.reference), [a]);
+    } finally { await store.close(); }
+  });
+}
+
+for (const explicit of [false, true]) {
+  test('33 discrepancies can be corrected without truncating the handoff checklist, explicit=' + explicit, async t => {
+    const { create, resume, capture } = await context(t);
+    const review = await create();
+    function many(revision, value) {
+      const input = capture(revision, value);
+      for (let n = 1; n < 33; n++) {
+        const key = 'field' + n;
+        input.observation.fields.push({ ...input.observation.fields[0], key });
+        input.sources.push({ ...input.sources[0], key });
+      }
+      if (explicit) input.current.session.checklist = input.sources.map(({ key }) =>
+        ({ id: 'profile.' + key, action: 'profile_fact' }));
+      return input;
+    }
+    const initial = many(1, 'Different');
+    const report = review.audit(initial);
+    assert.equal(report.remainingActions.length, 33);
+    assert.equal(report.correctable.length, 33);
+    await assert.rejects(review.handoff({ validate: () => initial, send: assert.fail }), /checklist/);
+    const edits = [];
+    await review.correct({ validate: () => initial, edit: id => edits.push(id) });
+    assert.deepEqual(edits, report.correctable);
+    const second = await resume();
+    const next = many(2, 'Correct Name');
+    next.observation.fields[0].value = 'Different';
+    const remaining = second.audit(next);
+    assert.equal(remaining.remainingActions.length, 1);
+    assert.equal(remaining.corrected.length, 32);
+    await second.handoff({ validate: () => next, send(status, session) {
+      assert.equal(status, 'needs_info');
+      assert.deepEqual(session.handoffChecklist, [explicit ? 'profile_fact' : 'other_required_field']);
+      return status;
+    } });
+  });
+}

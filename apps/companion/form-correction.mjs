@@ -4,6 +4,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstat, open, readFile, readdir, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { validateHandoffChecklist } from '../../runtime/contracts/workspace/handoff-checklist.js';
+import { fromJSON } from '../../runtime/contracts/workspace/values.js';
 import { reviewSession } from './form-review-session.mjs';
 import { buildReviewedPacket } from './readiness-packet.mjs';
 
@@ -164,6 +166,7 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
   async function take(kind, validate) {
     const decision = pending;
     requireCurrent(decision && (kind !== 'batch' || (decision.ids.length && history.length < 2)));
+    if (kind === 'handoff') validateHandoffChecklist(fromJSON(decision.session.handoffChecklist));
     pending = null;
     spent = true;
     const { evidence, before, ids } = decision;

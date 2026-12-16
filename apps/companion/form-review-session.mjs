@@ -18,12 +18,19 @@ export function reviewSession({ current, sources, observation }, packet, correct
   const prior = stored?.pendingFields ?? [];
   const codes = stored?.handoffChecklist ?? [];
   requireContext(pending.length >= prior.length && checklist.length >= codes.length);
-  const incoming = { pendingFields: pending.map(item => item.field) };
-  const rebuilt = JSON.parse(serialize(buildClaimPending(fromJSON(incoming), fromJSON(stored),
-    fromJSON(current.platformFamily), fromJSON({ answers: {} }))));
+  // Implicit scope fingerprints retain the original ATS spelling.
+  const ats = stored && Object.hasOwn(stored, 'ats') ? stored.ats : current.platformFamily;
+  requireContext(ats === null || (typeof ats === 'string' &&
+    ats.trim().toLowerCase().replace(/[ _]+/gu, '-') === current.platformFamily));
+  function rebuild(pendingFields) {
+    return JSON.parse(serialize(buildClaimPending(fromJSON({ pendingFields }), fromJSON(stored),
+      fromJSON(ats), fromJSON({ answers: {} }))));
+  }
+  const rebuilt = rebuild(pending.map(item => item.field));
   requireContext(prior.every((item, index) => rebuilt[index].reference === item.reference));
   requireContext(codes.every((code, index) => code === checklist[index].action));
-  validateHandoffChecklist(fromJSON(checklist.map(item => item.action)));
+  // Codes must be valid even when the working list exceeds the Store limit.
+  for (const item of checklist) validateHandoffChecklist(fromJSON([item.action]));
 
   const verified = new Set(packet.audit.results.filter(item => item.status === 'verified').map(item => item.id));
   const matchesControl = item => {
@@ -37,7 +44,15 @@ export function reviewSession({ current, sources, observation }, packet, correct
     return source.role !== 'file';
   };
   const resolved = item => verified.has(item.id) && matchesControl(item);
-  const outstanding = pending.filter(item => !resolved(item));
+  const outstanding = pending.flatMap((item, index) =>
+    resolved(item) ? [] : [{ ...item, expected: prior[index]?.reference }]);
+  const pendingFields = outstanding.map(item => item.field);
+  // The Store reuses references FIFO per identity. Filtering can shift a later
+  // duplicate onto an earlier approval, even when the full list matched.
+  const history = new Set(prior.map(item => item.reference));
+  const filtered = rebuild(pendingFields);
+  requireContext(outstanding.every(({ expected }, index) => expected === undefined
+    ? !history.has(filtered[index].reference) : filtered[index].reference === expected));
   const actions = checklist.filter(item => !resolved(item));
   const tracked = new Set([...outstanding, ...actions].map(item => item.id));
   const handoffChecklist = actions.map(item => item.action);
@@ -49,7 +64,6 @@ export function reviewSession({ current, sources, observation }, packet, correct
     else if (source?.document === 'letter') handoffChecklist.push('cover_letter');
     else if (field?.required) handoffChecklist.push('other_required_field');
   }
-  validateHandoffChecklist(fromJSON(handoffChecklist));
   if (screeningSources && packet.readinessInput) {
     packet.readinessInput.screeningSources = structuredClone(screeningSources);
     packet.readiness = JSON.parse(serialize(recomputeClaimReadiness(fromJSON(packet.readinessInput),
@@ -61,7 +75,7 @@ export function reviewSession({ current, sources, observation }, packet, correct
     !correctionIds.has(item.id) || !matchesControl(item));
   return {
     requiresOwner,
-    session: { pendingFields: outstanding.map(item => item.field), handoffChecklist,
+    session: { pendingFields, handoffChecklist,
       answerKeys: stored?.answerKeys ?? [] }
   };
 }
