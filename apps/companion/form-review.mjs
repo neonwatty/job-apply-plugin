@@ -100,6 +100,7 @@ export function compareReview({ current, observation, sources }) {
     hashes.add(source.sha256);
   }
   const files = [...fields.values()].filter(f => f.role === 'file').flatMap(f => f.files ?? []);
+  const validationErrors = new Set(observation.validationErrorControlIds);
   const results = [];
   for (const id of new Set([...fields.keys(), ...answers.keys()])) {
     const field = fields.get(id);
@@ -109,7 +110,11 @@ export function compareReview({ current, observation, sources }) {
     if (field && (!seen.has(field.page) || field.generation !== seen.get(field.page).generation ||
         seen.get(field.page).current !== true || field.generation !== expected.get(field.page)?.generation ||
         field.observationRevision !== current.observationRevision)) status = 'stale';
-    if (passing.includes(status) && field.valid !== true) status = 'invalid';
+    if (passing.includes(status) && (field.valid !== true || validationErrors.has(id))) {
+      const rejectedDecline = status === 'verified' && field.role === 'checkbox' && field.value === false &&
+        source.consent === true && source.liveApproval === true && (field.valid === false || validationErrors.has(id));
+      status = rejectedDecline ? 'site-required-opt-in-conflict' : 'invalid';
+    }
     results.push({ id, role: (field ?? source).role, status });
   }
   if (blockers.length || observation.adapterState !== 'accessible') {

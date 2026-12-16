@@ -194,10 +194,14 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
     const info = report.status === 'Needs Info';
     const ready = report.status === 'Ready';
     const status = ready ? 'awaiting_review' : 'needs_info';
+    const blockers = [];
+    if (info) blockers.push({ type: 'information', code: 'owner-input-required' });
+    if (report.unresolved.some(item => item.status === 'site-required-opt-in-conflict')) {
+      blockers.push({ type: 'owner_review', code: 'site-required-opt-in-conflict' });
+    }
+    if (!blockers.length) blockers.push({ type: 'browser_handoff', code: 'browser-state-uncertain' });
     const session = ready ? { status: 'review', attemptRevision, readinessInput: packet.readinessInput }
-      : { status: 'active', attemptRevision, blockers: [info
-        ? { type: 'information', code: 'owner-input-required' }
-        : { type: 'browser_handoff', code: 'browser-state-uncertain' }] };
+      : { status: 'active', attemptRevision, blockers };
     requireCurrent(await send(status, { ...session, ...remaining }) === status);
     return { ...report, saved: status };
   }

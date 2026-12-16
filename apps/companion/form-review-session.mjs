@@ -36,6 +36,7 @@ export function reviewSession({ current, sources, observation }, packet, correct
   const matchesControl = item => {
     const source = sources.find(row => row.page + '.' + row.key === item.id);
     if (!source) return false;
+    if (item.action === 'cover_letter' && source.role === 'textbox') return true;
     if (item.action === 'resume_upload' || item.action === 'cover_letter') {
       return source.role === 'file' && source.document === (item.action === 'resume_upload' ? 'resume' : 'letter');
     }
@@ -57,6 +58,12 @@ export function reviewSession({ current, sources, observation }, packet, correct
   const tracked = new Set([...outstanding, ...actions].map(item => item.id));
   const handoffChecklist = actions.map(item => item.action);
   for (const item of packet.audit.results) {
+    if (item.status === 'site-required-opt-in-conflict') {
+      if (!actions.some(action => action.id === item.id && action.action === 'consent_choice')) {
+        handoffChecklist.push('consent_choice');
+      }
+      continue;
+    }
     if (tracked.has(item.id) || ['verified', 'owner-declined', 'not-applicable', 'unrequested'].includes(item.status)) continue;
     const field = observation.fields.find(row => row.page + '.' + row.key === item.id);
     const source = sources.find(row => row.page + '.' + row.key === item.id);

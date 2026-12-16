@@ -158,3 +158,86 @@ for (const [fixture, status] of [['replacement', 'wrong-document'], ['failed', '
     assert.equal(readinessInput, undefined);
   });
 }
+
+async function reviewFor(t, input, checklist = []) {
+  const { openReview } = await import('../apps/companion/form-correction.mjs');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const directory = await mkdtemp(join(tmpdir(), 'review-check-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const stored = { applicationId: 'sample', pendingFields: [], handoffChecklist: checklist.map(item => item.action) };
+  input.current.session = { stored, pending: [], checklist };
+  const controller = await openReview({ ...input.current, directory, initialize: true });
+  return { report: controller.audit(input), send: async () => {
+    let session;
+    await controller.handoff({ validate: () => input, send(status, payload) {
+      session = payload;
+      return status;
+    } });
+    return session;
+  } };
+}
+
+for (const server of [false, true]) {
+  test('approved unchecked consent rejection retains owner conflict, server=' + server, async t => {
+    const input = evidence();
+    const id = 'contact.remote';
+    Object.assign(input.sources[2], { consent: true, liveApproval: true });
+    if (server) input.observation.validationErrorControlIds = [id];
+    else input.observation.fields[2].valid = false;
+    const { report, send } = await reviewFor(t, input, server ? [] : [{ id, action: 'consent_choice' }]);
+    assert.equal(report.status, 'Needs Attention');
+    assert.deepEqual(report.correctable, []);
+    assert.deepEqual(report.remainingActions, ['consent_choice']);
+    const session = await send();
+    assert.deepEqual(session.pendingFields, []);
+    assert.deepEqual(session.blockers, [{ type: 'owner_review', code: 'site-required-opt-in-conflict' }]);
+  });
+}
+
+test('server field errors retain mapped work even when browser validity passes', async t => {
+  const input = evidence();
+  const id = 'contact.name';
+  input.observation.validationErrorControlIds = [id];
+  const { report, send } = await reviewFor(t, input, [{ id, action: 'profile_fact' }]);
+  assert.ok(!report.verified.includes(id));
+  assert.deepEqual(report.unresolved, [{ id, role: 'textbox', status: 'invalid' }]);
+  assert.deepEqual((await send()).handoffChecklist, ['profile_fact']);
+});
+
+function letterEvidence() {
+  const input = evidence();
+  input.sources[0].key = input.observation.fields[0].key = 'cover-letter';
+  return input;
+}
+
+test('verified text resolves only the mapped cover letter action', async t => {
+  const input = letterEvidence();
+  input.current.platformFamily = 'lever';
+  const retained = [{ id: 'contact.cover-letter', action: 'cover_letter' }, { action: 'verification' }];
+  const { report, send } = await reviewFor(t, input, retained);
+  assert.deepEqual(report.remainingActions, ['verification']);
+  assert.deepEqual((await send()).handoffChecklist, ['verification']);
+  const invalid = letterEvidence();
+  invalid.observation.fields[0].value = 'Different text';
+  assert.deepEqual((await reviewFor(t, invalid, retained)).report.remainingActions, ['cover_letter', 'verification']);
+});
+
+test('Ashby wire preserves the exact reserved text control for scheduled grant checks', async () => {
+  const { reviewedCoverLetter } = await import('../runtime/workspace-core/track-preparation.js');
+  const { fromJSON, serialize } = await import('../runtime/contracts/workspace/values.js');
+  const input = letterEvidence();
+  const { readinessInput, audit } = buildReviewedPacket(input);
+  assert.equal(audit.results[0].id, 'contact.cover-letter');
+  const id = 'letter-00000000-0000-0000-0000-000000000001';
+  const reference = { id, name: 'Demo', revision: 2 };
+  const jobs = fromJSON({ metadata: { coverLetters: { [id]: { ...reference, text: input.sources[0].value } } } });
+  const slot = fromJSON({ binding: { coverLetter: reference } });
+  const session = fromJSON({ readinessInput });
+  assert.throws(() => reviewedCoverLetter(jobs, slot, session, false), /owner attention/);
+  assert.deepEqual(JSON.parse(serialize(reviewedCoverLetter(jobs, slot, session, true))), reference);
+  input.sources.push({ ...input.sources[0], page: 'files' });
+  input.observation.fields.push({ ...input.observation.fields[0], page: 'files', generation: 2 });
+  assert.throws(() => buildReviewedPacket(input));
+});

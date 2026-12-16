@@ -1,3 +1,4 @@
+import { coverLetterControlId } from '../../runtime/contracts/workspace/cover-letters.js';
 import { compareReview } from './form-review.mjs';
 import { readFileSync } from 'node:fs';
 import { makeLiveFormManifest, makeLiveReadinessObservation, recomputeClaimReadiness } from '../../runtime/contracts/workspace/claim-session-readiness.js';
@@ -67,10 +68,16 @@ export function buildReviewedPacket(evidence) {
   const audit = compareReview(evidence);
   if (!audit.passed) return { audit, readiness: { status: 'blocked' } };
   const { current, observation } = evidence;
+  // The scheduled Ashby Store checks paste authority against this reserved
+  // ID. Keep page-qualified identities everywhere outside the wire packet.
+  const letters = observation.fields.filter(field => current.platformFamily === 'ashby' &&
+    field.role === 'textbox' && field.key === coverLetterControlId);
+  if (letters.length > 1) fail();
+  const wireId = id => letters.length && id === letters[0].page + '.' + coverLetterControlId ? coverLetterControlId : id;
   const controls = observation.fields.map(({ page, key, role, required }) =>
-    ({ id: page + '.' + key, role, required }));
+    ({ id: wireId(page + '.' + key), role, required }));
   const verifiedStates = audit.results.filter(item => item.status === 'verified')
-    .map(({ id, role }) => ({ id, state: role === 'file' ? 'accepted' : 'complete' }));
+    .map(({ id, role }) => ({ id: wireId(id), state: role === 'file' ? 'accepted' : 'complete' }));
   const { attemptRevision, platformFamily, observationRevision } = current;
   const { adapterState, uploadCapability, validationErrorControlIds, finalControlState } = observation;
   const packet = buildReadinessPacket({ attemptRevision, platformFamily, observationRevision,
