@@ -1,3 +1,5 @@
+import { coverLetterControlId } from '../../runtime/contracts/workspace/cover-letters.js';
+import { compareReview } from './form-review.mjs';
 import { readFileSync } from 'node:fs';
 import { makeLiveFormManifest, makeLiveReadinessObservation, recomputeClaimReadiness } from '../../runtime/contracts/workspace/claim-session-readiness.js';
 import { fromJSON, serialize } from '../../runtime/contracts/workspace/values.js';
@@ -61,12 +63,37 @@ export function buildReadinessPacket(input) {
   return {readinessInput,readiness};
 }
 
+// Ordinary preparation derives all states from the verifier's comparison.
+export function buildReviewedPacket(evidence) {
+  const audit = compareReview(evidence);
+  if (!audit.passed) return { audit, readiness: { status: 'blocked' } };
+  const { current, observation } = evidence;
+  // The scheduled Ashby Store checks paste authority against this reserved
+  // ID. Keep page-qualified identities everywhere outside the wire packet.
+  const letters = observation.fields.filter(field => current.platformFamily === 'ashby' &&
+    field.role === 'textbox' && field.key === coverLetterControlId);
+  if (letters.length > 1) fail();
+  const wireId = id => letters.length && id === letters[0].page + '.' + coverLetterControlId ? coverLetterControlId : id;
+  const controls = observation.fields.map(({ page, key, role, required }) =>
+    ({ id: wireId(page + '.' + key), role, required }));
+  const verifiedStates = audit.results.filter(item => item.status === 'verified')
+    .map(({ id, role }) => ({ id: wireId(id), state: role === 'file' ? 'accepted' : 'complete' }));
+  const { attemptRevision, platformFamily, observationRevision } = current;
+  const { adapterState, uploadCapability, validationErrorControlIds, finalControlState } = observation;
+  const packet = buildReadinessPacket({ attemptRevision, platformFamily, observationRevision,
+    complete: true, inventories: [{ controls }], verifiedStates,
+    adapterState, uploadCapability, validationErrorControlIds, finalControlState });
+  if (packet.readiness.status !== 'ready') return { audit, readiness: packet.readiness };
+  return { audit, ...packet };
+}
+
 if (process.argv[1]?.endsWith('/readiness-packet.mjs')) {
   try {
-    if (process.argv.length !== 4 || process.argv[2] !== '--input' || process.argv[3] === '-') fail();
-    const source = readFileSync(process.argv[3]);
+    const review = process.argv.length === 3 && process.argv[2] === '--review';
+    if (!review && (process.argv.length !== 4 || process.argv[2] !== '--input' || process.argv[3] === '-')) fail();
+    const source = readFileSync(review ? 0 : process.argv[3]);
     if (source.length > 256 * 1024) fail();
-    const packet = buildReadinessPacket(JSON.parse(source.toString('utf8')));
+    const packet = (review ? buildReviewedPacket : buildReadinessPacket)(JSON.parse(source.toString('utf8')));
     process.stdout.write(`${JSON.stringify({ok:true,...packet})}\n`);
   } catch {
     process.stdout.write(`${JSON.stringify({ok:false,error:'invalid value-free form observation'})}\n`);
