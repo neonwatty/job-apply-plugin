@@ -119,7 +119,6 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
       current.attemptRevision === attemptRevision && current.platformFamily === platformFamily &&
       current.observationRevision > (history.at(-1)?.revision ?? 0));
     const packet = buildReviewedPacket(evidence);
-    const session = reviewSession(evidence, packet);
     const { results, blockers } = packet.audit;
     const fields = new Map(observation.fields.map(field => [key(field), field]));
     const answers = new Map(sources.map(source => [key(source), source]));
@@ -147,10 +146,10 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
     else if (problems.length && history.length >= 2) stop = 'correction-limit';
     else if (problems.some(item => !authorizedChange(item, fields.get(item.id), answers.get(item.id)) ||
         (item.role === 'file' && observation.uploadCapability !== 'available'))) stop = 'owner-action';
-    if (!stop && !problems.length && (session.pendingFields.length || session.handoffChecklist.length)) {
-      stop = 'remaining-session-actions';
-    }
-    const ids = stop ? [] : problems.map(item => item.id);
+    const candidates = stop ? [] : problems.map(item => item.id);
+    const { session, requiresOwner } = reviewSession(evidence, packet, new Set(candidates));
+    if (!stop && requiresOwner) stop = 'remaining-session-actions';
+    const ids = stop ? [] : candidates;
     const report = summary(packet, history, stop, ids);
     report.pendingCount = session.pendingFields.length;
     report.remainingActions = [...session.handoffChecklist];
@@ -164,9 +163,9 @@ export async function openReview({ directory, draft, attemptRevision, writer, pl
 
   async function take(kind, validate) {
     const decision = pending;
+    requireCurrent(decision && (kind !== 'batch' || (decision.ids.length && history.length < 2)));
     pending = null;
     spent = true;
-    requireCurrent(decision && (kind !== 'batch' || (decision.ids.length && history.length < 2)));
     const { evidence, before, ids } = decision;
     requireCurrent(isDeepStrictEqual(await validate(), evidence));
     const latest = await lstat(folder);

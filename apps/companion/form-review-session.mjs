@@ -9,7 +9,7 @@ function requireContext(valid) {
 
 // Private inputs stay in memory. The Store reconstructs opaque references from
 // the original pending inputs. Reject any loss or substitution before sending.
-export function reviewSession({ current, sources, observation }, packet) {
+export function reviewSession({ current, sources, observation }, packet, correctionIds) {
   const context = current.session;
   requireContext(context && Object.hasOwn(context, 'stored') && Array.isArray(context.pending)
     && Array.isArray(context.checklist));
@@ -26,9 +26,9 @@ export function reviewSession({ current, sources, observation }, packet) {
   validateHandoffChecklist(fromJSON(checklist.map(item => item.action)));
 
   const verified = new Set(packet.audit.results.filter(item => item.status === 'verified').map(item => item.id));
-  const resolved = item => {
-    if (!verified.has(item.id)) return false;
+  const matchesControl = item => {
     const source = sources.find(row => row.page + '.' + row.key === item.id);
+    if (!source) return false;
     if (item.action === 'resume_upload' || item.action === 'cover_letter') {
       return source.role === 'file' && source.document === (item.action === 'resume_upload' ? 'resume' : 'letter');
     }
@@ -36,6 +36,7 @@ export function reviewSession({ current, sources, observation }, packet) {
     if (item.action === 'consent_choice') return source.consent === true && source.liveApproval === true;
     return source.role !== 'file';
   };
+  const resolved = item => verified.has(item.id) && matchesControl(item);
   const outstanding = pending.filter(item => !resolved(item));
   const actions = checklist.filter(item => !resolved(item));
   const tracked = new Set([...outstanding, ...actions].map(item => item.id));
@@ -54,6 +55,13 @@ export function reviewSession({ current, sources, observation }, packet) {
     packet.readiness = JSON.parse(serialize(recomputeClaimReadiness(fromJSON(packet.readinessInput),
       fromJSON(current.attemptRevision), fromJSON(current.platformFamily))));
   }
-  return { pendingFields: outstanding.map(item => item.field), handoffChecklist,
-    answerKeys: stored?.answerKeys ?? [] };
+  // Generated fallback actions describe the current audit. Only existing or
+  // explicitly supplied checklist items can add independent owner work.
+  const requiresOwner = outstanding.length > 0 || actions.some(item =>
+    !correctionIds.has(item.id) || !matchesControl(item));
+  return {
+    requiresOwner,
+    session: { pendingFields: outstanding.map(item => item.field), handoffChecklist,
+      answerKeys: stored?.answerKeys ?? [] }
+  };
 }

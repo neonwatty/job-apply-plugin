@@ -327,3 +327,59 @@ test('unmapped checklist items and missing session context cannot reach Ready', 
   } });
   assert.equal(saved.saved, 'needs_info');
 });
+
+for (const owner of ['verification', 'pending', 'consent_choice', 'unmapped']) {
+  test('owner-only ' + owner + ' prevents an otherwise authorized batch and survives handoff', async t => {
+    const { create, capture, binding } = await context(t);
+    const review = await create();
+    const input = capture(1, 'Incorrect');
+    const id = 'profile.name';
+    const session = input.current.session;
+    session.checklist = [{ id, action: 'profile_fact' }];
+    if (owner === 'pending') session.pending.push({ field: { question: 'Synthetic question?', state: 'missing' } });
+    else if (owner === 'unmapped') session.checklist.push({ action: 'profile_fact' });
+    else session.checklist.push({ id, action: owner });
+    session.stored = { applicationId: 'sample', pendingFields: [],
+      handoffChecklist: session.checklist.map(item => item.action) };
+    const report = review.audit(input);
+    assert.deepEqual(report.correctable, []);
+    assert.equal(report.status, owner === 'pending' ? 'Needs Info' : 'Needs Attention');
+    assert.ok(report.blockers.includes('remaining-session-actions'));
+    let edits = 0;
+    await assert.rejects(review.correct({ validate: () => input, edit() { edits++; } }));
+    assert.equal(edits, 0);
+    const folder = join(binding.directory, (await readdir(binding.directory))[0]);
+    assert.deepEqual((await readdir(folder)).sort(), ['0', 'checkpoint']);
+    const result = await review.handoff({ validate: () => input, send(status, payload) {
+      assert.equal(status, 'needs_info');
+      assert.equal(payload.readinessInput, undefined);
+      assert.deepEqual(payload.pendingFields, session.pending.map(item => item.field));
+      assert.deepEqual(payload.handoffChecklist, session.stored.handoffChecklist);
+      return status;
+    } });
+    assert.equal(result.batches, 0);
+    assert.equal(result.saved, 'needs_info');
+  });
+}
+
+test('an authorized matching checklist entry clears only after a fresh successful audit', async t => {
+  const { create, resume, capture } = await context(t);
+  const review = await create();
+  const input = capture(1, 'Incorrect');
+  const id = 'profile.name';
+  input.current.session.checklist = [{ id, action: 'profile_fact' }];
+  input.current.session.stored = { applicationId: 'sample', pendingFields: [], handoffChecklist: ['profile_fact'] };
+  const report = review.audit(input);
+  assert.deepEqual(report.correctable, [id]);
+  assert.deepEqual(report.remainingActions, ['profile_fact']);
+  const edits = [];
+  await review.correct({ validate: () => input, edit: field => edits.push(field) });
+  assert.deepEqual(edits, [id]);
+  const next = await resume();
+  const fresh = capture(2, 'Correct Name');
+  fresh.current.session = input.current.session;
+  const after = next.audit(fresh);
+  assert.equal(after.status, 'Ready');
+  assert.deepEqual(after.remainingActions, []);
+  assert.deepEqual(after.corrected, [id]);
+});
