@@ -45,8 +45,12 @@ export function reviewSession({ current, sources, observation }, packet, correct
     return source.role !== 'file';
   };
   const resolved = item => verified.has(item.id) && matchesControl(item);
+  // A confirmed decline answers the question even when the site still
+  // requires an owner decision. Keep its checklist action unresolved.
+  const declined = new Set(packet.audit.results
+    .filter(item => item.status === 'site-required-opt-in-conflict').map(item => item.id));
   const outstanding = pending.flatMap((item, index) =>
-    resolved(item) ? [] : [{ ...item, expected: prior[index]?.reference }]);
+    resolved(item) || declined.has(item.id) ? [] : [{ ...item, expected: prior[index]?.reference }]);
   const pendingFields = outstanding.map(item => item.field);
   // The Store reuses references FIFO per identity. Filtering can shift a later
   // duplicate onto an earlier approval, even when the full list matched.

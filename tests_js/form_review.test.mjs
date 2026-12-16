@@ -241,3 +241,43 @@ test('Ashby wire preserves the exact reserved text control for scheduled grant c
   input.observation.fields.push({ ...input.observation.fields[0], page: 'files', generation: 2 });
   assert.throws(() => buildReviewedPacket(input));
 });
+
+for (const unrelated of [false, true]) {
+  test('resumed rejected consent decline clears only its answered pending field, unrelated=' + unrelated, async t => {
+    const { startStore } = await import('../qa/form-review/store.mjs');
+    const { openReview } = await import('../apps/companion/form-correction.mjs');
+    const { mkdtemp, realpath, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const directory = await realpath(await mkdtemp(join(tmpdir(), 'review-consent-')));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const store = await startStore(directory, 'ashby', Buffer.from('Synthetic resume'), 'Synthetic Name');
+    try {
+      const id = 'contact.remote';
+      const field = { question: 'Join fictional outreach?', state: 'sensitive', sensitive: true };
+      const other = { question: 'Another question?', state: 'missing' };
+      const pending = [{ id, field }];
+      if (unrelated) pending.push({ field: other });
+      await store.progress({ status: 'active', pendingFields: pending.map(item => item.field),
+        handoffChecklist: ['consent_choice'] });
+      const stored = await store.session();
+      const input = evidence();
+      input.current.attemptRevision = input.observation.attemptRevision = store.attemptRevision;
+      input.current.session = { stored, pending, checklist: [{ id, action: 'consent_choice' }] };
+      Object.assign(input.sources[2], { consent: true, liveApproval: true, sensitive: true, perUse: true });
+      input.observation.fields[2].valid = false;
+      const controller = await openReview({ ...input.current, directory, initialize: true });
+      const report = controller.audit(input);
+      assert.equal(report.status, unrelated ? 'Needs Info' : 'Needs Attention');
+      assert.equal(report.pendingCount, unrelated ? 1 : 0);
+      assert.deepEqual(report.correctable, []);
+      await controller.handoff({ validate: () => input, send: store.handoff });
+      const saved = await store.session();
+      assert.deepEqual(saved.pendingFields.map(row => row.reference),
+        unrelated ? [stored.pendingFields[1].reference] : []);
+      assert.deepEqual(saved.handoffChecklist, ['consent_choice']);
+      assert.ok(saved.blockers.some(item => item.type === 'owner_review' && item.code === 'site-required-opt-in-conflict'));
+      assert.equal(saved.blockers.some(item => item.type === 'information'), unrelated);
+    } finally { await store.close(); }
+  });
+}
