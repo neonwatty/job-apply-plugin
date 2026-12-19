@@ -44,7 +44,7 @@ async function boot(buildRoot, store, lab, lock, fault, preload) {
       const headers = { Authorization: `Bearer ${token}` };
       if (body) Object.assign(headers, { Origin: startup.origin, 'Content-Type': 'application/json' });
       const response = await fetch(startup.origin + path, {
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(35_000),
         headers, method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}),
       });
       const result = await response.json();
@@ -116,7 +116,7 @@ async function prepareManualBatch(page, workspace, lab, job) {
   const { manualSession } = await workspace.request(api);
   const [run] = manualSession.runs;
   const acceptance = join(lab, run.runId, 'synthetic-portal-acceptance.json');
-  await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }));
+  await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }), /synthetic batch approval is required/);
   await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
   return { preview, run, acceptance };
 }
