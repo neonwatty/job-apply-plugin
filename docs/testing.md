@@ -212,10 +212,10 @@ select the exact fictional Ready job, start its detached attempt, grant bounded
 review-only authority, and finish at final review with zero final actions. Current live ATS evidence remains the narrow
 Pinterest Greenhouse observation; broader current-form coverage is unverified.
 
-## Installed Job Apply verification and recovery
+## Installed Job Apply verification and recovery in Google Chrome
 
-Run this opt-in check with a signed-in Codex CLI, Node.js 22+, repository dependencies and
-Playwright Chromium. It uses model calls and requires a new output directory.
+This opt-in check needs a signed-in Codex CLI, Node.js 22+, repository dependencies,
+OpenSSL and installed Google Chrome stable. It uses model calls and a new output directory.
 
 ```sh
 npm run build:check
@@ -225,19 +225,61 @@ node tools/greenhouse-recovery-agent.mjs /tmp/job-apply-recovery-results
 The runner installs the checkout into a temporary Codex home, verifies the package bytes
 and links that installation's Job Apply skill into an isolated project. Three ephemeral
 Codex turns choose the actions for 13 fictional Greenhouse forms. Each starts at Review
-with an accepted synthetic résumé and has a separate Store and simulated owner. The
-browser intercepts every request and forwards only uploads and approved submissions to
-a loopback server. The agent receives masked screenshots and control state. It has no
-shell, web search or real application tools.
+with an accepted synthetic résumé and has a separate Store and simulated owner.
 
-The check compares actual clicks, approval rounds, field corrections, final POSTs,
-acceptances and Store decisions with the scripted expectations. Open `matrix.md` in
-the results directory for the case list, masked evidence, traces and agent reports.
-A correct hold counts as a pass when the agent cannot verify submission.
+The installed adapter launches headless Google Chrome for this check. Each case checks
+the browser brand and secure context. The form, upload, final request and response use
+loopback HTTPS with a per-run certificate. The fixture server has no role in the retry
+or receipt decision. Chrome's actual requests and the server's POSTs and acceptances
+are counted separately. The agent sees masked screenshots and control state.
 
-The native host interface is `openSubmissionBrowser` in `src/cli/native-live-submission.ts`.
-Only a browser integration which controls the delivery path can report a pre-dispatch
-block. The test adapter closes the path before reporting a native validation failure.
-A production host must also enforce cancellation and the deadline at activation and bind
-receipt evidence to the exact posting and attempt. This test does not establish those
-capabilities in ordinary Chrome, the standalone CLI or a live Greenhouse deployment.
+Open `matrix.md` in the results directory for the case list, masked evidence, traces and
+agent reports. `chrome.json` records browser versions and installed adapter hashes. A
+correct hold counts as a pass when the agent cannot verify submission.
+
+To run the additional browser boundary checks using Google Chrome instead of the
+standard CI Chromium install, use
+
+```sh
+JOB_APPLY_TEST_CHROME=1 node --test --test-name-pattern='Chrome binds' tests_js/workspace_greenhouse_simulator.test.mjs
+```
+
+## Using the installed managed Chrome integration
+
+The browser owner imports `launchSubmissionChrome` and `openChromeSubmission` from
+`runtime/cli/chrome-submission.js`. The host supplies Playwright's Chromium driver.
+The launcher selects the Google Chrome channel and defaults to visible mode. Create
+one binding before navigating to the posting, after consent for this browser. An
+existing owner tab cannot safely acquire these guarantees halfway through a run.
+
+```js
+const browser = await launchSubmissionChrome(chromium);
+const tab = await openChromeSubmission(browser, storeRoot, binding);
+await tab.page.goto(binding.posting);
+// Complete the authorized fill and Store handoff on this same tab.
+const item = await tab.fingerprint(jobRevision);
+// Run the normal private preview and approval workflow with { jobs: [item] }.
+const result = await tab.submit(approvalId);
+```
+
+The application owner supplies a trusted `ChromePosting` binding with the canonical
+posting, employer, job ID, exact same-origin action and upload URLs, managed résumé
+SHA-256, visible upload acceptance text and receipt selector. Keep private handles,
+answers, approval IDs and file details out of the model transcript. The integration
+owns its context and request routes for its lifetime. Do not add other routes.
+
+For a verified validation block with remaining corrections, use `tab.correct(answers)`
+with a private Map of every affected field ID to an authorized answer. Recheck the
+form, hand off again and obtain a fresh preview and approval before another attempt.
+For a matching receipt use `tab.verify()` to check the response and visible outcome.
+Keep unresolved tabs available for owner review. Close the binding only after the
+user no longer needs it.
+
+The supported contract is a single-document native form with stable IDs, one accepted
+file, text inputs or single selects, and a synchronous same-origin fetch during the
+native submit event. The browser validates a JSON body containing `fields` and the
+`upload` reference from the verified upload response. A successful response must
+return a new opaque identifier shown on the posting's `/confirmation` page alongside
+the employer-specific thank-you heading. Correction is limited to editable text fields.
+Other layouts, iframe widgets, XHR, redirects, asynchronous submission protocols and
+unknown outcomes require review. The Chrome runs do not establish live ATS compatibility.

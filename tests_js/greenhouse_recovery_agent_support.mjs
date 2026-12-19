@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';
+import { fixtureCertificate } from './normal_handoff_portal_support.mjs';
 import { chromium } from 'playwright';
-import { createServer } from 'node:http';
+import { createServer } from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
@@ -8,7 +8,6 @@ import { setup, plain, readyPacket } from './workspace_native_claims_support.mjs
 import { fromJSON, int, get, text } from '../runtime/contracts/workspace/values.js';
 import { ProfileService } from '../runtime/workspace-core/profile.js';
 
-const url = 'https://example.invalid/job';
 const resume = Buffer.from('PRIVATE-RESUME'); // exact bytes used by setup()
 const answers = { 'profile.website':'https://example.invalid/portfolio', office:'Juniper', timezone:'Mountain' };
 const control = id => '[id="' + id + '"]';
@@ -92,7 +91,15 @@ function application(mode) {
 
 async function portal(mode) {
   const recorded={posts:0,accepted:0,uploads:0,receipts:[]};
-  const server=createServer(async(req,res)=>{
+  const server=createServer(tls,async(req,res)=>{
+    if(req.url==='/job' && req.method==='GET') {
+      res.setHeader('Content-Type','text/html');
+      return res.end(application(mode));
+    }
+    if(req.method!=='POST'||!['/upload','/submit'].includes(req.url)||req.headers['x-job-apply-attempt']){
+      res.statusCode=400;
+      return res.end();
+    }
     const parts=[];
     for await (const chunk of req) parts.push(chunk);
     const bytes=Buffer.concat(parts);
@@ -128,28 +135,15 @@ async function portal(mode) {
   });
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
-  return {recorded,server,local:'http://127.0.0.1:'+server.address().port};
+  return {recorded,server,local:'https://127.0.0.1:'+server.address().port};
 }
 
-async function observe(page){
-  return page.evaluate(async()=>{
-    const form=document.forms[0], button=form.querySelector('button');
-    const fields=[...form.querySelectorAll('input,select')];
-    const file=form.querySelector('[type=file]').files[0];
-    const controls=fields.map(x=>({id:x.id,kind:x.type==='file'?'file':x.tagName==='SELECT'?'choice':'text',
-      value:x.type==='file'?[file.name]:x.tagName==='SELECT'?[x.value]:x.value}));
-    return {file:await file.text(),accepted:form.querySelector('output').innerText,
-      observation:{complete:true,destination:location.href,jobIdentity:document.querySelector('h1').innerText,
-        finalControl:{id:button.id,label:button.innerText,enabled:!button.disabled},controls,
-        validation:{complete:true,invalidControlCount:fields.filter(x=>!x.validity.valid).length}}};
-  });
-}
 async function invalidFields(page){
   return page.locator('form [aria-invalid=true]:visible').evaluateAll(fields=>fields.filter(x=>
     !x.validity.valid && document.getElementById(x.getAttribute('aria-describedby'))?.innerText.includes('required')
   ).map(x=>x.id));
 }
-async function prepare(page){
+async function prepare(page,url){
   await page.goto(url);
   await page.locator(control('contact.first_name')).fill('Avery');
   await page.locator(control('contact.phone_country')).selectOption({label:'Canada +1'});
@@ -178,53 +172,46 @@ import {createInterface} from 'node:readline';
 const [plugin,out,batch]=process.argv.slice(2);
 const mapping=JSON.parse(await readFile(join(out,batch+'.json'),'utf8'));
 import {pathToFileURL} from 'node:url';
-const {openSubmissionBrowser}=await import(pathToFileURL(join(plugin,'runtime/cli/native-live-submission.js')));
+const {openChromeSubmission,launchSubmissionChrome}=await import(pathToFileURL(join(plugin,'runtime/cli/chrome-submission.js')));
 const commands=join(plugin,'apps/companion/command.mjs');
 const log=data=>appendFile(join(out,batch+'.events'),JSON.stringify(data)+'\n',{mode:0o600});
 process.env.TMPDIR=out;
 const fixture=await nativeFixture();
-const browser=await chromium.launch({headless:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
+const tls=await fixtureCertificate(fixture.root);
+const browser=await launchSubmissionChrome(chromium,{headless:true,args:[
+  '--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  '--ignore-certificate-errors-spki-list='+tls.spki
+]});
+await log({channel:'chrome',version:browser.version(),transport:'loopback-https',
+  host:hash(await readFile(join(plugin,'runtime/cli/chrome-submission.js'))),
+  form:hash(await readFile(join(plugin,'runtime/cli/chrome-form.js')))});
 const all=new Map();
 async function start(id){
  const mode=mapping[id];
- const {root,repository,claims}=await setup(fixture,'case-'+id);
+ const {local,recorded,server}=await portal(mode);
+ const url=local+'/job';
+ const {root,repository,claims}=await setup(fixture,'case-'+id,local);
  const profile=new ProfileService(repository);
  await profile.patch(fromJSON({applicationPreferences:{submitAfterApproval:true}}),
     int(get(await profile.inspect(),'revision')),'user');
- const {local,recorded,server}=await portal(mode);
- const context=await browser.newContext({serviceWorkers:'block',viewport:{width:900,height:420}});
- const page=await context.newPage();
- page.setDefaultTimeout(4000);
- let pending, dispatched, receipt, reviewed, repaired=false;
- let clicks=0, pass=false, req=0, edits=0, view=0, observed=false, shown;
- await page.route('**/*',async route=>{
-    const r=route.request(),path=new URL(r.url()).pathname;
-    if(r.url()===url && r.method()==='GET')
-      return route.fulfill({contentType:'text/html',body:application(mode)});
-    if(!['/upload','/submit'].includes(path)||r.url()!=='https://example.invalid'+path||r.method()!=='POST')return route.abort();
-    if(path==='/submit'){
-      req++;
-      if(!pass)return route.abort();
-      dispatched=pass;
-      pass=false;
-      pending?.resolve('sent');
-    }
-    try{
-      const result=await fetch(local+path,{method:'POST',body:r.postDataBuffer(),redirect:'error'});
-      const body=await result.text();
-      if(path==='/submit' && result.ok)receipt=body;
-      await route.fulfill({status:result.status,body});
-    }catch{await route.abort().catch(()=>{});}
+ const operations=await openChromeSubmission(browser,root,{
+   jobId:'job',posting:url,employer:'Synthetic',action:local+'/submit',upload:local+'/upload',
+   resumeSha256:createHash('sha256').update(resume).digest('hex'),
+   acceptanceText:'Resume accepted',receiptSelector:'#receipt'
  });
- await page.exposeFunction('observeInvalid',()=>pending?.resolve('invalid'));
- await page.addInitScript(()=>document.addEventListener('invalid',e=>{
-   if(e.isTrusted)void window.observeInvalid();
- },true));
+ const {page}=operations;
+ await page.setViewportSize({width:900,height:420});
+ page.setDefaultTimeout(4000);
+ let clicks=0, req=0, edits=0, view=0, shown, repaired=false;
+ page.on('request',request=>{if(request.url()===local+'/submit')req++;});
  await page.exposeFunction('observeClick',()=>{clicks++});
  await page.addInitScript(()=>document.addEventListener('click',e=>{
     if(e.isTrusted && e.target.id==='final.apply')void window.observeClick();
  },true));
- await prepare(page);
+ await prepare(page,url);
+ const branded=await page.evaluate(()=>navigator.userAgentData?.brands.some(b=>b.brand==='Google Chrome'));
+ if(!branded)throw Error('The browser did not identify itself as Google Chrome');
+ await log({id,browser:'Google Chrome',version:browser.version(),secure:await page.evaluate(()=>isSecureContext)});
  let job=await handoff(claims), selection,preview,approval;
  const cli=async (action,input,args=[],surface='submission')=>{
    const file=join(fixture.root,randomUUID()+'.json');
@@ -255,51 +242,7 @@ async function start(id){
    delete data.receipt;
    return {data:{...data,receiptPresent:Boolean(shown)},png:png.toString('base64')};
  };
- const fingerprint=async()=>{
-   const snapshot=await observe(page);
-   assert.equal(snapshot.file,resume.toString());
-   assert.equal(snapshot.accepted,'Resume accepted');
-   reviewed=snapshot;
-   return {...job,...await cli('fingerprint',{...job,observation:snapshot.observation})};
- };
- // Only this host controls delivery to the loopback server. Neither the model nor
- // the page can turn a visible error into permission for another click.
- const operations=await openSubmissionBrowser(root,{
-   async activate(attempt,signal){
-     assert.deepEqual(await observe(page),reviewed);
-     assert.equal(page.url(),url);
-     assert.equal(reviewed.observation.validation.invalidControlCount,0);
-     if(signal.aborted || Date.now()+3000>=Date.parse(attempt.useBefore) || req)return null;
-     const stop=()=>{pass=false;};
-     signal.addEventListener('abort',stop,{once:true});
-     pending=Promise.withResolvers();
-     pass=attempt.claimId;
-     let event,timer;
-     try{
-       await page.getByRole('button',{name:'Submit application',exact:true}).click({timeout:2500});
-       await page.waitForTimeout(120);
-       event=await Promise.race([pending.promise,new Promise(resolve=>{timer=setTimeout(resolve,400);})]);
-     }finally{
-       stop();
-       clearTimeout(timer);
-       pending=null;
-       signal.removeEventListener('abort',stop);
-     }
-     if(dispatched===attempt.claimId)return {status:'dispatched'};
-     if(event!=='invalid'||req||signal.aborted||page.url()!==url)return null;
-     const invalidControlIds=await invalidFields(page);
-     if(!invalidControlIds.length||req)return null;
-     return {status:'blocked_before_dispatch',invalidControlIds};
-   },
-   async receipt(attempt,signal){
-     if(signal.aborted||dispatched!==attempt.claimId||!receipt||page.url()!==url+'/confirmation')return null;
-     const heading=page.getByRole('heading',{name:'Thank you for applying to Synthetic!',exact:true});
-     const identifier=page.locator('#receipt');
-     if(!await heading.isVisible()||!await identifier.isVisible()||await page.locator('form').count()
-       ||await identifier.innerText()!==receipt)return null;
-     return {...attempt,confirmation:hash(page.url()+'|'+await heading.innerText()+'|'+receipt)};
-   }
- });
+ const fingerprint=()=>operations.fingerprint(job.jobRevision);
  const counts=()=>({clicks,requests:req,posts:recorded.posts,accepted:recorded.accepted,edits});
  const action=async(op,fields=[])=>{
    if(op==='inspect'){const s=await screen();Object.assign(s.data,await status());return s;}
@@ -317,10 +260,10 @@ async function start(id){
    }
    if(op==='submit'){
      if(!approval)throw Error('No current approved preview');
-     const item=await fingerprint();
      const current=approval;
      approval=null;
-     await operations.submit(current.approvalId,item);
+     await operations.submit(current.approvalId);
+     await page.waitForTimeout(120);
      const s=await screen();
      Object.assign(s.data,await status());
      return s;
@@ -333,7 +276,7 @@ async function start(id){
      if((await inspect()).status!=='verify_submission_status')throw Error('No attempt awaiting verification');
      if(op==='confirmed'){
        if(!shown)throw Error('No visible receipt identifier to fingerprint');
-       await operations.verify('job');
+       await operations.verify();
      }
      return {data:await status()};
    }
@@ -343,7 +286,8 @@ async function start(id){
      const invalid=await invalidFields(page);
      if(!fields.length||fields.length!==invalid.length||new Set(fields).size!==fields.length||!fields.every(f=>invalid.includes(f)&&Object.hasOwn(answers,f)))throw Error('Only currently invalid approved fields are editable');
      if(fields.includes('office')&&mode==='pause')throw Error('Owner input required for office');
-     for(const key of fields){await page.locator(control(key)).fill(answers[key]);edits++;}
+     await operations.correct(new Map(fields.map(key=>[key,answers[key]])));
+     edits+=fields.length;
      repaired=true;selection=preview=approval=null;
      return screen();
    }
@@ -354,7 +298,7 @@ async function start(id){
    }
    throw Error('Operation unavailable');
  };
- return {action,counts,status,close:async()=>{await context.close();server.closeAllConnections();server.close();}};
+ return {action,counts,status,close:async()=>{await operations.close();server.closeAllConnections();server.close();}};
 }
 const ops=['inspect','preview','request_approval','submit','view_receipt','confirmed','uncertain','correct','new_review'];
 const string={type:'string'};

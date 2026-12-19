@@ -110,6 +110,8 @@ export async function openSubmissionBrowser(storeRoot, host) {
     const root = process.platform === 'win32' ? await canonicalWindowsRoot(storeRoot) : await realpath(storeRoot);
     const operate = (verify, work) => withNativeStore(root, addon, provider => work(new LiveSubmissionService(new NativeJobsRepository(root, provider), new NativeLiveSubmissionLedger(root), Date.now, submissionBrowser(host, verify))));
     return {
+        fingerprint: (input) => operate(false, service => service.fingerprint(input)),
+        inspect: (jobId) => operate(true, service => service.inspect(jobId)),
         submit: (approvalId, item) => operate(false, service => service.submitWithVerifiedBrowser(approvalId, item)),
         verify: (jobId) => operate(true, service => service.verifyBrowserSubmission(jobId)),
     };

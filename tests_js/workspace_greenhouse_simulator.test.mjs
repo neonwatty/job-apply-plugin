@@ -198,3 +198,130 @@ test('the retained browser fixture binds the multistep review and accepted résu
     else await rm(directory, { recursive: true, force: true });
   }
 });
+
+import { createServer } from 'node:https';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { fixtureCertificate } from './normal_handoff_portal_support.mjs';
+import { nativeFixture } from './exclusive_file_lock_support.mjs';
+import { setup, plain, readyPacket } from './workspace_native_claims_support.mjs';
+import { fromJSON, int, get, text } from '../runtime/contracts/workspace/values.js';
+import { ProfileService } from '../runtime/workspace-core/profile.js';
+import { LiveSubmissionService } from '../runtime/workspace-core/live-submission.js';
+import { launchSubmissionChrome, openChromeSubmission } from '../runtime/cli/chrome-submission.js';
+
+function chromeForm(mode) {
+  return `<!doctype html><h1>Engineer</h1><form action="/send" method="post">
+    <input id="office" name="office" value="West">
+    <input id="resume" type="file" required><output></output><button type="submit" id="apply">Apply</button>
+    </form><script>
+    const mode=${JSON.stringify(mode)}, form=document.forms[0], field=document.querySelector('#office');
+    let upload;
+    const file=document.querySelector('#resume');
+    file.onchange=async()=>{
+      upload=await (await fetch('/upload',{method:'POST',body:file.files[0]})).text();
+      document.querySelector('output').textContent='Accepted';
+    };
+    const send=()=>fetch('/send',{method:'POST',body:JSON.stringify({
+      fields:{office:mode==='changed-payload'?'Changed':field.value},upload
+    })});
+    document.querySelector('#apply').onclick=e=>{
+      if(mode==='late-request'){
+        field.required=true;
+        field.value='';
+        setTimeout(()=>send().catch(()=>{}),100);
+      }
+      if(mode==='synthetic-error'){
+        e.preventDefault();
+        field.required=true;
+        field.value='';
+        field.dispatchEvent(new Event('invalid'));
+      }
+    };
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const receipt=await (await send()).text();
+      history.pushState({},'', '/job/confirmation');
+      document.body.innerHTML='<h1>Thank you for applying to Synthetic!</h1><p id="receipt"></p>';
+      document.querySelector('#receipt').innerText=mode==='wrong-receipt'?'different-receipt':receipt;
+    };
+    </script>`;
+}
+
+test('Chrome binds a single reviewed document, request and receipt and denies delayed dispatch', { timeout: 90000 }, async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const tls = await fixtureCertificate(fixture.root);
+  const options = { headless: true, args: ['--disable-background-networking', '--no-proxy-server',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--ignore-certificate-errors-spki-list=' + tls.spki] };
+  const browser = process.env.JOB_APPLY_TEST_CHROME === '1'
+    ? await launchSubmissionChrome(chromium, options) : await chromium.launch(options);
+  t.after(() => browser.close());
+  const resume = Buffer.from('PRIVATE-RESUME');
+  for (const mode of ['changed-review', 'late-request', 'synthetic-error', 'changed-payload', 'wrong-receipt', 'redirect']) {
+    await t.test(mode, async () => {
+      let posts = 0, leaked = false;
+      const server = createServer(tls, (req, res) => {
+        if (req.url === '/job') {
+          res.setHeader('content-type', 'text/html');
+          return res.end(chromeForm(mode));
+        }
+        if (req.url === '/upload') return res.end('uploaded');
+        if (req.method === 'POST') {
+          posts++;
+          leaked ||= Boolean(req.headers['x-job-apply-attempt']);
+        }
+        if (mode === 'redirect' && req.url === '/send') res.writeHead(307, { location: '/other' });
+        res.end('same-request-receipt');
+      });
+      server.listen(0,'127.0.0.1');
+      await once(server,'listening');
+      const origin = 'https://127.0.0.1:' + server.address().port;
+      let host;
+      try {
+        const { repository, root, claims } = await setup(fixture, mode, origin);
+        const profile = new ProfileService(repository);
+        await profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: true } }),
+          int(get(await profile.inspect(), 'revision')), 'user');
+        const selected = plain(await claims.select('job', 1n, true)).job;
+        const { job, token } = plain(await claims.acquire('job', text('Owner'), BigInt(selected.revision)));
+        const review = plain(await claims.handoff('job', text(token), 'awaiting_review',
+          fromJSON({ status: 'review', readinessInput: readyPacket(job.revision) }), BigInt(job.revision)));
+        const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root));
+        host = await openChromeSubmission(browser, root, { jobId:'job', posting: origin + '/job',
+          employer: 'Synthetic', action: origin + '/send', upload: origin + '/upload',
+          resumeSha256: hash(resume), acceptanceText: 'Accepted', receiptSelector: '#receipt' });
+        await host.page.goto(origin + '/job');
+        await host.page.locator('#resume').setInputFiles({ name: 'resume.txt', mimeType:'text/plain', buffer: resume });
+        await host.page.getByText('Accepted').waitFor();
+        const item = await host.fingerprint(String(review.job.revision));
+        const selection = { jobs: [item] };
+        const preview = await service.preview(selection);
+        const { approvalId } = await service.preview(selection, preview.previewId);
+        if (mode === 'changed-review') {
+          await host.page.locator('#office').fill('Updated');
+          await assert.rejects(host.submit(approvalId), /cannot be verified/);
+          assert.equal((await service.inspect('job')).status, 'no_agent_attempt');
+        } else {
+          const outcome = await host.submit(approvalId);
+          if (mode === 'late-request') {
+            assert.equal(outcome.status, 'validation_recovery_required');
+            await host.page.waitForTimeout(300);
+            await assert.rejects(host.correct(new Map([['office','New']])));
+          } else {
+            assert.equal(outcome.status, 'verify_submission_status');
+            if (mode === 'wrong-receipt') assert.equal((await host.verify()).status, 'verify_submission_status');
+            await assert.rejects(host.correct(new Map([['office','New']])));
+          }
+          await assert.rejects(host.submit(approvalId));
+        }
+        assert.equal(posts, ['wrong-receipt','redirect'].includes(mode) ? 1 : 0);
+        assert.equal(leaked, false);
+      } finally {
+        await host?.close();
+        server.closeAllConnections();
+        server.close();
+      }
+    });
+  }
+});

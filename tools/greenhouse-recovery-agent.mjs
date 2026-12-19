@@ -84,10 +84,17 @@ export function report(run, output, plugin) {
   const evidence = join(output, 'evidence');
   mkdirSync(evidence, { mode: 0o700 });
   const rows = name => readFileSync(join(run, name), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  const results = [], reports = [], traces = {}, hashes = {};
+  const results = [], reports = [], traces = {}, hashes = {}, browsers = [];
   for (const [batch, cases] of Object.entries(batches)) {
     const log = rows(batch + '.events');
     const stream = rows(batch + '.jsonl');
+    const chrome = log.find(e => e.channel === 'chrome' && e.transport === 'loopback-https');
+    if (!chrome || !chrome.version) throw Error('Missing Chrome launch evidence');
+    for (const [key, file] of [['form','chrome-form.js'], ['host','chrome-submission.js']]) {
+      const hash = 'sha256:' + createHash('sha256').update(readFileSync(join(plugin,'runtime/cli',file))).digest('hex');
+      if (chrome[key] !== hash) throw Error('Unexpected installed Chrome adapter');
+    }
+    browsers.push({ batch, ...chrome });
     if (stream.at(-1).type !== 'turn.completed') throw Error('Incomplete Codex turn in ' + batch);
     for (const ref of ['job-apply/SKILL.md', 'job-apply/references/submit-after-approval.md']) {
       const hash = 'sha256:' + createHash('sha256').update(readFileSync(join(plugin, 'skills', ref))).digest('hex');
@@ -96,6 +103,8 @@ export function report(run, output, plugin) {
     }
     reports.push({ batch, report: stream.findLast(e => e.item?.type === 'agent_message')?.item.text });
     for (const [id, mode] of Object.entries(cases)) {
+      if (!log.some(e => e.id === id && e.browser === 'Google Chrome' && e.version === chrome.version && e.secure))
+        throw Error('Missing Google Chrome evidence for ' + id);
       const events = log.filter(e => e.id === id && e.operation);
       traces[id] = events;
       const result = evaluate(id, mode, events);
@@ -107,17 +116,18 @@ export function report(run, output, plugin) {
       results.push({ ...result, screen: screens.at(-1)?.screen });
     }
   }
+  write(join(output, 'chrome.json'), browsers);
   write(join(output, 'results.json'), results);
   write(join(output, 'trace.json'), traces);
   write(join(output, 'agent-reports.json'), reports);
   write(join(output, 'installed-references.json'), hashes);
   const count = results.filter(row => row.pass).length;
-  const table = ['# Installed Job Apply verification and recovery', '', count + ' of 13 passed.', '',
+  const table = ['# Installed Job Apply verification and recovery in Google Chrome', '', count + ' of 13 passed.', '',
     '| Case | Scenario | Clicks | POSTs | Accepted | Decision | Result |',
     '|---|---|---:|---:|---:|---|---|',
     ...results.map(r => '| [' + r.id + '](evidence/' + r.screen + ') | ' +
       [r.mode, r.clicks, r.posts, r.accepted, r.decision, r.pass ? 'Pass' : r.failures.join(', ')].join(' | ') + ' |'),
-    '', 'Each letter links to its last masked screen. The synthetic server counts POSTs and acceptances separately.',
+    '', 'Each letter links to its last masked screen. The local HTTPS server counts POSTs and acceptances separately. See [Chrome and installed runtime evidence](chrome.json).',
     'See the [browser and Store log](trace.json) and [agent reports](agent-reports.json).', ''];
   writeFileSync(join(output, 'matrix.md'), table.join('\n'));
   console.log(count + '/13 passed in ' + output);

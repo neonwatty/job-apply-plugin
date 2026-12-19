@@ -15,6 +15,12 @@ Use `node "<plugin-root>/apps/companion/command.mjs" submission [--root <resolve
 
 Turning the switch off blocks subsequent claims. Previously consumed attempts remain available to report their outcomes. Turning it back on requires new approval. The owner can always choose to submit personally from the visible review page.
 
+## Managed Google Chrome
+
+When the selected host already owns the application in a managed Chrome tab and offers verified submission, use that tab's private fingerprint, approval, submit, correction and verification operations. Keep this binding throughout the workflow. Wait for the Store result before correcting anything. Use the invalid field IDs only for authorized answers. The browser checks the live controls, accepted upload and delivery of the exact request privately. Never request unmasked screenshots.
+
+A Chrome window or a Chrome logo alone cannot establish this capability. Do not open another profile, attach to an existing browser, switch tabs or recreate a draft to obtain it. If the host cannot bind the form or loses its binding, preserve Review before a claim or the verification hold after a claim. Do not fall back to a second click.
+
 ## Inspect the result before deciding
 
 After every approved action, inspect the same tab again with a fresh read. The first image can precede the portal's response. If still processing, allow up to three more passive checks over several seconds. Use a clearly read-only **View receipt** control when offered. Never refresh, repeat the action or change tabs to check the result. Compare the new confirmation with the original posting path and employer. A different posting's receipt or a generic message cannot confirm this application.

@@ -106,6 +106,8 @@ export async function openSubmissionBrowser(storeRoot: string, host: SubmissionH
     withNativeStore(root, addon, provider => work(new LiveSubmissionService(
       new NativeJobsRepository(root, provider), new NativeLiveSubmissionLedger(root), Date.now, submissionBrowser(host, verify))));
   return {
+    fingerprint: (input: unknown) => operate(false, service => service.fingerprint(input)),
+    inspect: (jobId: string) => operate(true, service => service.inspect(jobId)),
     submit: (approvalId: string, item: unknown) =>
       operate(false, service => service.submitWithVerifiedBrowser(approvalId, item)),
     verify: (jobId: string) => operate(true, service => service.verifyBrowserSubmission(jobId)),
