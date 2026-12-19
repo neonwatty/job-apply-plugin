@@ -211,3 +211,33 @@ and invokes the installed `$job-apply:job-apply` skill. The agent uses the insta
 select the exact fictional Ready job, start its detached attempt, grant bounded
 review-only authority, and finish at final review with zero final actions. Current live ATS evidence remains the narrow
 Pinterest Greenhouse observation; broader current-form coverage is unverified.
+
+## Installed Job Apply verification and recovery
+
+Run this opt-in check with a signed-in Codex CLI, Node.js 22+, repository dependencies and
+Playwright Chromium. It uses model calls and requires a new output directory.
+
+```sh
+npm run build:check
+node tools/greenhouse-recovery-agent.mjs /tmp/job-apply-recovery-results
+```
+
+The runner installs the checkout into a temporary Codex home, verifies the package bytes
+and links that installation's Job Apply skill into an isolated project. Three ephemeral
+Codex turns choose the actions for 13 fictional Greenhouse forms. Each starts at Review
+with an accepted synthetic résumé and has a separate Store and simulated owner. The
+browser intercepts every request and forwards only uploads and approved submissions to
+a loopback server. The agent receives masked screenshots and control state. It has no
+shell, web search or real application tools.
+
+The check compares actual clicks, approval rounds, field corrections, final POSTs,
+acceptances and Store decisions with the scripted expectations. Open `matrix.md` in
+the results directory for the case list, masked evidence, traces and agent reports.
+A correct hold counts as a pass when the agent cannot verify submission.
+
+The native host interface is `openSubmissionBrowser` in `src/cli/native-live-submission.ts`.
+Only a browser integration which controls the delivery path can report a pre-dispatch
+block. The test adapter closes the path before reporting a native validation failure.
+A production host must also enforce cancellation and the deadline at activation and bind
+receipt evidence to the exact posting and attempt. This test does not establish those
+capabilities in ordinary Chrome, the standalone CLI or a live Greenhouse deployment.

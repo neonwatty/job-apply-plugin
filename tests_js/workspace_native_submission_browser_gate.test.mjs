@@ -88,3 +88,55 @@ test('verified browser readback reaches the existing approval fingerprint and st
   const tampered = { ...observation, controls: [{ ...observed.controls[0], value: 'changed@example.invalid' }] };
   await assert.rejects(service.fingerprint({ ...packet(observation), observation: tampered }), /exact review/);
 });
+
+import { correctedDraftHistory, submissionBrowser, validationBlockFor, validationRecovery }
+  from '../runtime/workspace-core/submission-validation-recovery.js';
+
+function browserAttempt() {
+  return { jobId: 'job', jobRevision: '7', claimId: 'c'.repeat(64),
+    targetFingerprint: 'sha256:' + 'd'.repeat(64), useBefore: new Date(Date.now() + 60_000).toISOString(),
+    reviewFingerprint: ['review-v1', 'e'.repeat(64), 'f'.repeat(64)].join(':') };
+}
+
+test('a new error alongside a previously repaired field cannot reset the recovery budget', () => {
+  const report = { ...browserAttempt(), status: 'validation_blocked', invalidControlCount: 1 };
+  const block = ids => validationBlockFor({ ...report, invalidControlCount: ids.length, invalidControlIds: ids }, 'a'.repeat(64));
+  const first = block(['profile.website']);
+  const repeated = block(['office', 'profile.website']);
+  assert.doesNotMatch(JSON.stringify(first), /website/);
+  assert.equal(validationRecovery(block(['office']), [first]).remainingCorrections, 1);
+  const history = JSON.parse(JSON.stringify([first]));
+  assert.deepEqual(validationRecovery(repeated, history), { status: 'validation_recovery_required',
+    remainingCorrections: 0, invalidControlCount: 2, stopReason: 'repeated_field' });
+  assert.throws(() => correctedDraftHistory(repeated, history, {}), /exhausted/);
+  for (const ids of [[], [''], ['office', 'office'], [42], ['a'.repeat(513)]]) assert.equal(block(ids), null);
+  assert.equal(validationBlockFor({ ...report, invalidControlIds: ['a','b'] }, 'a'.repeat(64)), null);
+  assert.equal(validationRecovery(validationBlockFor(report, 'a'.repeat(64)), []).remainingCorrections, 2);
+});
+
+test('the installed browser interface separates one authorized click from passive receipt checks', async () => {
+  const attempt = browserAttempt();
+  const receipt = { ...attempt, confirmation: 'sha256:' + 'b'.repeat(64) };
+  let clicks = 0, reads = 0;
+  const host = {
+    async activate() { clicks++; return { status: 'dispatched' }; },
+    async receipt() { return ++reads === 2 ? receipt : null; },
+  };
+  const signal = new AbortController().signal;
+  const click = submissionBrowser(host, false);
+  const verify = submissionBrowser(host, true);
+  const dispatch = browser => dispatchReviewedApplication(browser, attempt, Date.now, (cancel, run) => run(cancel));
+  assert.equal((await dispatch(click)).status, 'dispatched');
+  assert.equal(await click.confirmation(attempt, signal), null);
+  assert.equal(await dispatch(verify), null);
+  assert.deepEqual(await verify.confirmation(attempt, signal), receipt);
+  assert.equal(clicks, 1);
+  assert.equal(reads, 2);
+  host.receipt = async () => ({ ...receipt, claimId: '0'.repeat(64) });
+  assert.equal(await verify.confirmation(attempt, signal), null);
+  host.activate = async () => ({ status: 'error', invalidControlIds: ['office'] });
+  assert.equal(await dispatch(click), null);
+  host.activate = async () => ({ status: 'blocked_before_dispatch', invalidControlIds: ['office'] });
+  assert.deepEqual(await dispatch(click), { ...attempt, status: 'validation_blocked',
+    invalidControlCount: 1, invalidControlIds: ['office'] });
+});

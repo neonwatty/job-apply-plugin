@@ -9,7 +9,7 @@ import { matchesNormalHandoffPosting } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
 import { hasUnresolvedFixtureAutoSend, liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
-import { callSubmissionBrowser, correctedDraftHistory, dispatchReviewedApplication, exactBrowserAttempt, validFieldCount, validationRecovery } from './submission-validation-recovery.js';
+import { callSubmissionBrowser, correctedDraftHistory, dispatchReviewedApplication, exactBrowserAttempt, validationBlockFor, validationRecovery } from './submission-validation-recovery.js';
 import { receipt, recordGreenhouseRecovery, saveApplied } from './submission-portal-receipt.js';
 import { verifyBrowserReviewProof } from './browser-review-proof.js';
 import { approvalLifetimeMs } from './submission-ledger-record.js';
@@ -222,9 +222,10 @@ export class LiveSubmissionService {
         const { browserAttempt } = await this.claimApproved(approvalId, input, true);
         const attempt = browserAttempt;
         const dispatched = await dispatchReviewedApplication(browser, attempt, this.now, (signal, activate) => this.authorizeBrowserDispatch(attempt, signal, activate));
-        if (exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'validation_blocked'
-            && validFieldCount(dispatched.invalidControlCount)) {
-            return this.recordValidationBlock(attempt, dispatched.invalidControlCount);
+        if (exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'validation_blocked') {
+            const block = validationBlockFor(dispatched, await this.fingerprintKey());
+            if (block)
+                return this.recordValidationBlock(attempt, block);
         }
         const confirmation = exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'dispatched'
             ? await this.browserConfirmation(browser, attempt) : null;
@@ -274,14 +275,12 @@ export class LiveSubmissionService {
         return this.recordOutcome({ jobId: attempt.jobId, claimId: attempt.claimId,
             status: confirmation === null ? 'uncertain' : 'confirmed', confirmation }, undefined, true);
     }
-    recordValidationBlock(attempt, invalidControlCount) {
+    recordValidationBlock(attempt, validationBlock) {
         return this.repository.claimTransaction(async () => {
             const key = liveSubmissionJobKey(attempt.jobId);
             const action = await this.ledger.read(key);
             if (action?.status !== 'claimed' || !exactBrowserAttempt(action.browserAttempt ?? null, attempt))
                 throw new JobsError('submission attempt does not match');
-            const { claimId, jobRevision, reviewFingerprint } = attempt;
-            const validationBlock = { claimId, jobRevision, reviewFingerprint, invalidControlCount };
             const result = validationRecovery(validationBlock, action.previousValidationBlocks ?? []);
             await this.ledger.write(key, { ...action, status: 'validation_blocked', validationBlock });
             return result;
