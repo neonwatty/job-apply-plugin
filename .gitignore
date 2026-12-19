@@ -10,6 +10,7 @@ Thumbs.db
 .idea/
 .superpowers/
 .worktrees/
+/.agents/skills/autonomous-work/
 node_modules/
 /node_modules
 __pycache__/
