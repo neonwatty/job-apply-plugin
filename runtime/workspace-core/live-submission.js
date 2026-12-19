@@ -1,14 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { requireJobUnclaimed } from '../contracts/workspace/claims.js';
-import { safeId, validateJob } from '../contracts/workspace/jobs.js';
+import { safeId } from '../contracts/workspace/jobs.js';
 import { liveSubmissionEnabled } from '../contracts/workspace/submission-preference.js';
-import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { get, int, object, string, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
 import { canonicalFixtureSubmissionObservation, canonicalSubmissionObservation, isSubmissionFingerprint, matchesSubmissionFingerprint, privateSubmissionFingerprint } from './submission-fingerprint.js';
 import { matchesNormalHandoffPosting } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, rememberNormalTrackJob, requireNormalTrack } from './normal-handoff-track-policy.js';
 import { hasUnresolvedFixtureAutoSend, liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 import { activeApplicationRun } from '../contracts/workspace/application-runs.js';
+import { callSubmissionBrowser, correctedDraftHistory, dispatchReviewedApplication, exactBrowserAttempt, validationBlockFor, validationRecovery } from './submission-validation-recovery.js';
+import { receipt, recordGreenhouseRecovery, saveApplied } from './submission-portal-receipt.js';
+import { verifyBrowserReviewProof } from './browser-review-proof.js';
+import { approvalLifetimeMs } from './submission-ledger-record.js';
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const revision = (value) => `sha256:${sha(JSON.stringify(value))}`;
 const opaque = () => randomBytes(32).toString('hex');
@@ -17,20 +21,31 @@ const opaqueId = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(v
 export { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 const check = (condition, reason) => { if (!condition)
     throw new JobsError(reason); };
-function receipt(jobId, action, storeUpdated) {
-    const receiptId = 'receiptId' in action ? action.receiptId : `receipt:${sha(`${jobId}:${action.claimId}`)}`;
-    return { status: 'confirmed_submitted', evidence: 'agent_observed_portal_confirmation',
-        receiptId, storeUpdated };
-}
-export function projectSubmissionOutcome(jobId, value, applied) {
+export function projectSubmissionOutcome(jobId, value, applied, currentJob) {
     const action = value;
     if (!action)
         return null;
+    if (action.status === 'validation_blocked') {
+        if (!currentJob || action.targetFingerprint !== postingFingerprint(currentJob))
+            return { status: 'verify_submission_status' };
+        check(action.browserAttempt && action.validationBlock, 'submission validation evidence is invalid');
+        return validationRecovery(action.validationBlock, action.previousValidationBlocks ?? []);
+    }
     if (action.status !== 'confirmed')
         return { status: 'verify_submission_status' };
     check('receiptId' in action ? /^receipt:[a-f0-9]{64}$/.test(action.receiptId) && fingerprint(action.targetFingerprint)
         : opaqueId(action.claimId) && fingerprint(action.confirmation), 'submission ledger is invalid');
     return receipt(jobId, action, applied);
+}
+function recoverableBlocks(tx, item, prior) {
+    if (prior === null)
+        return [];
+    const action = prior;
+    const job = requireAgentSubmittableReview(tx, item);
+    if (action?.status !== 'validation_blocked' || action.targetFingerprint !== postingFingerprint(job)
+        || !action.browserAttempt || !action.validationBlock)
+        throw new JobsError('verify submission status before another attempt');
+    return correctedDraftHistory(action.validationBlock, action.previousValidationBlocks ?? [], item);
 }
 function fields(value, names) {
     check(typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -66,15 +81,10 @@ function requireAgentSubmittableReview(tx, { jobId, jobRevision }) {
 function postingFingerprint(job) {
     return revision(['canonical-posting', string(get(job, 'normalizedUrl'))]);
 }
-async function saveApplied(tx, id, job, now) {
-    const at = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
-    set(job, 'status', text('applied'));
-    set(job, 'closedOutcome', null);
-    set(job, 'revision', integer(int(get(job, 'revision')) + 1n));
-    set(job, 'updatedAt', text(at));
-    set(object(get(tx.jobs, 'metadata'), 'jobs metadata'), 'updatedAt', text(at));
-    validateJob(id, job);
-    await tx.saveJobs(tx.jobs);
+function verifyBrowserFingerprint(packet, job, item, serializedObservation, now) {
+    const { destination, validation } = packet.observation;
+    check(destination === string(get(job, 'normalizedUrl')) && validation !== undefined, 'a complete browser observation of this exact posting is required');
+    verifyBrowserReviewProof(packet.browserProof, { ...item, serializedObservation }, now);
 }
 function profileRevision(tx) {
     check(liveSubmissionEnabled(tx.profile), 'Submit after approval is off');
@@ -103,21 +113,29 @@ export class LiveSubmissionService {
     repository;
     ledger;
     now;
-    constructor(repository, ledger, now = Date.now) {
+    browser;
+    constructor(repository, ledger, now = Date.now, browser) {
         this.repository = repository;
         this.ledger = ledger;
         this.now = now;
+        this.browser = browser;
     }
     status() {
         return this.repository.claimTransaction(async (tx) => ({ enabled: liveSubmissionEnabled(tx.profile) }));
     }
     fingerprint(input) {
-        const packet = fields(input, ['jobId', 'jobRevision', 'observation']);
+        const hasBrowserProof = typeof input === 'object' && input !== null && Object.hasOwn(input, 'browserProof');
+        const packet = fields(input, hasBrowserProof
+            ? ['jobId', 'jobRevision', 'observation', 'browserProof'] : ['jobId', 'jobRevision', 'observation']);
         const { jobId, jobRevision } = readJobRevision(packet);
         const observation = canonicalSubmissionObservation(packet.observation);
         return this.repository.claimTransaction(async (tx) => {
             profileRevision(tx);
-            requireAgentSubmittableReview(tx, { jobId, jobRevision });
+            const job = requireAgentSubmittableReview(tx, { jobId, jobRevision });
+            if (this.browser)
+                check(packet.observation.destination === string(get(job, 'normalizedUrl')), 'the browser must be on this exact saved posting');
+            if (hasBrowserProof)
+                verifyBrowserFingerprint(packet, job, { jobId, jobRevision }, observation, this.now());
             const key = await this.fingerprintKey(true);
             return { reviewFingerprint: privateSubmissionFingerprint(observation, key, jobId, jobRevision) };
         });
@@ -148,20 +166,23 @@ export class LiveSubmissionService {
             const bound = [];
             for (const item of items) {
                 this.verifyFingerprint(item, key);
-                check(await this.ledger.read(liveSubmissionJobKey(item.jobId)) === null, 'verify submission status before another attempt');
+                recoverableBlocks(tx, item, await this.ledger.read(liveSubmissionJobKey(item.jobId)));
                 bound.push(await bind(tx, item));
             }
             const previewId = revision({ profile, items: bound });
             if (approvedId === undefined)
                 return { status: 'awaiting_approval', previewId, jobs: items.map(item => item.jobId) };
             check(approvedId === previewId, 'submission preview changed; request a fresh approval');
-            const approvalId = opaque(), expiresAt = this.now() + 300_000;
+            const approvalId = opaque(), expiresAt = this.now() + approvalLifetimeMs;
             const approval = { expiresAt, profileRevision: profile, items: bound };
             await this.ledger.write(`approval-${approvalId}`, approval);
             return { status: 'approved', approvalId, expiresAt: new Date(expiresAt).toISOString() };
         });
     }
     claim(approvalId, input) {
+        return this.claimApproved(approvalId, input, false).then(result => result.issued);
+    }
+    claimApproved(approvalId, input, browserOwned) {
         check(opaqueId(approvalId), 'invalid submission approval');
         const item = readItem(input);
         return this.repository.claimTransaction(async (tx) => {
@@ -172,25 +193,99 @@ export class LiveSubmissionService {
             this.verifyFingerprint(item, await this.fingerprintKey());
             const permitted = approval.items.find(row => row.jobId === item.jobId);
             check(permitted && JSON.stringify(permitted) === JSON.stringify(await bind(tx, item)), 'the application changed after approval');
-            check(await this.ledger.read(liveSubmissionJobKey(item.jobId)) === null, 'verify submission status before another attempt');
+            const key = liveSubmissionJobKey(item.jobId), previous = await this.ledger.read(key);
+            const previousValidationBlocks = recoverableBlocks(tx, item, previous);
+            check(browserOwned || previousValidationBlocks.length === 0, 'validation recovery requires the verified browser');
             for (const other of approval.items) {
                 const active = await this.ledger.read(liveSubmissionJobKey(other.jobId));
                 check(active?.status !== 'claimed', 'check the previous application outcome before continuing');
             }
             const now = this.now();
             check(now < approval.expiresAt, 'submission approval expired');
-            const useBefore = Math.min(approval.expiresAt, now + 15_000);
+            const cutoff = Math.min(approval.expiresAt, now + 15_000);
+            const useBefore = new Date(cutoff).toISOString();
             const claimId = opaque();
+            const targetFingerprint = postingFingerprint(activeJob(tx, item.jobId));
+            const browserAttempt = browserOwned ? Object.freeze({ ...item, claimId, useBefore, targetFingerprint }) : undefined;
             const action = { approvalId, claimId, jobRevision: item.jobRevision, status: 'claimed',
-                targetFingerprint: postingFingerprint(activeJob(tx, item.jobId)) };
-            const key = liveSubmissionJobKey(item.jobId);
+                claimedAt: now, targetFingerprint, ...(browserAttempt ? { browserAttempt } : {}),
+                ...(previousValidationBlocks.length ? { previousValidationBlocks } : {}) };
             await this.ledger.write(key, action);
-            if (this.now() >= useBefore) {
+            if (this.now() >= cutoff) {
                 // The Store lock is still held and no caller has received the claim.
-                await this.ledger.write(key, null);
+                await this.ledger.write(key, previous);
                 throw new JobsError('submission approval expired before the attempt was issued');
             }
-            return { status: 'claimed', claimId, useBefore: new Date(useBefore).toISOString() };
+            return { issued: { status: 'claimed', claimId, useBefore }, browserAttempt };
+        });
+    }
+    async submitWithVerifiedBrowser(approvalId, input) {
+        const browser = this.requireBrowser();
+        const { browserAttempt } = await this.claimApproved(approvalId, input, true);
+        const attempt = browserAttempt;
+        const dispatched = await dispatchReviewedApplication(browser, attempt, this.now, (signal, activate) => this.authorizeBrowserDispatch(attempt, signal, activate));
+        if (exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'validation_blocked') {
+            const block = validationBlockFor(dispatched, await this.fingerprintKey());
+            if (block)
+                return this.recordValidationBlock(attempt, block);
+        }
+        const confirmation = exactBrowserAttempt(dispatched, attempt) && dispatched?.status === 'dispatched'
+            ? await this.browserConfirmation(browser, attempt) : null;
+        return this.recordBrowserOutcome(attempt, confirmation);
+    }
+    authorizeBrowserDispatch(attempt, signal, activate) {
+        return this.repository.claimTransaction(async (tx) => {
+            const action = await this.ledger.read(liveSubmissionJobKey(attempt.jobId));
+            check(action?.status === 'claimed' && exactBrowserAttempt(action.browserAttempt ?? null, attempt), 'the browser attempt is no longer current');
+            const approval = await this.ledger.read(`approval-${action.approvalId}`);
+            check(approval?.profileRevision === profileRevision(tx), 'the saved submission setting changed');
+            const permitted = approval.items.find(item => item.jobId === attempt.jobId);
+            const current = await bind(tx, { jobId: attempt.jobId, jobRevision: attempt.jobRevision,
+                reviewFingerprint: attempt.reviewFingerprint });
+            check(JSON.stringify(permitted) === JSON.stringify(current), 'the application changed after approval');
+            if (signal.aborted)
+                return null;
+            return callSubmissionBrowser(activate, Date.parse(attempt.useBefore) - this.now(), signal);
+        });
+    }
+    async verifyBrowserSubmission(jobId) {
+        safeId(jobId);
+        const browser = this.requireBrowser();
+        const action = await this.repository.claimTransaction(async () => {
+            const stored = await this.ledger.read(liveSubmissionJobKey(jobId));
+            if (!stored?.browserAttempt || stored.browserAttempt.jobId !== jobId || stored.status === 'validation_blocked')
+                throw new JobsError('no matching browser submission attempt');
+            return stored;
+        });
+        const attempt = Object.freeze(action.browserAttempt);
+        const confirmation = action.status === 'confirmed' && typeof action.confirmation === 'string'
+            ? action.confirmation : await this.browserConfirmation(browser, attempt);
+        if (confirmation === null)
+            return { status: 'verify_submission_status' };
+        return this.recordBrowserOutcome(attempt, confirmation);
+    }
+    requireBrowser() {
+        if (!this.browser)
+            throw new JobsError('the verified submission browser is unavailable');
+        return this.browser;
+    }
+    async browserConfirmation(browser, attempt) {
+        const receipt = await callSubmissionBrowser(signal => browser.confirmation(attempt, signal));
+        return exactBrowserAttempt(receipt, attempt) && receipt && fingerprint(receipt.confirmation) ? receipt.confirmation : null;
+    }
+    recordBrowserOutcome(attempt, confirmation) {
+        return this.recordOutcome({ jobId: attempt.jobId, claimId: attempt.claimId,
+            status: confirmation === null ? 'uncertain' : 'confirmed', confirmation }, undefined, true);
+    }
+    recordValidationBlock(attempt, validationBlock) {
+        return this.repository.claimTransaction(async () => {
+            const key = liveSubmissionJobKey(attempt.jobId);
+            const action = await this.ledger.read(key);
+            if (action?.status !== 'claimed' || !exactBrowserAttempt(action.browserAttempt ?? null, attempt))
+                throw new JobsError('submission attempt does not match');
+            const result = validationRecovery(validationBlock, action.previousValidationBlocks ?? []);
+            await this.ledger.write(key, { ...action, status: 'validation_blocked', validationBlock });
+            return result;
         });
     }
     async trackSend(fixture, input) {
@@ -274,7 +369,7 @@ export class LiveSubmissionService {
     outcome(input) {
         return this.recordOutcome(input);
     }
-    recordOutcome(input, normalFixture) {
+    recordOutcome(input, normalFixture, browserOwned = false) {
         const { jobId: rawId, claimId, status, confirmation } = fields(input, ['jobId', 'claimId', 'status', 'confirmation']);
         const jobId = safeId(typeof rawId === 'string' ? rawId : null);
         check(opaqueId(claimId) && (status === 'confirmed' ? fingerprint(confirmation)
@@ -284,6 +379,8 @@ export class LiveSubmissionService {
             const prior = await this.ledger.read(key);
             check(prior?.claimId === claimId, 'submission attempt does not match');
             check(prior.normalFixture === normalFixture, 'the fictional attempt requires independent portal verification');
+            check(!!prior.browserAttempt === browserOwned, 'this attempt requires its verified browser outcome');
+            check(prior.status !== 'validation_blocked', 'the browser verified this attempt stopped before delivery');
             const record = prior.status === 'confirmed' ? prior : {
                 ...prior, status: status,
                 ...(typeof confirmation === 'string' ? { confirmation } : {}),
@@ -312,8 +409,20 @@ export class LiveSubmissionService {
         return this.repository.claimTransaction(async (tx) => {
             const action = await this.ledger.read(liveSubmissionJobKey(jobId));
             const job = activeJob(tx, jobId);
-            return projectSubmissionOutcome(jobId, action, job !== null && string(get(job, 'status')) === 'applied')
+            return projectSubmissionOutcome(jobId, action, job !== null && string(get(job, 'status')) === 'applied', job ?? undefined)
                 ?? { status: 'no_agent_attempt' };
+        });
+    }
+    reconcileBrowserRecovery(input) {
+        const packet = fields(input, ['jobId', 'jobRevision', 'observation']);
+        const { jobId, jobRevision } = readJobRevision(packet);
+        return this.repository.claimTransaction(async (tx) => {
+            const job = activeJob(tx, jobId);
+            if (job === null || string(get(job, 'ats')) !== 'greenhouse')
+                throw new JobsError('the exact Greenhouse job is required');
+            requireJobUnclaimed(tx.coordinator, jobId);
+            return recordGreenhouseRecovery(tx, this.ledger, { jobId, jobRevision, job,
+                targetFingerprint: postingFingerprint(job) }, packet.observation, this.now());
         });
     }
     confirmedReceiptForTransfer(jobId) {

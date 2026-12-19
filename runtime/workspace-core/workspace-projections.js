@@ -56,8 +56,9 @@ const reasons = [
     ['site_consent_conflict', 'Site consent conflict', 'The site requires an opt-in that conflicts with a saved decline. Review the visible notice and draft; do not opt in merely to advance.'],
     ['verify_submission_status', 'Verify submission status', 'Check the employer portal or confirmation email for this exact application before trying again.'],
     ['reconcile_submission_receipt', 'Record confirmed submission', 'Companion has a portal receipt. Open Job details to review it and record the submission.'],
+    ['validation_recovery_required', 'Fix application validation', 'Review the preserved application draft for validation errors.'],
 ];
-const verifySubmission = 8, reconcileSubmission = 9;
+const verifySubmission = 8, reconcileSubmission = 9, validationRecovery = 10;
 function compareText(a, b) {
     return text(a).compare(text(b));
 }
@@ -100,12 +101,14 @@ async function attentionRows(tx, now) {
         .map(job => label(job, 'id')));
     for (const job of jobs) {
         const id = label(job, 'id'), status = label(job, 'status');
-        const submission = projectSubmissionOutcome(id, submissions?.get(id), false);
+        const submission = projectSubmissionOutcome(id, submissions?.get(id), false, job);
         let reason = null, at = get(job, 'updatedAt');
         if (submission?.status === 'verify_submission_status')
             reason = verifySubmission;
         else if (status === 'awaiting_review' && submission?.status === 'confirmed_submitted')
             reason = reconcileSubmission;
+        else if (status === 'awaiting_review' && submission?.status === 'validation_recovery_required')
+            reason = validationRecovery;
         else if (status === 'in_progress') {
             const claim = selectedClaim(tx, id);
             if (claim === null)
@@ -142,9 +145,15 @@ async function attentionRows(tx, now) {
             }
         }
         const [code, reasonLabel, defaultGuidance] = reasons[reason];
-        const guidance = code === 'awaiting_human_review' && agentSubmissionEnabled
-            ? 'Open Job details and check the draft in your application tab. You can submit it yourself or approve the reviewed application in chat.'
-            : defaultGuidance;
+        let guidance = defaultGuidance;
+        if (code === 'awaiting_human_review' && agentSubmissionEnabled) {
+            guidance = 'Open Job details and check the draft in your application tab. You can submit it yourself or approve the reviewed application in chat.';
+        }
+        else if (code === 'validation_recovery_required' && submission?.status === 'validation_recovery_required') {
+            guidance = submission.remainingCorrections > 0 && agentSubmissionEnabled
+                ? 'Validation blocked the submission. Review the preserved draft in your application tab. Job Apply needs to verify the corrected draft and get fresh approval before another agent attempt.'
+                : 'Validation blocked the submission. Review the preserved draft in your application tab and finish it yourself.';
+        }
         const row = doc({ jobId: id, status, reasonCode: code, reasonLabel, guidance, missingInformationCount: missing });
         set(row, 'revision', get(job, 'revision'));
         set(row, 'priority', get(job, 'priority') ?? integer(0n));
@@ -267,7 +276,7 @@ export class WorkspaceProjectionsService {
                 set(claim, 'recoveryGuidance', text(`Reset this claimless attempt with the CLI job-transition command to needs_info using revision ${int(get(job, 'revision'))}; resolve any missing information, then mark it ready for a new agent attempt.`));
             const result = set(doc({}), 'job', select(job, ['status', 'revision']));
             const submissions = await tx.readLiveSubmissions?.([id]);
-            const outcome = projectSubmissionOutcome(id, submissions?.get(id), label(job, 'status') === 'applied');
+            const outcome = projectSubmissionOutcome(id, submissions?.get(id), label(job, 'status') === 'applied', job);
             if (outcome !== null)
                 set(result, 'submission', doc(outcome));
             if (liveSubmissionEnabled(tx.profile))

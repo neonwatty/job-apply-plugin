@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { screeningSourceLabels } from '../../../src/contracts/workspace/screening-sources';
 import type { Job } from './contracts';
-import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, type ActivityProjection } from './projection-model';
+import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, recoveryGuidance, type ActivityProjection } from './projection-model';
 import { formatActivityTime, humanize, type ProjectionState } from './projection-view';
 
 export function JobHandoff({job, activity, children}: {
@@ -23,13 +23,14 @@ export function JobHandoff({job, activity, children}: {
   if (!review && !blocked) return null;
 
   if (review && submission) {
-    const reason = submission.status === 'confirmed_submitted' ? 'reconcile_submission_receipt' : 'verify_submission_status';
+    const reason = submission.status === 'confirmed_submitted' ? 'reconcile_submission_receipt' : submission.status;
     return <section className="workspace-panel job-handoff" aria-labelledby={titleId}>
       <h3 id={titleId}>{attentionReasons[reason]}</h3>
       {submission.status === 'confirmed_submitted' ? <>
         <p>The agent found confirmation on the employer portal.</p>
         <p>Receipt <code>{submission.receiptId}</code></p>
-      </> : <p>{attentionGuidance.verify_submission_status}</p>}
+      </> : <p>{submission.status === 'validation_recovery_required'
+        ? recoveryGuidance.validation(submission, Boolean(data?.submitAfterApproval)) : attentionGuidance.verify_submission_status}</p>}
       {children}
     </section>;
   }

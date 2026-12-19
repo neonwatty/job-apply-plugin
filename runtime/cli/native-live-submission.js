@@ -14,6 +14,7 @@ import { withNativeStore } from '../store/native-store-provider.js';
 import { openPrivateStoreFile } from '../store/private-store-entry.js';
 import { canonicalWindowsRoot } from '../store/windows-activation.js';
 import { LiveSubmissionService } from '../workspace-core/live-submission.js';
+import { submissionBrowser } from '../workspace-core/submission-validation-recovery.js';
 import { loadNormalHandoffFixture } from '../workspace-core/normal-handoff-fixture.js';
 const options = {
     root: { type: 'string' }, input: { type: 'string' }, preview: { type: 'string' },
@@ -25,6 +26,7 @@ const commands = {
     outcome: ['input'], inspect: ['id'], fingerprint: ['input'],
     'track-send': ['input'], 'track-verify': ['id'],
     reconcile: ['source-root', 'id', 'expected-revision', 'owner-confirmed'],
+    'reconcile-browser': ['input', 'owner-confirmed'],
 };
 async function privateInput(path, maxBytes) {
     const file = await openPrivateStoreFile(expandRoot(path), constants.O_RDONLY, 'submission input must be private and owned');
@@ -84,6 +86,7 @@ async function run(args) {
             case 'approve': return service.preview(input, parsed.values.preview);
             case 'claim': return service.claim(parsed.values.approval, input);
             case 'outcome': return service.outcome(input);
+            case 'reconcile-browser': return service.reconcileBrowserRecovery(input);
             default: return service.inspect(parsed.values.id);
         }
     });
@@ -96,4 +99,20 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => '') === fileU
         process.stderr.write(`job-apply-submission: ${error instanceof JobsError ? error.message : 'submission operation failed'}\n`);
         process.exitCode = 2;
     }
+}
+/**
+ * Installed browser integration. Only the application-owned host can supply these
+ * capabilities. The ordinary CLI deliberately has no flag to attest non-delivery.
+ */
+export async function openSubmissionBrowser(storeRoot, host) {
+    const plugin = await realpath(fileURLToPath(new URL('../../', import.meta.url)));
+    const addon = await resolvePackagedNativeLock(plugin);
+    const root = process.platform === 'win32' ? await canonicalWindowsRoot(storeRoot) : await realpath(storeRoot);
+    const operate = (verify, work) => withNativeStore(root, addon, provider => work(new LiveSubmissionService(new NativeJobsRepository(root, provider), new NativeLiveSubmissionLedger(root), Date.now, submissionBrowser(host, verify))));
+    return {
+        fingerprint: (input) => operate(false, service => service.fingerprint(input)),
+        inspect: (jobId) => operate(true, service => service.inspect(jobId)),
+        submit: (approvalId, item) => operate(false, service => service.submitWithVerifiedBrowser(approvalId, item)),
+        verify: (jobId) => operate(true, service => service.verifyBrowserSubmission(jobId)),
+    };
 }

@@ -17,6 +17,7 @@ const attentionActionLabels: Record<AttentionReason, string> = {
   claimless_interrupted_attempt: 'See recovery steps',
   verify_submission_status: 'Open job to verify',
   reconcile_submission_receipt: 'See submission receipt',
+  validation_recovery_required: 'See recovery steps',
 };
 
 function displayAttention(item: AttentionItem) {
@@ -119,13 +120,14 @@ export function NeedsAttention({client,openJob,selectedId,select,back,refreshKey
               <p className="focus-guidance">{upload
                 ? 'The agent paused at the upload control. Attach your saved resume in your application tab.'
                 : confirmBrowserStep ? 'A browser action was recorded. Check your application tab or ask Job Apply to confirm the current step.'
-                : attentionGuidance[selected.reasonCode]}</p>
+                : selected.guidance ?? attentionGuidance[selected.reasonCode]}</p>
               <button className="primary" type="button" data-workspace-focus={`attention-action:${selected.jobId}`}
                 onClick={()=>openJob({id:selected.jobId, revision:selected.revision},`attention-action:${selected.jobId}`)}
                 disabled={loading || Boolean(error)}>{upload ? 'See upload steps'
                   : confirmBrowserStep ? 'Open job details' : attentionActionLabels[selected.reasonCode]}</button>
               <dl className="focus-context-list">
                 <div><dt>{selected.reasonCode === 'verify_submission_status' || selected.reasonCode === 'reconcile_submission_receipt'
+                  || selected.reasonCode === 'validation_recovery_required'
                   ? 'Job updated' : 'Since'}</dt><dd>{formatActivityTime(selected.attentionAt)}</dd></div>
                 {selected.missingInformationCount > 0n && <div><dt>Missing information</dt><dd>{String(selected.missingInformationCount)}</dd></div>}
                 {checklist.length > 0 && <div><dt>To do on form</dt><dd>{checklist.join(' · ')}</dd></div>}

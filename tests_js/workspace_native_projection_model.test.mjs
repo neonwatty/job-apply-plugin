@@ -76,6 +76,29 @@ test('native recovery and review guidance describes only supported authority',()
  assert.match(model.attentionGuidance.verify_submission_status, /before trying again/);
 });
 
+test('Companion distinguishes blocked validation from an uncertain submission', () => {
+ const status = 'validation_recovery_required';
+ const guidance = 'Review the preserved browser draft yourself.';
+ const activity = submission => model.activityProjection(JSON.stringify({
+   job:{status:'awaiting_review',revision:2},claim:{state:'none'},session:null,history:[],submission,
+ }));
+ const projected = model.attentionProjection(JSON.stringify({ items:[
+   {...row,jobId:'blocked',status:'awaiting_review',reasonCode:status,guidance},
+   {...row,jobId:'uncertain',status:'awaiting_review',reasonCode:'verify_submission_status'},
+ ] }));
+ const [blocked] = model.filterAttention(projected.items, status);
+ assert.equal(blocked.jobId, 'blocked');
+ assert.equal(blocked.guidance, guidance);
+ assert.deepEqual(activity({status:'verify_submission_status'}).submission,{status:'verify_submission_status'});
+ const recoverable = activity({status,invalidControlCount:1,remainingCorrections:2}).submission;
+ assert.match(model.recoveryGuidance.validation(recoverable,true),/1 flagged field.*fresh approval/);
+ assert.match(model.recoveryGuidance.validation(recoverable,false),/review the draft yourself/i);
+ const exhausted = activity({status,invalidControlCount:3,remainingCorrections:0}).submission;
+ assert.match(model.recoveryGuidance.validation(exhausted,true),/3 flagged fields.*recovery limit/);
+ assert.throws(() => activity({status,invalidControlCount:0,remainingCorrections:1}), /Invalid submission outcome/);
+ assert.throws(() => activity({status,invalidControlCount:3,remainingCorrections:3}), /Invalid submission outcome/);
+});
+
 test('attention and activity allow a null unbound attempt revision but reject malformed bindings',()=>{
  const attention = attemptRevision => model.attentionProjection(JSON.stringify({items:[{...row,session:{attemptRevision}}],snapshotSignature:'x'})).items[0].session;
  const activity = attemptRevision => model.activityProjection(JSON.stringify({job:{status:'needs_info',revision:1},session:{revision:2,attemptRevision},claim:{state:'none'},history:[]})).session;

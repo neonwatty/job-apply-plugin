@@ -11,6 +11,14 @@ function record(input: unknown, keys: string[]): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
+function requireValidConstraints(input: unknown): void {
+  const validation = record(input, ['complete', 'invalidControlCount']);
+  const count = validation.invalidControlCount;
+  if (validation.complete !== true || typeof count !== 'number' || !Number.isInteger(count)
+    || count < 0 || count > 256) invalid();
+  if (count !== 0) throw new JobsError('live form validation still has unresolved controls');
+}
+
 function exactText(value: unknown, allowEmpty = false): string {
   if (typeof value !== 'string' || (!allowEmpty && !value.trim())) invalid();
   if (masked.test(value.trim())) throw new JobsError('an observed form value appears masked, so its exact value cannot be rechecked');
@@ -37,7 +45,12 @@ export function canonicalFixtureSubmissionObservation(input: unknown, posting: s
 }
 
 function canonicalObservation(input: unknown, fixturePosting?: string): string {
-  const form = record(input, ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete']);
+  const keys = ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete'];
+  const hasValidation = fixturePosting === undefined && input !== null && typeof input === 'object'
+    && Object.hasOwn(input, 'validation');
+  if (hasValidation) keys.push('validation');
+  const form = record(input, keys);
+  if (hasValidation) requireValidConstraints(form.validation);
   const final = record(form.finalControl, ['id', 'label', 'enabled']);
   if (form.complete !== true || final.enabled !== true || !Array.isArray(form.controls)
     || !form.controls.length || form.controls.length > 256) invalid();

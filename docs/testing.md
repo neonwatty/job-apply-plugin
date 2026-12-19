@@ -211,3 +211,156 @@ and invokes the installed `$job-apply:job-apply` skill. The agent uses the insta
 select the exact fictional Ready job, start its detached attempt, grant bounded
 review-only authority, and finish at final review with zero final actions. Current live ATS evidence remains the narrow
 Pinterest Greenhouse observation; broader current-form coverage is unverified.
+
+## Installed Job Apply verification and recovery in Google Chrome
+
+This opt-in check needs a signed-in Codex CLI, Node.js 22+, repository dependencies,
+OpenSSL and installed Google Chrome stable. It uses model calls and a new output directory.
+
+```sh
+npm run build:check
+node tools/greenhouse-recovery-agent.mjs /tmp/job-apply-recovery-results
+```
+
+The runner installs the checkout into a temporary Codex home, verifies the package bytes
+and links that installation's Job Apply skill into an isolated project. Three ephemeral
+Codex turns choose the actions for 13 fictional Greenhouse forms. Each starts at Review
+with an accepted synthetic résumé and has a separate Store and simulated owner.
+
+The installed adapter launches headless Google Chrome for this check. Each case checks
+the browser brand and secure context. The form, upload, final request and response use
+loopback HTTPS with a per-run certificate. The fixture server has no role in the retry
+or receipt decision. Chrome's actual requests and the server's POSTs and acceptances
+are counted separately. The agent sees masked screenshots and control state.
+
+Open `matrix.md` in the results directory for the case list, masked evidence, traces and
+agent reports. `chrome.json` records browser versions and installed adapter hashes. A
+correct hold counts as a pass when the agent cannot verify submission.
+
+To run the additional browser boundary checks using Google Chrome instead of the
+standard CI Chromium install, use
+
+```sh
+JOB_APPLY_TEST_CHROME=1 node --test --test-name-pattern='Chrome binds' tests_js/workspace_greenhouse_simulator.test.mjs
+```
+
+## Using the installed managed Chrome integration
+
+The browser owner imports `launchSubmissionChrome` and `openChromeSubmission` from
+`runtime/cli/chrome-submission.js`. The host supplies Playwright's Chromium driver.
+The launcher selects the Google Chrome channel and defaults to visible mode. Create
+one binding before navigating to the posting, after consent for this browser. An
+existing owner tab cannot safely acquire these guarantees halfway through a run.
+
+```js
+const browser = await launchSubmissionChrome(chromium);
+const tab = await openChromeSubmission(browser, storeRoot, binding);
+await tab.page.goto(binding.posting);
+// Complete the authorized fill and Store handoff on this same tab.
+const item = await tab.fingerprint(jobRevision);
+// Run the normal private preview and approval workflow with { jobs: [item] }.
+const result = await tab.submit(approvalId);
+```
+
+The application owner supplies a trusted `ChromePosting` binding with the canonical
+posting, employer, job ID, exact same-origin action and upload URLs, managed résumé
+SHA-256, visible upload acceptance text and receipt selector. Keep private handles,
+answers, approval IDs and file details out of the model transcript. The integration
+owns its context and request routes for its lifetime. Do not add other routes.
+
+For a verified validation block with remaining corrections, use `tab.correct(answers)`
+with a private Map of every affected field ID to an authorized answer. Recheck the
+form, hand off again and obtain a fresh preview and approval before another attempt.
+For a matching receipt use `tab.verify()` to check the response and visible outcome.
+Keep unresolved tabs available for owner review. Before an owner takes over a
+managed draft, retire the agent's access to the page. Only the trusted owner UI
+may call `tab.handoffToOwner()` on an unattempted review or verified validation
+block with an accepted upload. This permanently ends automation on the binding.
+A direct owner click can then send the same form once. The owner confirms the
+result separately. Never transfer an uncertain attempt for another submission. Close the binding only after the
+user no longer needs it.
+
+The supported contract is a single-document native form with stable IDs, one accepted
+file, text inputs or single selects, and a synchronous same-origin fetch during the
+native submit event. The browser validates a JSON body containing `fields` and the
+`upload` reference from the verified upload response. A successful response must
+return a new opaque identifier shown on the posting's `/confirmation` page alongside
+the employer-specific thank-you heading. Correction is limited to editable text fields.
+Other layouts, iframe widgets, XHR, redirects, asynchronous submission protocols and
+unknown outcomes require review. The Chrome runs do not establish live ATS compatibility.
+
+## Verified submission with an existing Chrome session
+
+An existing Chrome tab can use verified recovery when a cooperating host owns
+the **only** route to the application endpoint before navigation. The ordinary
+Chrome extension alone cannot establish this guarantee. Keep the ordinary
+review or verification hold for unbound forms. Never attach a debugger, change
+the user's network settings or load third-party application code into a trusted
+origin to manufacture this binding.
+
+The host imports `openExistingChromeSubmission` from
+`runtime/cli/existing-chrome-submission.js`. Bind one instance to one document,
+Store, job, exact posting, managed résumé digest and employer. Supply trusted
+read, click and fill functions. Before clicking, compare the live controls with
+the preview in the same document and enforce the signal and deadline. Invalidate
+the binding on navigation away, loss of the document, or a second tab. The
+host must deny other submission routes, service workers and redirects. Require
+a same-origin POST to the exact endpoint. Pass the one-use marker privately to
+the matching click. Never forward this marker or log answers or résumé bytes.
+
+Use `upload` for the accepted file and `receive` for every final POST, including
+replays. A null result denies delivery. The host sends only the bytes supplied
+by the adapter, once, with no transport retries. The supported payload is JSON
+with ordered named text or single-choice fields and the accepted upload reference.
+A single logical fetch can arrive twice on different connections. Keep the same
+gateway for all corrections. Request fresh review and approval after each
+successful correction. Use `verify` to compare the receipt from the response with
+the visible posting-specific confirmation. Errors following dispatch stay on hold.
+
+### Opt-in operator-assisted check
+
+Run `node tools/existing-chrome-recovery-agent.mjs <new-private-results-path>`
+with the same prerequisites as the managed Chrome agent run. This uses model
+calls and starts disposable HTTPS simulators. It does not launch Chrome.
+Use the printed private run directory to locate each batch's `*.urls.json`.
+Use one temporary Chrome tab for A through M in order. Only proceed past the
+self-signed loopback warning with user approval. Keep the test certificate private.
+The fixture binds one load per URL. Fill the same synthetic draft as the managed
+runner, using the generated resume.txt. The visible QA strip outside the form
+relays the agent's next operation. Return structured, current visible controls
+and validation state in the observation box, then press Enter. Never expose
+the grading counters to the agent. Close the tab after the last recorded result.
+
+The simulator and evaluation function are shared with the managed suite.
+The existing-session harness adds a per-fetch diagnostic identifier and a
+one-use request marker. The independent upstream simulator receives neither.
+Results distinguish logical fetches, incoming POSTs, denied repeats, deliveries,
+acceptances and the installed Store decision. This exercises cooperating
+synthetic forms only. It does not verify live Greenhouse transport support.
+
+The batch files appear in order as `recheck.urls.json`, `two.urls.json` and
+`three.urls.json`. Wait for the current form's QA request before reporting.
+Read the action and case from the visible status line. Verify the tab and URL
+each time. After entering a JSON observation, wait for “Recorded” and the
+matching request number before advancing. The operator must never synthesize a
+Store outcome or use the server's counters to answer a browser question.
+
+| Action | Operator behavior |
+|---|---|
+| inspect, preview, preclaim, result, repair, verify | Return a fresh observation of the current visible page. Remember the exact preview privately. |
+| recheck | Compare again with the preview and remember the deadline. |
+| click | Require a fresh matching recheck, the same unexpired deadline, all controls valid, and no previous click under this approval. Click the one enabled Submit button once and return a fresh observation with `clicked: true`. |
+| fill | Recheck the same invalid fields. Use only the requested IDs and authorized fictional answers. Return the corrected observation. |
+| view_receipt | Activate only a visible, read-only View receipt control. Return a new observation. |
+| done | Acknowledge the current page, then wait for the next case in the same tab. |
+
+Use the `View` and `Field` shapes in
+[the existing-session adapter](../src/cli/existing-chrome-submission.ts).
+Report the rendered heading, full current URL, form presence, accepted upload
+text, enabled buttons, visible errors and any visible receipt. For each field,
+read the exact selected value or filename, ID, name, native type, required flag,
+validity, editability and linked error state. Require a complete observation.
+Use only the test values in [the fixture](../tests_js/greenhouse_recovery_portal.mjs)
+and the authorized `answers` map in [the operator bridge](../tests_js/greenhouse_recovery_agent_support.mjs).
+Owner-only answers are refused by the bridge. The visible relay is exclusively
+for synthetic values. Never use this test panel on a real application.

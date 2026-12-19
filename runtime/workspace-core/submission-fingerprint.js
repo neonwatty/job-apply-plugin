@@ -8,6 +8,15 @@ function record(input, keys) {
         invalid();
     return input;
 }
+function requireValidConstraints(input) {
+    const validation = record(input, ['complete', 'invalidControlCount']);
+    const count = validation.invalidControlCount;
+    if (validation.complete !== true || typeof count !== 'number' || !Number.isInteger(count)
+        || count < 0 || count > 256)
+        invalid();
+    if (count !== 0)
+        throw new JobsError('live form validation still has unresolved controls');
+}
 function exactText(value, allowEmpty = false) {
     if (typeof value !== 'string' || (!allowEmpty && !value.trim()))
         invalid();
@@ -39,7 +48,14 @@ export function canonicalFixtureSubmissionObservation(input, posting) {
     return canonicalObservation(input, posting);
 }
 function canonicalObservation(input, fixturePosting) {
-    const form = record(input, ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete']);
+    const keys = ['destination', 'jobIdentity', 'finalControl', 'controls', 'complete'];
+    const hasValidation = fixturePosting === undefined && input !== null && typeof input === 'object'
+        && Object.hasOwn(input, 'validation');
+    if (hasValidation)
+        keys.push('validation');
+    const form = record(input, keys);
+    if (hasValidation)
+        requireValidConstraints(form.validation);
     const final = record(form.finalControl, ['id', 'label', 'enabled']);
     if (form.complete !== true || final.enabled !== true || !Array.isArray(form.controls)
         || !form.controls.length || form.controls.length > 256)

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { setup, plain, readyPacket, read, write } from './workspace_native_claims_support.mjs';
+import { setup, plain, readyPacket, read, write, verifyLegacyObservationWindow } from './workspace_native_claims_support.mjs';
 import { fromJSON, int, get, text } from '../runtime/contracts/workspace/values.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { ResumeFactsService } from '../runtime/workspace-core/resume-facts.js';
@@ -23,8 +23,8 @@ import { activateNativeWriter } from '../runtime/store/native-writer-switch.js';
 
 const digest = character => 'sha256:' + character.repeat(64);
 
-async function review(claims, id) {
-  const selected = plain(await claims.select(id, 1n, true)).job;
+async function review(claims, id, revision = 1n) {
+  const selected = plain(await claims.select(id, revision, true)).job;
   const { job, token } = plain(await claims.acquire(id, text('Synthetic owner'), BigInt(selected.revision)));
   const handoff = plain(await claims.handoff(id, text(token), 'awaiting_review', fromJSON({
     status: 'review', readinessInput: readyPacket(job.revision),
@@ -46,6 +46,179 @@ async function enable(repository) {
   return profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: true } }),
     int(get(await profile.inspect(), 'revision')), 'user');
 }
+
+async function rereview(claims, item) {
+  const acquired = plain(await claims.restart(item.jobId, text('Test owner'), BigInt(item.jobRevision), true));
+  const revision = acquired.job.revision;
+  const handoff = plain(await claims.handoff(item.jobId, text(acquired.token), 'awaiting_review', fromJSON({
+    status: 'review', readinessInput: readyPacket(revision),
+  }), BigInt(revision)));
+  return { jobId: item.jobId, jobRevision: String(handoff.job.revision) };
+}
+
+async function approve(service, item) {
+  const selection = { jobs: [item] };
+  const preview = await service.preview(selection);
+  return (await service.preview(selection, preview.previewId)).approvalId;
+}
+
+test('verified pre-send rejection preserves the job and requires a changed reviewed draft for at most two corrections', async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { root, claims, repository } = await setup(fixture, 'verified-validation-recovery');
+    const firstReview = await review(claims, 'job');
+    await enable(repository);
+    const attempts = [];
+    const browser = {
+      dispatch(attempt) {
+        attempts.push(attempt);
+        return Promise.resolve({ ...attempt, status: 'validation_blocked', invalidControlCount: 3 });
+      },
+      confirmation() { assert.fail('A pre-send block must not be treated as a dispatched application'); },
+    };
+    const reopen = () => new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root), Date.now, browser);
+    let service = reopen();
+    const first = await bindBrowser(service, firstReview);
+    assert.deepEqual(await service.submitWithVerifiedBrowser(await approve(service, first), first),
+      { status: 'validation_recovery_required', invalidControlCount: 3, remainingCorrections: 2 });
+    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'awaiting_review');
+    await assert.rejects(service.preview({ jobs: [first] }), /changed draft and fresh review/);
+    await assert.rejects(service.outcome({ jobId: first.jobId, claimId: attempts[0].claimId, status: 'confirmed',
+      confirmation: digest('c') }), /requires its verified browser outcome/);
+
+    const secondReview = await rereview(claims, first);
+    service = reopen();
+    const unchanged = await bindBrowser(service, secondReview);
+    await assert.rejects(service.preview({ jobs: [unchanged] }), /changed draft and fresh review/);
+    const second = await bindBrowser(service, secondReview, observation('job', 'SECOND'));
+    const secondApproval = await approve(service, second);
+    await assert.rejects(service.claim(secondApproval, second), /validation recovery requires the verified browser/);
+    assert.deepEqual(await service.submitWithVerifiedBrowser(secondApproval, second),
+      { status: 'validation_recovery_required', invalidControlCount: 3, remainingCorrections: 1 });
+    const third = await bindBrowser(service, await rereview(claims, second), observation('job', 'THIRD'));
+    assert.deepEqual(await service.submitWithVerifiedBrowser(await approve(service, third), third),
+      { status: 'validation_recovery_required', invalidControlCount: 3, remainingCorrections: 0 });
+
+    service = reopen();
+    assert.deepEqual(await service.inspect('job'), { status: 'validation_recovery_required',
+      invalidControlCount: 3, remainingCorrections: 0 });
+    const fourth = await bindBrowser(service, await rereview(claims, third), observation('job', 'FOURTH'));
+    await assert.rejects(service.preview({ jobs: [fourth] }), /validation recovery is exhausted/);
+    assert.equal(new Set(attempts.map(row => row.claimId)).size, 3);
+  } finally { await fixture.cleanup(); }
+});
+
+test('browser dispatch alone never marks Applied and only an exact later receipt resolves the hold', async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { root, claims, repository } = await setup(fixture, 'verified-submission-receipt');
+    const reviewed = await review(claims, 'job');
+    await enable(repository);
+    let receiptMatches = false;
+    let issued;
+    const browser = {
+      async dispatch(attempt, _signal, gate) {
+        issued = attempt;
+        await gate(() => Promise.resolve({ ...attempt, status: 'dispatched' }));
+        return { ...attempt, status: 'validation_blocked', invalidControlCount: 1 };
+      },
+      confirmation(attempt) {
+        return Promise.resolve({ ...attempt, targetFingerprint: receiptMatches ? attempt.targetFingerprint : digest('e'),
+          confirmation: digest('d') });
+      },
+    };
+    const reopen = () => new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root), Date.now, browser);
+    const service = reopen();
+    const item = await bindBrowser(service, reviewed);
+    assert.deepEqual(await service.submitWithVerifiedBrowser(await approve(service, item), item),
+      { status: 'verify_submission_status' });
+    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'awaiting_review');
+    await assert.rejects(service.preview({ jobs: [item] }), /verify submission status/);
+    await assert.rejects(service.outcome({ jobId: item.jobId, claimId: issued.claimId, status: 'confirmed',
+      confirmation: digest('d') }), /requires its verified browser outcome/);
+    receiptMatches = true;
+    const receipt = await reopen().verifyBrowserSubmission(item.jobId);
+    assert.equal(receipt.status, 'confirmed_submitted');
+    assert.equal(receipt.storeUpdated, true);
+    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'applied');
+    assert.deepEqual(await reopen().verifyBrowserSubmission(item.jobId), receipt);
+  } finally { await fixture.cleanup(); }
+});
+
+test('revoking submission during browser review prevents the final action at the dispatch gate', async () => {
+  const fixture = await nativeFixture();
+  const poised = Promise.withResolvers(), continueReview = Promise.withResolvers();
+  try {
+    const { root, claims, repository } = await setup(fixture, 'browser-revocation');
+    const reviewed = await review(claims, 'job');
+    await enable(repository);
+    let clicks = 0;
+    const browser = {
+      async dispatch(attempt, _signal, gate) {
+        poised.resolve();
+        await continueReview.promise;
+        return gate(async () => {
+          clicks += 1;
+          return { ...attempt, status: 'dispatched' };
+        });
+      },
+      confirmation() { return Promise.resolve(null); },
+    };
+    const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root), Date.now, browser);
+    const item = await bindBrowser(service, reviewed);
+    const pending = service.submitWithVerifiedBrowser(await approve(service, item), item);
+    await Promise.race([poised.promise, pending]);
+    const profile = new ProfileService(repository);
+    await profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: false } }),
+      int(get(await profile.inspect(), 'revision')), 'user');
+    continueReview.resolve();
+    assert.deepEqual(await pending, { status: 'verify_submission_status' });
+    assert.equal(clicks, 0);
+    assert.equal((await read(root, 'jobs.json')).jobs.job.status, 'awaiting_review');
+  } finally { continueReview.resolve(); await fixture.cleanup(); }
+});
+
+test('an agent-observed browser recovery can reconcile an exact Greenhouse receipt without reusing the claim', async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { root, jobs, claims, repository } = await setup(fixture, 'observed-recovery');
+    const posting = 'https://job-boards.greenhouse.io/synthetic/jobs/314159';
+    const updated = plain(await jobs.update('job', fromJSON({ url: posting }), 1n));
+    const reviewItem = await review(claims, 'job', BigInt(updated.revision));
+    await enable(repository);
+    const ledger = new NativeLiveSubmissionLedger(root);
+    const service = new LiveSubmissionService(repository, ledger);
+    const item = await bindBrowser(service, reviewItem);
+    const claim = await service.claim(await approve(service, item), item);
+    const uncertain = { jobId: item.jobId, claimId: claim.claimId, status: 'uncertain', confirmation: null };
+    await service.outcome(uncertain);
+    const { claimedAt, ...legacyAttempt } = await ledger.read(liveSubmissionJobKey(item.jobId));
+    assert.equal(typeof claimedAt, 'number');
+    await ledger.write(liveSubmissionJobKey(item.jobId), legacyAttempt);
+    const edited = plain(await jobs.update(item.jobId, fromJSON({ notes: 'Keep the owner notes' }), BigInt(item.jobRevision)));
+    const input = { jobId: item.jobId, jobRevision: String(edited.revision), observation: { url: posting + '/confirmation',
+      notice: 'Thank you for applying to Synthetic!', observedAt: new Date().toISOString(), formAbsent: true } };
+    await verifyLegacyObservationWindow(service, input, ledger, legacyAttempt);
+    const privateFile = join(fixture.root, 'recovery-receipt.json');
+    await writeFile(privateFile, JSON.stringify(input), { mode: 0o600 });
+    const args = ['apps/companion/command.mjs', 'submission', '--root', root, 'reconcile-browser', '--input', privateFile];
+    const run = promisify(execFile);
+    await assert.rejects(run(process.execPath, args), /invalid submission command arguments/);
+    const { stdout } = await run(process.execPath, [...args, '--owner-confirmed']);
+    const receipt = JSON.parse(stdout);
+    assert.equal(receipt.status, 'confirmed_submitted');
+    assert.equal(receipt.storeUpdated, true);
+    assert.deepEqual(await service.reconcileBrowserRecovery(input), receipt);
+    const record = await ledger.read(liveSubmissionJobKey(item.jobId));
+    assert.equal(record.browserRecovery.previousAttempt.claimId, claim.claimId);
+    assert.equal(record.browserRecovery.previousAttempt.status, 'uncertain');
+    assert.doesNotMatch(JSON.stringify(record), /Thank you|greenhouse\.io/);
+    await assert.rejects(service.outcome(uncertain), /submission attempt does not match/);
+    const job = (await read(root, 'jobs.json')).jobs.job;
+    assert.equal(job.status, 'applied');
+    assert.equal(job.notes, edited.notes);
+  } finally { await fixture.cleanup(); }
+});
 
 test('global submission preference governs exact approvals, one-use claims, and durable outcomes', { timeout: 60000 }, async () => {
   const fixture = await nativeFixture();
@@ -223,6 +396,10 @@ test('exact browser observations are stable across processes and deny masked or 
     const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root));
     const form = observation(item.jobId);
     const bound = await bindBrowser(service, item, form);
+    assert.deepEqual(await bindBrowser(service, item, { ...form, validation: { complete: true, invalidControlCount: 0 } }), bound);
+    assert.throws(() => service.fingerprint({ ...item,
+      observation: { ...form, validation: { complete: true, invalidControlCount: 3 } } }),
+    /live form validation still has unresolved controls/);
     const file = join(fixture.root, 'observation.json');
     await writeFile(file, JSON.stringify({ ...item, observation: { ...form, controls: form.controls.toReversed() } }), { mode: 0o600 });
     const args = ['apps/companion/command.mjs', 'submission', '--root', root, 'fingerprint', '--input', file];
