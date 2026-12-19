@@ -325,3 +325,107 @@ test('Chrome binds a single reviewed document, request and receipt and denies de
     });
   }
 });
+
+import { openExistingChromeSubmission } from '../runtime/cli/existing-chrome-submission.js';
+
+test('Existing Chrome binds one delivery and never trusts an error after it', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const resume = Buffer.from('PRIVATE-RESUME');
+  const posting = 'https://example.invalid/job';
+  const payload = Buffer.from(JSON.stringify({ fields: { office: '' }, upload: 'accepted' }));
+  for (const mode of ['concurrent', 'lost', 'blocked', 'changed', 'post-error', 'wrong-job', 'mismatch', 'closed', 'tampered']) {
+    await t.test(mode, async () => {
+      const { repository, root, claims } = await setup(fixture, mode);
+      const profile = new ProfileService(repository);
+      await profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: true } }),
+        int(get(await profile.inspect(), 'revision')), 'user');
+      const selected = plain(await claims.select('job', 1n, true)).job;
+      const { job, token } = plain(await claims.acquire('job', text('Owner'), BigInt(selected.revision)));
+      const review = plain(await claims.handoff('job', text(token), 'awaiting_review',
+        fromJSON({ status: 'review', readinessInput: readyPacket(job.revision) }), BigInt(job.revision)));
+      const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root));
+      const boundUrl = mode === 'wrong-job' ? posting + '-other' : posting;
+      const office = { id:'office', name:'office', type:'text', required:false, valid:true,
+        error:false, value:'', editable:true };
+      const view = { location:boundUrl, heading:'Engineer', formPresent:true, complete:true,
+        buttons:[{id:'apply',label:'Apply',enabled:true}], accepted:'Accepted', alerts:'',
+        fields:[office, { ...office, name:'', id:'resume', type:'file', editable:false, value:'resume.txt' }] };
+      let deliveries = 0, marker, replay, edits = 0;
+      const receipt = 'same-request-receipt';
+      const send = async () => {
+        deliveries++;
+        if (mode === 'lost') throw Error('lost after acceptance');
+        return { status: mode === 'post-error' ? 500 : 200, body:receipt };
+      };
+      const tab = await openExistingChromeSubmission(root, {
+        posting:boundUrl, jobId:'job', employer:'Synthetic', acceptanceText:'Accepted', resumeSha256:hash(resume),
+        read: async phase => {
+          if (phase === 'verify') return { location:posting+'/confirmation', heading:'Thank you for applying to Synthetic!',
+            complete:true, formPresent:false, receipt:mode === 'mismatch' ? 'wrong-receipt' : receipt };
+          return structuredClone(view);
+        },
+        fill: async answers => {
+          edits++;
+          Object.assign(office,{value:answers.get('office'),valid:true,error:false});
+          view.alerts = '';
+          return view;
+        },
+        click: async key => {
+          marker = key;
+          if (mode === 'closed') tab.close();
+          if (mode === 'tampered') {
+            replay = await tab.receive('wrong-marker',payload,send);
+            await tab.receive(key,Buffer.from('{"fields":{},"upload":"accepted"}'),send);
+          } else if (mode !== 'blocked') {
+            const first = tab.receive(key,payload,send);
+            replay = await tab.receive(key,payload,send);
+            await first.catch(() => {});
+          }
+          Object.assign(office,{required:true,valid:false,error:true});
+          view.alerts = 'Office required';
+          return structuredClone(view);
+        },
+      });
+      assert.equal(await tab.receive('unarmed',payload,send),null);
+      await assert.rejects(tab.upload(Buffer.from('changed'),async () => 'accepted'));
+      await tab.upload(resume,async () => 'accepted');
+      await assert.rejects(tab.upload(resume,async () => 'new'));
+      if (mode === 'wrong-job') {
+        await assert.rejects(tab.fingerprint(String(review.job.revision)),/exact saved posting/);
+        assert.equal((await service.inspect('job')).status,'no_agent_attempt');
+        assert.equal(deliveries,0);
+        tab.close();
+        return;
+      }
+      const selection = { jobs:[await tab.fingerprint(String(review.job.revision))] };
+      const preview = await service.preview(selection);
+      const {approvalId} = await service.preview(selection,preview.previewId);
+      if (mode === 'changed') {
+        office.value = 'changed';
+        await assert.rejects(tab.submit(approvalId));
+        assert.equal((await service.inspect('job')).status,'no_agent_attempt');
+      } else {
+        const result = await tab.submit(approvalId);
+        assert.equal(await tab.receive(marker,payload,send),null);
+        if (mode === 'blocked' || mode === 'tampered') {
+          assert.equal(result.status,'validation_recovery_required');
+          await assert.rejects(tab.correct(new Map([['unrelated','x']])));
+          await tab.correct(new Map([['office','West']]));
+          assert.equal(edits,1);
+          assert.equal(await tab.receive(marker,payload,send),null);
+          await assert.rejects(tab.submit(approvalId));
+        } else {
+          assert.equal(replay,null);
+          assert.equal(result.status,'verify_submission_status');
+          await assert.rejects(tab.correct(new Map([['office','West']])));
+          assert.equal(edits,0);
+          if (mode === 'concurrent') assert.equal((await tab.verify()).status,'confirmed_submitted');
+          if (mode === 'mismatch') assert.equal((await tab.verify()).status,'verify_submission_status');
+        }
+      }
+      assert.equal(deliveries,['lost','concurrent','post-error','mismatch'].includes(mode) ? 1 : 0);
+      tab.close();
+    });
+  }
+});

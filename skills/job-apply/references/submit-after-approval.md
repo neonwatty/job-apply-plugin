@@ -15,6 +15,10 @@ Use `node "<plugin-root>/apps/companion/command.mjs" submission [--root <resolve
 
 Turning the switch off blocks subsequent claims. Previously consumed attempts remain available to report their outcomes. Turning it back on requires new approval. The owner can always choose to submit personally from the visible review page.
 
+## Existing Chrome session
+
+Reuse the selected tab. A cooperating host can bind a document to a one-use submission gateway before navigation. Only use verified recovery when the installed host owns the entire final delivery path and returns the Store result. Continue to use that host for every review, correction, click and receipt check on this document. Never treat a page indicator, agent assertion or absence of network activity as proof. If the host lacks this binding, keep the ordinary preview and claim workflow. Leave any ambiguous attempt on hold. A single click can produce more than one network request.
+
 ## Managed Google Chrome
 
 When the selected host already owns the application in a managed Chrome tab and offers verified submission, use that tab's private fingerprint, approval, submit, correction and verification operations. Keep this binding throughout the workflow. Wait for the Store result before correcting anything. Use the invalid field IDs only for authorized answers. The browser checks the live controls, accepted upload and delivery of the exact request privately. Never request unmasked screenshots.

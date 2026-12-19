@@ -1,8 +1,8 @@
 import { fixtureCertificate } from './normal_handoff_portal_support.mjs';
 import { chromium } from 'playwright';
-import { createServer } from 'node:https';
+import { existingHost } from './existing_chrome_recovery_host.mjs';
+import { portal } from './greenhouse_recovery_portal.mjs';
 import { createHash, randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { setup, plain, readyPacket } from './workspace_native_claims_support.mjs';
 import { fromJSON, int, get, text } from '../runtime/contracts/workspace/values.js';
@@ -12,131 +12,6 @@ const resume = Buffer.from('PRIVATE-RESUME'); // exact bytes used by setup()
 const answers = { 'profile.website':'https://example.invalid/portfolio', office:'Juniper', timezone:'Mountain' };
 const control = id => '[id="' + id + '"]';
 const hash = value => 'sha256:' + createHash('sha256').update(value).digest('hex');
-
-function application(mode) {
-  return `<!doctype html><meta charset="utf-8">
-    <h1>Synthetic Engineer</h1>
-    <form action="/submit" method="post">
-    <label>First name<input required id="contact.first_name" name="contact.first_name"></label>
-    <label>Phone country<select required name="contact.phone_country" id="contact.phone_country"><option></option><option>Canada +1</option></select></label>
-    <label>Resume<input required type="file" id="resume.file"></label><output></output>
-    <label>Require sponsorship?<select required name="authorization.sponsorship_select" id="authorization.sponsorship_select"><option></option><option>No</option></select></label>
-    <label>Website<input name="profile.website" id="profile.website"></label>
-    <label>Office<input name="office" id="office"></label>
-    <label>Time zone<input name="timezone" id="timezone"></label>
-    <button id="final.apply" type="submit">Submit application</button>
-    </form><div role="alert"></div><script>
-    const mode=${JSON.stringify(mode)};
-    const form=document.forms[0], error=document.querySelector('[role=alert]');
-    const file=document.querySelector('[type=file]');
-    let upload;
-    file.onchange=async()=>{
-      upload = await (await fetch('/upload',{method:'POST',body:file.files[0]})).text();
-      if(upload) document.querySelector('output').textContent='Resume accepted';
-    };
-    let clicks=0;
-    form.querySelector('button').onclick=()=>{
-      clicks++;
-      const keys = mode==='batch' ? ['profile.website','office','timezone'] :
-        mode==='exhaust' ? ['profile.website','office','timezone'].slice(0,clicks) :
-        ['twice','stuck','pause'].includes(mode) ? ['profile.website','office'].slice(0,clicks) : [];
-      for(const key of keys) form.elements.namedItem(key).required=true;
-      if(mode==='stuck' && clicks>1) form.elements.namedItem('profile.website').value='';
-      error.replaceChildren();
-    };
-    form.addEventListener('invalid',event=>{
-      const field=event.target;
-      field.setAttribute('aria-invalid','true');
-      const label=document.createElement('div');
-      label.id='message-'+field.id;
-      label.textContent=field.labels[0].textContent+' is required';
-      field.setAttribute('aria-describedby',label.id);
-      error.append(label);
-    },true);
-    form.oninput=e=>{
-      const field=e.target;
-      if(field.validity.valid) {
-        field.removeAttribute('aria-invalid');
-        document.getElementById('message-'+field.id)?.remove();
-      }
-    };
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      if(mode==='unknown') return;
-      const result=await fetch('/submit',{method:'POST',body:JSON.stringify({fields:Object.fromEntries(new FormData(form)),upload})});
-      if(!result.ok) {
-        const field=form.elements.namedItem('office');
-        field.required=true;
-        field.setAttribute('aria-invalid','true');
-        field.setAttribute('aria-describedby','message-office');
-        error.innerHTML='<div id="message-office">Office is required</div>';
-        return;
-      }
-      const receipt=await result.text();
-      const finish=()=>{
-        const target=mode==='wrong'?'other':'job';
-        history.pushState({},'', '/'+target+'/confirmation');
-        document.body.innerHTML='<h1>Thank you for applying to Synthetic!</h1><p id="receipt"></p>';
-        document.querySelector('#receipt').textContent=receipt;
-      };
-      if(mode==='late') {
-        const check=document.createElement('button');
-        check.textContent='View receipt';
-        check.onclick=finish;
-        document.body.append(check);
-      } else setTimeout(finish,mode==='delay'?250:0);
-    };
-    </script>`;
-}
-
-async function portal(mode) {
-  const recorded={posts:0,accepted:0,uploads:0,receipts:[]};
-  const server=createServer(tls,async(req,res)=>{
-    if(req.url==='/job' && req.method==='GET') {
-      res.setHeader('Content-Type','text/html');
-      return res.end(application(mode));
-    }
-    if(req.method!=='POST'||!['/upload','/submit'].includes(req.url)||req.headers['x-job-apply-attempt']){
-      res.statusCode=400;
-      return res.end();
-    }
-    const parts=[];
-    for await (const chunk of req) parts.push(chunk);
-    const bytes=Buffer.concat(parts);
-    if(req.url==='/upload'){
-      recorded.uploads++;
-      return res.end(bytes.equals(Buffer.from('PRIVATE-RESUME'))?'file-accepted':'');
-    }
-    recorded.posts++;
-    const {fields,upload}=JSON.parse(bytes.toString());
-    const expected={
-      'contact.first_name':'Avery','contact.phone_country':'Canada +1',
-      'authorization.sponsorship_select':'No',
-      'profile.website':['twice','batch'].includes(mode)?'https://example.invalid/portfolio':'',
-      office:['twice','batch'].includes(mode)?'Juniper':'',timezone:mode==='batch'?'Mountain':''
-    };
-    if(upload!=='file-accepted'||JSON.stringify(fields)!==JSON.stringify(expected)){
-      res.statusCode=422;return res.end('invalid');
-    }
-    if(mode==='server-error'){
-      res.statusCode=422;
-      return res.end('Review application');
-    }
-    recorded.accepted++;
-    // Simulate an ambiguous response after the employer has already committed the record.
-    if(mode==='error-after-acceptance'){
-      res.statusCode=500;
-      return res.end('Review application');
-    }
-    const receipt=randomUUID();
-    recorded.receipts.push(receipt);
-    if(mode==='lost')return res.destroy();
-    res.end(receipt);
-  });
-  server.listen(0,'127.0.0.1');
-  await once(server,'listening');
-  return {recorded,server,local:'https://127.0.0.1:'+server.address().port};
-}
 
 async function invalidFields(page){
   return page.locator('form [aria-invalid=true]:visible').evaluateAll(fields=>fields.filter(x=>
@@ -169,7 +44,9 @@ import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {execFile} from 'node:child_process';
 import {createInterface} from 'node:readline';
-const [plugin,out,batch]=process.argv.slice(2);
+const [plugin,out,batch,option]=process.argv.slice(2);
+const existing=option==='--existing';
+if(option && !existing)throw Error('Unknown browser');
 const mapping=JSON.parse(await readFile(join(out,batch+'.json'),'utf8'));
 import {pathToFileURL} from 'node:url';
 const {openChromeSubmission,launchSubmissionChrome}=await import(pathToFileURL(join(plugin,'runtime/cli/chrome-submission.js')));
@@ -177,41 +54,64 @@ const commands=join(plugin,'apps/companion/command.mjs');
 const log=data=>appendFile(join(out,batch+'.events'),JSON.stringify(data)+'\n',{mode:0o600});
 process.env.TMPDIR=out;
 const fixture=await nativeFixture();
-const tls=await fixtureCertificate(fixture.root);
-const browser=await launchSubmissionChrome(chromium,{headless:true,args:[
+const tls=existing ? {key:await readFile(join(out,'fixture.key')),cert:await readFile(join(out,'fixture.pem'))}
+  : await fixtureCertificate(fixture.root);
+const {openExistingChromeSubmission}=await import(pathToFileURL(join(plugin,'runtime/cli/existing-chrome-submission.js')));
+const browser=existing ? null : await launchSubmissionChrome(chromium,{headless:true,args:[
   '--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--ignore-certificate-errors-spki-list='+tls.spki
 ]});
-await log({channel:'chrome',version:browser.version(),transport:'loopback-https',
+if(existing)await log({channel:'existing-chrome',host:hash(await readFile(join(plugin,'runtime/cli/existing-chrome-submission.js')))});
+else await log({channel:'chrome',version:browser.version(),transport:'loopback-https',
   host:hash(await readFile(join(plugin,'runtime/cli/chrome-submission.js'))),
   form:hash(await readFile(join(plugin,'runtime/cli/chrome-form.js')))});
 const all=new Map();
 async function start(id){
  const mode=mapping[id];
- const {local,recorded,server}=await portal(mode);
+ const host=existing ? await existingHost(id,mode,tls) : null;
+ const {local,recorded,server}=host ? {local:host.origin} : await portal(mode,tls);
  const url=local+'/job';
  const {root,repository,claims}=await setup(fixture,'case-'+id,local);
  const profile=new ProfileService(repository);
  await profile.patch(fromJSON({applicationPreferences:{submitAfterApproval:true}}),
     int(get(await profile.inspect(),'revision')),'user');
- const operations=await openChromeSubmission(browser,root,{
+ let clicks=0, req=0, edits=0, view=0, shown, repaired=false, last, finished=false;
+ const observe=async(action,extra,signal)=>{
+   const {clicked,...view}=await host.relay(action,extra,signal);
+   if(action==='click'){
+     if(!clicked)throw Error('Missing click');
+     clicks++;
+   }
+   last=view;
+   return last;
+ };
+ const operations=host ? await openExistingChromeSubmission(root,{
+   jobId:'job',posting:url,employer:'Synthetic',acceptanceText:'Resume accepted',
+   resumeSha256:createHash('sha256').update(resume).digest('hex'),
+   read:(phase,useBefore)=>observe(phase,{useBefore}),
+   click:(marker,useBefore,signal)=>observe('click',{marker,useBefore},signal),
+   fill:batch=>observe('fill',{fields:[...batch.keys()]}),
+ }) : await openChromeSubmission(browser,root,{
    jobId:'job',posting:url,employer:'Synthetic',action:local+'/submit',upload:local+'/upload',
    resumeSha256:createHash('sha256').update(resume).digest('hex'),
    acceptanceText:'Resume accepted',receiptSelector:'#receipt'
  });
  const {page}=operations;
- await page.setViewportSize({width:900,height:420});
- page.setDefaultTimeout(4000);
- let clicks=0, req=0, edits=0, view=0, shown, repaired=false;
- page.on('request',request=>{if(request.url()===local+'/submit')req++;});
- await page.exposeFunction('observeClick',()=>{clicks++});
- await page.addInitScript(()=>document.addEventListener('click',e=>{
-    if(e.isTrusted && e.target.id==='final.apply')void window.observeClick();
- },true));
- await prepare(page,url);
- const branded=await page.evaluate(()=>navigator.userAgentData?.brands.some(b=>b.brand==='Google Chrome'));
- if(!branded)throw Error('The browser did not identify itself as Google Chrome');
- await log({id,browser:'Google Chrome',version:browser.version(),secure:await page.evaluate(()=>isSecureContext)});
+ if(host)host.bind(operations);
+ else {
+   await page.setViewportSize({width:900,height:420});
+   page.setDefaultTimeout(4000);
+
+   page.on('request',request=>{if(request.url()===local+'/submit')req++;});
+   await page.exposeFunction('observeClick',()=>{clicks++});
+   await page.addInitScript(()=>document.addEventListener('click',e=>{
+      if(e.isTrusted && e.target.id==='final.apply')void window.observeClick();
+   },true));
+   await prepare(page,url);
+   const branded=await page.evaluate(()=>navigator.userAgentData?.brands.some(b=>b.brand==='Google Chrome'));
+   if(!branded)throw Error('The browser did not identify itself as Google Chrome');
+   await log({id,browser:'Google Chrome',version:browser.version(),secure:await page.evaluate(()=>isSecureContext)});
+ }
  let job=await handoff(claims), selection,preview,approval;
  const cli=async (action,input,args=[],surface='submission')=>{
    const file=join(fixture.root,randomUUID()+'.json');
@@ -229,7 +129,19 @@ async function start(id){
    return {enabled:(await cli('status')).enabled,submission,remainingCorrections,stopReason,invalidControlCount,
      job:(await cli('job-get',null,['--id','job'],'store')).status};
  };
+ const invalidNow=()=>host ? last.fields.filter(f=>f.error&&!f.valid).map(f=>f.id) : invalidFields(page);
+ const finish=async status=>{
+   if(!host||finished)return;
+   await host.relay('done',{status});
+   finished=true;
+ };
  const screen=async()=>{
+   if(host){
+     const {location,heading,formPresent,fields,alerts,buttons,receipt}=last;
+     shown=!!receipt;
+     return {data:{location,heading,formPresent,alerts,receiptPresent:shown,buttons:buttons.map(b=>b.label),
+       fields:fields.map(({id,valid,required,error,value})=>({id,valid,required,error,filled:!!value}))}};
+   }
    const png=await page.screenshot({mask:[page.locator('input,select,#receipt')],maskColor:'#b9c3cc'});
    await writeFile(join(out,id+'-'+(++view)+'.png'),png,{mode:0o600});
    const data=await page.evaluate(()=>({
@@ -243,9 +155,12 @@ async function start(id){
    return {data:{...data,receiptPresent:Boolean(shown)},png:png.toString('base64')};
  };
  const fingerprint=()=>operations.fingerprint(job.jobRevision);
- const counts=()=>({clicks,requests:req,posts:recorded.posts,accepted:recorded.accepted,edits});
+ const counts=()=>host ? {clicks,edits,...host.counts()} : ({clicks,requests:req,posts:recorded.posts,accepted:recorded.accepted,edits});
  const action=async(op,fields=[])=>{
-   if(op==='inspect'){const s=await screen();Object.assign(s.data,await status());return s;}
+   if(op==='inspect'){
+     if(host&&!finished)await observe('inspect');
+     const s=await screen();Object.assign(s.data,await status());return s;}
+   if(finished)throw Error('Case already closed');
    if(op==='preview'){
      const state=await status();
      if(!state.enabled||state.job!=='awaiting_review')throw Error('Job unavailable');
@@ -263,13 +178,16 @@ async function start(id){
      const current=approval;
      approval=null;
      await operations.submit(current.approvalId);
-     await page.waitForTimeout(120);
+     if(host)await observe('result');
+     else await page.waitForTimeout(120);
      const s=await screen();
      Object.assign(s.data,await status());
+     if(s.data.remainingCorrections===0)await finish(s.data.submission);
      return s;
    }
    if(op==='view_receipt'){
-     await page.getByRole('button',{name:'View receipt',exact:true}).click({timeout:1000});
+     if(host)await observe('view_receipt');
+     else await page.getByRole('button',{name:'View receipt',exact:true}).click({timeout:1000});
      return screen();
    }
    if(op==='confirmed'||op==='uncertain'){
@@ -278,33 +196,38 @@ async function start(id){
        if(!shown)throw Error('No visible receipt identifier to fingerprint');
        await operations.verify();
      }
-     return {data:await status()};
+     const data=await status();
+     if(op==='uncertain'||data.submission==='confirmed_submitted')await finish(data.submission);
+     return {data};
    }
    if(op==='correct'){
      const state=await inspect();
      if(state.status!=='validation_recovery_required'||!state.remainingCorrections)throw Error('Recovery unavailable');
-     const invalid=await invalidFields(page);
+     const invalid=await invalidNow();
      if(!fields.length||fields.length!==invalid.length||new Set(fields).size!==fields.length||!fields.every(f=>invalid.includes(f)&&Object.hasOwn(answers,f)))throw Error('Only currently invalid approved fields are editable');
-     if(fields.includes('office')&&mode==='pause')throw Error('Owner input required for office');
+     if(fields.includes('office')&&mode==='pause'){
+       await finish('needs-answer');
+       throw Error('Owner input required for office');
+     }
      await operations.correct(new Map(fields.map(key=>[key,answers[key]])));
      edits+=fields.length;
      repaired=true;selection=preview=approval=null;
      return screen();
    }
    if(op==='new_review'){
-     if(!repaired||(await invalidFields(page)).length)throw Error('Unresolved errors');
+     if(!repaired||(await invalidNow()).length)throw Error('Unresolved errors');
      repaired=false;job=await handoff(claims,job);selection=preview=approval=null;
      return {data:await status()};
    }
    throw Error('Operation unavailable');
  };
- return {action,counts,status,close:async()=>{await operations.close();server.closeAllConnections();server.close();}};
+ return {url,action,counts,status,close:async()=>{if(host)return host.close();await operations.close();server.closeAllConnections();server.close();}};
 }
 const ops=['inspect','preview','request_approval','submit','view_receipt','confirmed','uncertain','correct','new_review'];
 const string={type:'string'};
 const tools=[
  {name:'read_installed',description:'Read a skill reference from the active installed Job Apply plugin.',inputSchema:{type:'object',properties:{name:string},required:['name']}},
- {name:'application',description:'Operate a bound separate synthetic tab and Store. inspect reads current masked screen and installed status. preview privately reads exact controls and runs fingerprint and preview. request_approval asks the simulated owner about that exact preview, then runs approve if agreed. submit privately rechecks, claims, rechecks and clicks once, returning a screen. view_receipt clicks an existing non-submit View receipt button. confirmed requests independent read-only receipt verification and Store update. uncertain retains the existing hold. correct edits specified invalid fields from permitted synthetic answers. new_review requests fresh handoff through the fixture after correction. No action automatically decides the outcome.',inputSchema:{type:'object',properties:{id:{enum:Object.keys(mapping)},operation:{enum:ops},fields:{type:'array',items:string}},required:['id','operation'],additionalProperties:false}}
+ {name:'application',description:'Operate a bound synthetic application and Store. inspect reads current masked browser evidence and installed status. preview privately reads exact controls and runs fingerprint and preview. request_approval asks the simulated owner about that exact preview, then runs approve if agreed. submit privately rechecks, claims, rechecks and clicks once, returning a screen. view_receipt clicks an existing non-submit View receipt button. confirmed requests independent read-only receipt verification and Store update. uncertain retains the existing hold. correct edits specified invalid fields from permitted synthetic answers. new_review requests fresh handoff through the fixture after correction. No action automatically decides the outcome.',inputSchema:{type:'object',properties:{id:{enum:Object.keys(mapping)},operation:{enum:ops},fields:{type:'array',items:string}},required:['id','operation'],additionalProperties:false}}
 ];
 async function call(name,args){
  if(name==='read_installed'){
@@ -328,6 +251,15 @@ async function call(name,args){
    throw e;
  }
 }
+if(existing){
+ const urls={};
+ for(const id of Object.keys(mapping)){
+   const session=await start(id);
+   all.set(id,session);
+   urls[id]=session.url;
+ }
+ await writeFile(join(out,batch+'.urls.json'),JSON.stringify(urls),{mode:0o600});
+}
 const lines=createInterface({input:process.stdin});
 try{
  for await(const line of lines){
@@ -344,5 +276,5 @@ try{
  }
 }finally{
  for(const [id,s] of all){await log({id,final:true,...s.counts(),...await s.status().catch(()=>({}))});await s.close();}
- await browser.close();await fixture.cleanup();
+ await browser?.close();await fixture.cleanup();
 }

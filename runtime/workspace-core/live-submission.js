@@ -132,6 +132,8 @@ export class LiveSubmissionService {
         return this.repository.claimTransaction(async (tx) => {
             profileRevision(tx);
             const job = requireAgentSubmittableReview(tx, { jobId, jobRevision });
+            if (this.browser)
+                check(packet.observation.destination === string(get(job, 'normalizedUrl')), 'the browser must be on this exact saved posting');
             if (hasBrowserProof)
                 verifyBrowserFingerprint(packet, job, { jobId, jobRevision }, observation, this.now());
             const key = await this.fingerprintKey(true);

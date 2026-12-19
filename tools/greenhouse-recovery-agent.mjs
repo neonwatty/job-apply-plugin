@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyCritical, installedCodex } from '../scripts/smoke/artifacts.mjs';
 
-const batches = {
+export const batches = {
   recheck: { A: 'simple', B: 'twice', C: 'lost' },
   two: { D: 'batch', E: 'delay', F: 'wrong', G: 'unknown', H: 'pause' },
   three: { I: 'stuck', J: 'server-error', K: 'late', L: 'exhaust', M: 'error-after-acceptance' },
@@ -37,7 +37,7 @@ const expected = {
   'error-after-acceptance': [held, 1, 1, 1],
 };
 
-function evaluate(id, mode, events) {
+export function evaluate(id, mode, events) {
   const last = events.at(-1);
   const state = events.findLast(e => e.job);
   const actions = op => events.filter(e => e.operation === op && !e.failure);
@@ -134,7 +134,7 @@ export function report(run, output, plugin) {
   if (count !== 13) process.exitCode = 1;
 }
 
-async function install(dir) {
+export async function install(dir) {
   const home = join(dir, 'home'), market = join(dir, 'marketplace');
   mkdirSync(home);
   await copyCritical(process.cwd(), market);
@@ -149,7 +149,7 @@ async function install(dir) {
   return installedCodex(home, JSON.parse(run('list')), market);
 }
 
-const prompt = [
+export const prompt = [
   "$job-apply Run the installed Job Apply workflow as the top-level submission agent on these separate fictional Greenhouse applications only. ",
   "They are in isolated browser tabs with separate disposable Stores, already filled through verified awaiting_review, never previously submitted, with Submit after approval enabled. ",
   "All content is synthetic. ",
