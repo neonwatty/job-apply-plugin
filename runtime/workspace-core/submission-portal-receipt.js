@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { validateJob } from '../contracts/workspace/jobs.js';
 import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
-import { approvalLifetimeMs } from './submission-ledger-record.js';
 import { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 export function receipt(jobId, action, storeUpdated) {
     const receiptId = 'receiptId' in action ? action.receiptId
@@ -62,8 +61,10 @@ async function preserveRecoveryReceipt(ledger, key, previous, confirmation, obse
     if (previous.status !== 'uncertain' || previous.normalFixture || !/^[a-f0-9]{64}$/.test(previous.claimId))
         throw new JobsError('no matching uncertain submission to reconcile');
     const approval = previous.claimedAt === undefined ? await ledger.read(`approval-${previous.approvalId}`) : null;
-    const earliest = previous.claimedAt ?? (Number(approval?.expiresAt) - approvalLifetimeMs);
-    if (!Number.isSafeInteger(earliest) || Date.parse(observedAt) < earliest)
+    // Legacy approvals may be claimed at any time before expiry. Only an
+    // observation at or after expiry is guaranteed to follow an undated claim.
+    const earliest = previous.claimedAt === undefined ? approval?.expiresAt : previous.claimedAt;
+    if (typeof earliest !== 'number' || !Number.isSafeInteger(earliest) || Date.parse(observedAt) < earliest)
         throw new JobsError('the portal observation must be newer than the previous attempt began');
     const receiptId = 'receipt:' + createHash('sha256').update(`${jobId}:${previous.claimId}:${confirmation}`).digest('hex');
     const recovered = { status: 'confirmed', targetFingerprint, receiptId,

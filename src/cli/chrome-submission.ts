@@ -58,12 +58,33 @@ export async function openChromeSubmission(browser: Browser, storeRoot: string, 
     }));
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
+  // A route sees only the initial request of a browser redirect chain.
+  // Admit the upload only through the fetch that rejects redirects up front.
+  const uploadToken = randomBytes(32).toString('hex');
+  await page.addInitScript(({ upload, marker, uploadToken }) => {
+    const send = window.fetch.bind(window);
+    window.fetch = (resource, init) => {
+      const request = new Request(resource, init);
+      if (request.url !== upload || request.method !== 'POST') return send(request);
+      const headers = new Headers(request.headers);
+      headers.set(marker, uploadToken);
+      return send(request, { headers, redirect: 'error' });
+    };
+  }, { upload, marker, uploadToken });
   let documentLoaded = false, sealed = false, compromised = false;
   let attachment: Promise<string | null> | undefined;
   let dispatch: Dispatch | undefined;
   let delivered: { claimId: string; receipt: Promise<string | null> } | undefined;
   let draft: Capture | undefined, selection: Selection | undefined;
   let repairable: string[] = [];
+  let ownerOnly = false, busy = false;
+  let ownerMarker: string | undefined;
+  async function exclusive<T>(operation: () => Promise<T>) {
+    requireState(!busy && !ownerOnly);
+    busy = true;
+    try { return await operation(); }
+    finally { busy = false; }
+  }
   const close = () => context.close();
   const current = () => !compromised && !page.isClosed() && context.pages().length === 1;
   const unchanged = () => current() && page.url() === posting;
@@ -85,12 +106,20 @@ export async function openChromeSubmission(browser: Browser, storeRoot: string, 
         && new URL(request.url()).origin === origin && ['stylesheet','font','script','image'].includes(request.resourceType()))
         return route.continue();
       if (unchanged() && request.method() === 'POST' && request.resourceType() === 'fetch') {
-        if (!sealed && !attachment && request.url() === upload) {
+        if (!sealed && !attachment && request.url() === upload && request.headers()[marker] === uploadToken) {
           const bytes = request.postDataBuffer();
           if (bytes && hash(bytes) === config.resumeSha256) {
+            const headers = { ...request.headers() };
+            delete headers[marker];
             attachment = responseText(request).catch(() => null);
-            return route.continue();
+            return route.continue({ headers });
           }
+        }
+        if (ownerOnly && ownerMarker && request.url() === action && request.headers()[marker] === ownerMarker) {
+          ownerMarker = undefined;
+          const headers = { ...request.headers() };
+          delete headers[marker];
+          return route.continue({ headers });
         }
         const permit = dispatch;
         if (permit && !delivered && request.url() === action && request.headers()[marker] === permit.marker) {
@@ -159,7 +188,7 @@ export async function openChromeSubmission(browser: Browser, storeRoot: string, 
       if (!current() || !delivered || delivered.claimId !== attempt.claimId || attempt.jobId !== jobId) return null;
       const receipt = await delivered.receipt;
       if (!receipt || !/^[a-z0-9][a-z0-9._:-]{11,255}$/i.test(receipt) || signal.aborted || !current()) return null;
-      const url = posting + '/confirmation';
+      const url = origin + new URL(posting).pathname.replace(/\/$/, '') + '/confirmation';
       const heading = 'Thank you for applying to ' + config.employer + '!';
       const matched = await page.evaluate(({ url, heading, selector, receipt }) => {
         const visible = (node: HTMLElement) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
@@ -174,8 +203,7 @@ export async function openChromeSubmission(browser: Browser, storeRoot: string, 
   };
   try {
     const operations = await openSubmissionBrowser(storeRoot, host);
-    return {
-      page, close,
+    const agent = {
       async fingerprint(jobRevision: string) {
         requireState(unchanged() && !dispatch && !delivered && await attachment);
         sealed = true;
@@ -218,7 +246,54 @@ export async function openChromeSubmission(browser: Browser, storeRoot: string, 
           } finally { await field.dispose(); }
         }
       },
-      verify: () => operations.verify(jobId),
+    };
+    return {
+      page, close,
+      fingerprint: (revision: string) => exclusive(() => agent.fingerprint(revision)),
+      correct: (answers: ReadonlyMap<string,string>) => exclusive(() => agent.correct(answers)),
+      submit: (approval: string) => exclusive(() => agent.submit(approval)),
+      verify: () => exclusive(() => operations.verify(jobId)),
+      // Owner UI only. The host must retire automation access to the page before
+      // transferring it. Do not remove the route or release queued requests.
+      handoffToOwner: () => exclusive(async () => {
+        const state = await operations.inspect(jobId);
+        requireState((state.status === 'no_agent_attempt' || state.status === 'validation_recovery_required')
+          && await attachment && unchanged() && !dispatch && !delivered);
+        ownerOnly = sealed = true;
+        selection = undefined;
+        repairable = [];
+        await draft?.dispose();
+        draft = undefined;
+        ownerMarker = randomBytes(32).toString('hex');
+        await page.evaluate(({ posting, action, marker, token }) => {
+          const form = document.forms[0];
+          const button = form?.querySelector('button[type=submit]');
+          if (!form || !button || location.href !== posting || form.action !== action)
+            throw Error('Owner handoff requires the original application');
+          const send = window.fetch.bind(window);
+          let click: Event | undefined;
+          let used = false;
+          window.addEventListener('click', event => {
+            click = event.isTrusted && event.composedPath().includes(button) ? event : undefined;
+            setTimeout(() => { click = undefined; }, 0);
+          }, true);
+          window.addEventListener('submit', event => {
+            if (!click || !event.isTrusted || event.target !== form || event.submitter !== button
+              || used || location.href !== posting || form.action !== action) return;
+            click = undefined;
+            window.fetch = (resource, init) => {
+              const request = new Request(resource, init);
+              if (event.eventPhase === Event.NONE || used || request.url !== action || request.method !== 'POST')
+                return Promise.reject(Error('Owner submission requires a direct form action'));
+              used = true;
+              const headers = new Headers(request.headers);
+              headers.set(marker, token);
+              return send(request, { headers, redirect: 'error' });
+            };
+            setTimeout(() => { window.fetch = send; }, 0);
+          }, true);
+        }, { posting, action, marker, token: ownerMarker });
+      }),
     };
   } catch (error) {
     await close();

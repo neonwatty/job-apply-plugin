@@ -226,6 +226,10 @@ function chromeForm(mode) {
       fields:{office:mode==='changed-payload'?'Changed':field.value},upload
     })});
     document.querySelector('#apply').onclick=e=>{
+      if(mode==='manual' && !field.required){
+        field.required=true;
+        field.value='';
+      }
       if(mode==='late-request'){
         field.required=true;
         field.value='';
@@ -258,15 +262,19 @@ test('Chrome binds a single reviewed document, request and receipt and denies de
     ? await launchSubmissionChrome(chromium, options) : await chromium.launch(options);
   t.after(() => browser.close());
   const resume = Buffer.from('PRIVATE-RESUME');
-  for (const mode of ['changed-review', 'late-request', 'synthetic-error', 'changed-payload', 'wrong-receipt', 'redirect']) {
+  for (const mode of ['changed-review', 'late-request', 'synthetic-error', 'changed-payload', 'wrong-receipt', 'redirect', 'upload-redirect', 'manual', 'query']) {
     await t.test(mode, async () => {
       let posts = 0, leaked = false;
       const server = createServer(tls, (req, res) => {
-        if (req.url === '/job') {
+        if (req.url === '/job' || req.url === '/job?gh_src=source') {
           res.setHeader('content-type', 'text/html');
           return res.end(chromeForm(mode));
         }
-        if (req.url === '/upload') return res.end('uploaded');
+        if (req.url === '/upload') {
+          leaked ||= Boolean(req.headers['x-job-apply-attempt']);
+          if (mode === 'upload-redirect') res.writeHead(307, { location: '/other' });
+          return res.end('uploaded');
+        }
         if (req.method === 'POST') {
           posts++;
           leaked ||= Boolean(req.headers['x-job-apply-attempt']);
@@ -279,20 +287,32 @@ test('Chrome binds a single reviewed document, request and receipt and denies de
       const origin = 'https://127.0.0.1:' + server.address().port;
       let host;
       try {
-        const { repository, root, claims } = await setup(fixture, mode, origin);
+        const posting = origin + (mode === 'query' ? '/job?gh_src=source' : '/job');
+        const { repository, root, claims, jobs } = await setup(fixture, mode, origin);
+        if (mode === 'query') await jobs.update('job', fromJSON({url:posting}), 1n);
         const profile = new ProfileService(repository);
         await profile.patch(fromJSON({ applicationPreferences: { submitAfterApproval: true } }),
           int(get(await profile.inspect(), 'revision')), 'user');
-        const selected = plain(await claims.select('job', 1n, true)).job;
+        const selected = plain(await claims.select('job', mode === 'query' ? 2n : 1n, true)).job;
         const { job, token } = plain(await claims.acquire('job', text('Owner'), BigInt(selected.revision)));
         const review = plain(await claims.handoff('job', text(token), 'awaiting_review',
           fromJSON({ status: 'review', readinessInput: readyPacket(job.revision) }), BigInt(job.revision)));
         const service = new LiveSubmissionService(repository, new NativeLiveSubmissionLedger(root));
-        host = await openChromeSubmission(browser, root, { jobId:'job', posting: origin + '/job',
+        host = await openChromeSubmission(browser, root, { jobId:'job', posting,
           employer: 'Synthetic', action: origin + '/send', upload: origin + '/upload',
           resumeSha256: hash(resume), acceptanceText: 'Accepted', receiptSelector: '#receipt' });
-        await host.page.goto(origin + '/job');
+        await host.page.goto(posting);
+        const uploadFailed = mode === 'upload-redirect'
+          ? host.page.waitForEvent('requestfailed', { predicate: request => request.url() === origin + '/upload', timeout: 4000 })
+          : null;
         await host.page.locator('#resume').setInputFiles({ name: 'resume.txt', mimeType:'text/plain', buffer: resume });
+        if (uploadFailed) {
+          await uploadFailed;
+          await assert.rejects(host.fingerprint(String(review.job.revision)));
+          assert.equal(posts, 0);
+          assert.equal(leaked, false);
+          return;
+        }
         await host.page.getByText('Accepted').waitFor();
         const item = await host.fingerprint(String(review.job.revision));
         const selection = { jobs: [item] };
@@ -304,18 +324,28 @@ test('Chrome binds a single reviewed document, request and receipt and denies de
           assert.equal((await service.inspect('job')).status, 'no_agent_attempt');
         } else {
           const outcome = await host.submit(approvalId);
-          if (mode === 'late-request') {
+          if (mode === 'manual') {
+            assert.equal(outcome.status, 'validation_recovery_required');
+            await host.handoffToOwner();
+            await assert.rejects(host.fingerprint(String(review.job.revision)));
+            await host.page.locator('#office').fill('East');
+            await host.page.locator('#apply').click();
+            await host.page.getByText('Thank you for applying to Synthetic!').waitFor({timeout:4000});
+            assert.equal((await service.inspect('job')).status,'validation_recovery_required');
+          } else if (mode === 'late-request') {
             assert.equal(outcome.status, 'validation_recovery_required');
             await host.page.waitForTimeout(300);
             await assert.rejects(host.correct(new Map([['office','New']])));
           } else {
             assert.equal(outcome.status, 'verify_submission_status');
+            await assert.rejects(host.handoffToOwner());
+            if (mode === 'query') assert.equal((await host.verify()).status, 'confirmed_submitted');
             if (mode === 'wrong-receipt') assert.equal((await host.verify()).status, 'verify_submission_status');
             await assert.rejects(host.correct(new Map([['office','New']])));
           }
           await assert.rejects(host.submit(approvalId));
         }
-        assert.equal(posts, ['wrong-receipt','redirect'].includes(mode) ? 1 : 0);
+        assert.equal(posts, ['wrong-receipt','redirect','manual','query'].includes(mode) ? 1 : 0);
         assert.equal(leaked, false);
       } finally {
         await host?.close();
@@ -428,4 +458,35 @@ test('Existing Chrome binds one delivery and never trusts an error after it', as
       tab.close();
     });
   }
+});
+
+import { existingHost } from './existing_chrome_recovery_host.mjs';
+
+test('Chrome QA relay drops a canceled click and accepts the next observation', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const tls = await fixtureCertificate(fixture.root);
+  const host = await existingHost('A','simple',tls);
+  host.bind({ close() {} });
+  t.after(() => host.close());
+  const browser = await chromium.launch({headless:true,args:['--ignore-certificate-errors-spki-list='+tls.spki]});
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host.origin+'/job');
+  const controller = new AbortController();
+  const canceled = host.relay('click',{useBefore:new Date(Date.now()+5000).toISOString()},controller.signal);
+  const panel = page.locator('aside pre');
+  await panel.filter({hasText:'"click"'}).waitFor({timeout:3000});
+  controller.abort();
+  await assert.rejects(canceled,/expired/);
+  const result = host.relay('result',{},AbortSignal.timeout(5000));
+  const box = page.locator('aside textarea');
+  const observation = {location:page.url()};
+  await box.fill(JSON.stringify(observation));
+  await box.press('Enter');
+  await panel.filter({hasText:'"result"'}).waitFor({timeout:3000});
+  await box.fill(JSON.stringify(observation));
+  await box.press('Enter');
+  assert.deepEqual(await result,observation);
+  assert.equal(host.counts().posts,0);
 });

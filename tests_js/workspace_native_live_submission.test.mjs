@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { setup, plain, readyPacket, read, write } from './workspace_native_claims_support.mjs';
+import { setup, plain, readyPacket, read, write, verifyLegacyObservationWindow } from './workspace_native_claims_support.mjs';
 import { fromJSON, int, get, text } from '../runtime/contracts/workspace/values.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { ResumeFactsService } from '../runtime/workspace-core/resume-facts.js';
@@ -198,15 +198,7 @@ test('an agent-observed browser recovery can reconcile an exact Greenhouse recei
     const edited = plain(await jobs.update(item.jobId, fromJSON({ notes: 'Keep the owner notes' }), BigInt(item.jobRevision)));
     const input = { jobId: item.jobId, jobRevision: String(edited.revision), observation: { url: posting + '/confirmation',
       notice: 'Thank you for applying to Synthetic!', observedAt: new Date().toISOString(), formAbsent: true } };
-    await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: { ...input.observation, formAbsent: false } }),
-      /observed confirmation/);
-    await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
-      ...input.observation, url: 'https://job-boards.greenhouse.io/synthetic/jobs/123/confirmation' } }), /exact Greenhouse posting/);
-    await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
-      ...input.observation, notice: 'Thank you for applying to a different employer!' } }), /observed confirmation/);
-    await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
-      ...input.observation, observedAt: '2000-01-01T00:00:00.000Z' } }), /must be newer/);
-    assert.deepEqual(await service.inspect(item.jobId), { status: 'verify_submission_status' });
+    await verifyLegacyObservationWindow(service, input, ledger, legacyAttempt);
     const privateFile = join(fixture.root, 'recovery-receipt.json');
     await writeFile(privateFile, JSON.stringify(input), { mode: 0o600 });
     const args = ['apps/companion/command.mjs', 'submission', '--root', root, 'reconcile-browser', '--input', privateFile];

@@ -272,7 +272,12 @@ For a verified validation block with remaining corrections, use `tab.correct(ans
 with a private Map of every affected field ID to an authorized answer. Recheck the
 form, hand off again and obtain a fresh preview and approval before another attempt.
 For a matching receipt use `tab.verify()` to check the response and visible outcome.
-Keep unresolved tabs available for owner review. Close the binding only after the
+Keep unresolved tabs available for owner review. Before an owner takes over a
+managed draft, retire the agent's access to the page. Only the trusted owner UI
+may call `tab.handoffToOwner()` on an unattempted review or verified validation
+block with an accepted upload. This permanently ends automation on the binding.
+A direct owner click can then send the same form once. The owner confirms the
+result separately. Never transfer an uncertain attempt for another submission. Close the binding only after the
 user no longer needs it.
 
 The supported contract is a single-document native form with stable IDs, one accepted

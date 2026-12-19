@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFile, writeFile, readdir, realpath } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,4 +64,22 @@ export async function cli(fixture,root,command,args=[],payload) {
     {cwd:new URL('../',import.meta.url),env:{PATH:''},timeout:15000});
   if(result.stderr) throw Error(result.stderr);
   return JSON.parse(result.stdout);
+}
+
+export async function verifyLegacyObservationWindow(service, input, ledger, legacyAttempt) {
+  await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: { ...input.observation, formAbsent: false } }),
+    /observed confirmation/);
+  await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
+    ...input.observation, url: 'https://job-boards.greenhouse.io/synthetic/jobs/123/confirmation' } }), /exact Greenhouse posting/);
+  await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
+    ...input.observation, notice: 'Thank you for applying to a different employer!' } }), /observed confirmation/);
+  await assert.rejects(service.reconcileBrowserRecovery({ ...input, observation: {
+    ...input.observation, observedAt: '2000-01-01T00:00:00.000Z' } }), /must be newer/);
+  assert.deepEqual(await service.inspect(input.jobId), { status: 'verify_submission_status' });
+  // An undated legacy claim could have occurred after this observation.
+  await assert.rejects(service.reconcileBrowserRecovery(input), /must be newer/);
+  assert.deepEqual(await service.inspect(input.jobId), { status: 'verify_submission_status' });
+  const key = 'approval-' + legacyAttempt.approvalId;
+  const approval = await ledger.read(key);
+  await ledger.write(key, { ...approval, expiresAt: Date.parse(input.observation.observedAt) });
 }

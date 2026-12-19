@@ -3,7 +3,7 @@ import { validateJob } from '../contracts/workspace/jobs.js';
 import { get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document } from '../contracts/workspace/values.js';
 import type { ClaimTransaction } from './claims.js';
-import { approvalLifetimeMs, type ActionRecord, type ReconciledReceipt, type SubmissionLedger } from './submission-ledger-record.js';
+import type { ActionRecord, ReconciledReceipt, SubmissionLedger } from './submission-ledger-record.js';
 import { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 
 export function receipt(jobId: string, action: { claimId: string } | { receiptId: string }, storeUpdated: boolean) {
@@ -71,8 +71,10 @@ async function preserveRecoveryReceipt(ledger: SubmissionLedger, key: string, pr
   if (previous.status !== 'uncertain' || previous.normalFixture || !/^[a-f0-9]{64}$/.test(previous.claimId))
     throw new JobsError('no matching uncertain submission to reconcile');
   const approval = previous.claimedAt === undefined ? await ledger.read(`approval-${previous.approvalId}`) as { expiresAt?: number } | null : null;
-  const earliest = previous.claimedAt ?? (Number(approval?.expiresAt) - approvalLifetimeMs);
-  if (!Number.isSafeInteger(earliest) || Date.parse(observedAt) < earliest)
+  // Legacy approvals may be claimed at any time before expiry. Only an
+  // observation at or after expiry is guaranteed to follow an undated claim.
+  const earliest = previous.claimedAt === undefined ? approval?.expiresAt : previous.claimedAt;
+  if (typeof earliest !== 'number' || !Number.isSafeInteger(earliest) || Date.parse(observedAt) < earliest)
     throw new JobsError('the portal observation must be newer than the previous attempt began');
   const receiptId = 'receipt:' + createHash('sha256').update(`${jobId}:${previous.claimId}:${confirmation}`).digest('hex');
   const recovered: ReconciledReceipt = { status: 'confirmed', targetFingerprint, receiptId,

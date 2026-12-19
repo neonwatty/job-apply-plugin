@@ -13,12 +13,20 @@ const submissionHeaders = (() => {
   document.documentElement.append(strip);
   const text=strip.querySelector('pre'), input=strip.querySelector('textarea'),status=strip.querySelector('span');
   let q, busy=false, marker;
+  function clearRequest(){
+    q=null;
+    marker=undefined;
+    input.value='';
+    text.textContent='Idle';
+  }
   async function read(){
-    if(q||busy)return;
+    if(busy)return;
+    if(q?.action==='click' && Date.parse(q.useBefore)<=Date.now())clearRequest();
+    if(q)return;
     busy=true;
     try {
       const next=await(await fetch('/qa/status',{cache:'no-store'})).json();
-      if(next){
+      if(next && !(next.action==='click' && Date.parse(next.useBefore)<=Date.now())){
         marker=next.marker;
         delete next.marker;
         q=next;
@@ -32,8 +40,8 @@ const submissionHeaders = (() => {
     busy=true;
     try{
       const result=await fetch('/qa/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:q.n,value:JSON.parse(input.value)})});
-      if(result.ok){status.textContent='Recorded '+q.n;input.value='';text.textContent='Idle';q=null}
-      else status.textContent='Not recorded';
+      status.textContent=result.ok?'Recorded '+q.n:'Not recorded';
+      clearRequest();
     }finally{busy=false}
   };
   setInterval(read,125);
