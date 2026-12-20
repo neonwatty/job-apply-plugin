@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { git } from './git.mjs';
 
 const localPath = '.agents/skills/autonomous-work';
@@ -19,3 +20,6 @@ export function checkHistory(root, commit) {
     commit, '--', ':(top,icase,literal)' + localPath]).trim();
   if (found) throw new Error(`Local-only skill in commit history (${found}). Remove it from the outgoing history.`);
 }
+
+// CI checks the complete PR merge or push without installing hooks or dependencies.
+if (process.argv[1] === fileURLToPath(import.meta.url)) checkHistory(process.cwd(), 'HEAD');
