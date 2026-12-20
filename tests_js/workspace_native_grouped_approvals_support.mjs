@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { cp } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { join } from 'node:path';
 import { setup as claimsSetup, plain, read, write, snapshot } from './workspace_native_claims_support.mjs';
 import { AnswersService } from '../runtime/workspace-core/answers.js';
 import { GroupedApprovalsService } from '../runtime/workspace-core/grouped-approvals.js';

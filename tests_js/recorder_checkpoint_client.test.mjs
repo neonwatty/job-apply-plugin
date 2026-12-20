@@ -1,5 +1,9 @@
 import { test } from "node:test";
-import { BrokerClient, EventEmitter, abortCheckpointClient, access, assert, captureFullPagePng, chmod, chromium, commitCheckpoint, createHash, decodeCapturedPng, exerciseRejectedCaptureStates, http, inspectionHasSensitivePage, isSensitivePage, mkdir, mkdtemp, mockCaptureIsolated, once, path, postControl, readFile, readdir, rename, rm, root, runLauncher, runNode, sanitizeObservedControl, sendSlowPartialBody, spawn, startIndependentChromium, startPartialBody, startSyntheticSite, stat, stopChild, symlink, tmpdir, validateCaptureResources, validateCheckpointKind, validateRecorderOptions, validateSafetyRevision, waitForDevToolsActivePort, waitForExit, waitForFile, waitForInitialPageTarget, withTimeout, writeFile } from "./recorder_test_support.mjs";
+import {
+  access, assert, http, mkdir, mkdtemp, once, path, readdir, rm, runNode,
+  startIndependentChromium, startSyntheticSite, symlink, tmpdir, validateRecorderOptions,
+  withTimeout, writeFile,
+} from "./recorder_test_support.mjs";
 
 test("recorder options require one safe child of .qa-private and loopback CDP", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "recorder-options-"));

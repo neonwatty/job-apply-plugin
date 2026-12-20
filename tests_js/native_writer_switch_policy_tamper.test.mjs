@@ -1,8 +1,6 @@
 import { legacyStoreFixture } from './legacy_store_fixture_support.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { chmod, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
@@ -13,7 +11,6 @@ import { activateNativeWriter, rollbackNativeWriter } from '../runtime/store/nat
 import { withExclusiveFileLock } from '../runtime/store/exclusive-file-lock.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 
-const execute = promisify(execFile);
 
 
 async function setup(t) {

@@ -22,7 +22,7 @@ async function completeFactsSave(page, click) {
 
 export async function runBrowserCrudFactsPhase(context) {
   const { cli, storeRoot, temporary, waitForStartup } = context;
-  let { browser, server } = context;
+  let browser, server;
     const resumePath = join(temporary, "resume.pdf");
     await writeFile(resumePath, minimalSyntheticPdf());
     await cli("profile-replace", ["--expected-revision", "0", "--source", "resume"], {
@@ -162,7 +162,7 @@ export async function runBrowserCrudFactsPhase(context) {
     assert.equal(await page.locator('.additional-fact').filter({ hasText: "customNote" }).count(), 0);
 
     await page.getByLabel("First name").fill("Disjoint draft");
-    profile = await cli("profile-patch", ["--expected-revision", String(profile.revision), "--source", "agent"], { location: { country: "CA" } });
+    await cli("profile-patch", ["--expected-revision", String(profile.revision), "--source", "agent"], { location: { country: "CA" } });
     await completeFactsSave(page, () => page.getByRole("button", { name: "Save changes" }).click());
     profile = await cli("profile-inspect");
     assert.equal(profile.profile.firstName, "Disjoint draft");
@@ -186,7 +186,7 @@ export async function runBrowserCrudFactsPhase(context) {
     assert.equal(await page.getByLabel("First name").inputValue(), "CLI canonical");
 
     await page.getByLabel("Skills (one per line)").fill("Draft skill");
-    profile = await cli("profile-patch", ["--expected-revision", String(profile.revision), "--source", "user"], { skills: ["Canonical skill"] });
+    await cli("profile-patch", ["--expected-revision", String(profile.revision), "--source", "user"], { skills: ["Canonical skill"] });
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.locator("#facts-conflict").waitFor();
     await completeFactsSave(page, () => page.getByRole("button", { name: "Use my values for conflicts" }).click());

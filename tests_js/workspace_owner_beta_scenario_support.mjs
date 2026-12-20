@@ -39,17 +39,12 @@ export async function createOwnerBetaScenario() {
     assert.equal(await new Promise((resolveExit) => child.once("exit", resolveExit)), 0);
   };
 
-  let running; let browser;
-  return { temporary, storeRoot, cli, launch, stop, running, browser };
+  return { temporary, storeRoot, cli, launch, stop, running: undefined, browser: undefined };
 }
 
 export async function startOwnerBetaScenario(context) {
-  let { running, browser } = context;
-  const { launch } = context;
-    running = await launch();
-  context.running = running;
-    browser = await chromium.launch({ headless: true });
-  context.browser = browser;
+  context.running = await context.launch();
+  context.browser = await chromium.launch({ headless: true });
 }
 
 export async function cleanupOwnerBetaScenario(context) {

@@ -27,10 +27,10 @@ test('aggregate gate rejects failures, cancellation, skips and missing required 
 
 test('only a published stable release can promote after installed-package validation', () => {
   const workflow = read('.github/workflows/promote-release.yml');
-  assert.match(workflow, /^on:\n  release:\n    types: \[published\]\n\npermissions:/m);
-  assert.match(workflow, /candidate:\n    if: github\.event\.release\.prerelease == false && github\.event\.release\.draft == false/);
-  assert.match(workflow, /validate:\n    needs: candidate\n    uses: \.\/\.github\/workflows\/release\.yml/);
-  assert.match(workflow, /promote:\n    needs: \[candidate, validate\]\n    runs-on:/);
+  assert.match(workflow, /^on:\n {2}release:\n {4}types: \[published\]\n\npermissions:/m);
+  assert.match(workflow, /candidate:\n {4}if: github\.event\.release\.prerelease == false && github\.event\.release\.draft == false/);
+  assert.match(workflow, /validate:\n {4}needs: candidate\n {4}uses: \.\/\.github\/workflows\/release\.yml/);
+  assert.match(workflow, /promote:\n {4}needs: \[candidate, validate\]\n {4}runs-on:/);
   assert.equal([...workflow.matchAll(/^\s+contents: write$/gm)].length, 1);
 });
 

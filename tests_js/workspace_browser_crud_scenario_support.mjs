@@ -1,6 +1,4 @@
-import {
-  assert, join, mkdtemp, PYTHON, REPO_ROOT, rm, spawn, spawnSync, tmpdir, writeFile,
-} from "./workspace_test_support.mjs";
+import { assert, join, mkdtemp, PYTHON, REPO_ROOT, rm, spawnSync, tmpdir, writeFile } from "./workspace_test_support.mjs";
 
 export async function createBrowserCrudScenario() {
   const temporary = await mkdtemp(join(tmpdir(), "job-workspace-browser-"));
@@ -35,9 +33,7 @@ export async function createBrowserCrudScenario() {
     child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`workspace exited during startup (${code}): ${stderr}`)); });
   });
 
-  let server;
-  let browser;
-  return { temporary, storeRoot, cli, waitForStartup, server, browser };
+  return { temporary, storeRoot, cli, waitForStartup, server: undefined, browser: undefined };
 }
 
 export async function cleanupBrowserCrudScenario(context) {

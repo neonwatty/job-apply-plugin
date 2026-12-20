@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { setup, read, write, plain, snapshot } from './workspace_native_claims_support.mjs';
+import { setup, read, write, plain } from './workspace_native_claims_support.mjs';
 import { fixed, item, differential, unchanged } from './workspace_native_task_intake_support.mjs';
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { fromJSON, text } from '../runtime/contracts/workspace/values.js';

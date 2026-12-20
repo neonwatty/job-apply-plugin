@@ -8,7 +8,6 @@ export function installActivity(context) {
   } = stores;
   const {
     $,
-    form,
     dialog,
     statusLabel,
     toast,

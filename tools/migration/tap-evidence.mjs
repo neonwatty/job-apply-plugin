@@ -38,7 +38,7 @@ export function parseTaskTap(log) {
     const line = lines[index];
     if (line === '  ---') { if (yaml || pending !== null || !completed || planned) return null; yaml = true; continue; }
     if (line === '  ...') { if (!yaml) return null; yaml = false; continue; }
-    if (yaml) { if (!/^  [^\r\n]+$/.test(line)) return null; continue; }
+    if (yaml) { if (!/^ {2}[^\r\n]+$/.test(line)) return null; continue; }
     if (line.startsWith('# Subtest: ')) {
       if (pending !== null || planned) return null;
       pending = line.slice(11); continue;

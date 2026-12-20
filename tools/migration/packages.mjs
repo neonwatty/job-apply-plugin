@@ -12,7 +12,7 @@ const LISTS = ['allowed_files', 'surfaceIds', 'requirementIds', 'dependencies',
   'interfaceIds', 'referenceIds', 'emittedFiles'];
 const safePath = (value) => typeof value === 'string' && value.length > 0
   && !value.startsWith('/') && !value.includes('\\') && !value.includes(':')
-  && !/[\x00-\x1f\x7f*?\[\]{}]/.test(value)
+  && !/[\x00-\x1f\x7f*?[\]{}]/.test(value)
   && !value.split('/').some((part) => ['', '.', '..', '.git'].includes(part));
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 

@@ -4,14 +4,11 @@ import * as helpers from "../lib/helpers.js";
 export function installFacts(context) {
   const { api, state: stores, dom, coordinators } = context;
   const {
-    job: state,
     profile: profileState,
     factGroup: factGroupState,
   } = stores;
   const {
     $,
-    form,
-    dialog,
     statusLabel,
     toast,
     setConnection,
@@ -28,8 +25,6 @@ export function installFacts(context) {
   } = helpers;
   const focusResumeRequest = (...args) => coordinators.focusResumeRequest(...args);
   const openProposal = (...args) => coordinators.openProposal(...args);
-  const refresh = (...args) => coordinators.refresh(...args);
-  const save = (...args) => coordinators.save(...args);
   const namedTopLevel = new Set(["firstName", "lastName", "email", "phone", "location", "linkedInUrl", "portfolioUrl", "githubUrl", "workHistory", "education", "skills", "preferences"]);
   const encodePointer = (value) => String(value).replaceAll("~", "~0").replaceAll("/", "~1");
   const decodePointer = (value) => String(value).replaceAll("~1", "/").replaceAll("~0", "~");

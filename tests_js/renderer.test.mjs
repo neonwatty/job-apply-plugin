@@ -1,5 +1,8 @@
 import { test } from "node:test";
-import { assert, assertVisible, chromium, expectValidation, fillCompleteProfile, getState, mkdtemp, path, reachGenericReview, rm, root, spawn, startServer, stopChild, tmpdir, waitForCondition, waitForExit, waitForState, withTimeout, writeFile } from "./renderer_test_support.mjs";
+import {
+  assert, assertVisible, chromium, fillCompleteProfile, startServer, waitForCondition,
+  waitForState, withTimeout,
+} from "./renderer_test_support.mjs";
 
 test("records only a false match bit for a wrong resume filename", async (t) => {
   const { url } = await startServer(t);

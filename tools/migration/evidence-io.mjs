@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 export const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 export const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 export const text = value => typeof value === 'string' && value.trim().length > 0;
-export const safePath = value => text(value) && !value.startsWith('/') && !/[\\:\x00-\x1f\x7f*?\[\]{}]/.test(value)
+export const safePath = value => text(value) && !value.startsWith('/') && !/[\\:\x00-\x1f\x7f*?[\]{}]/.test(value)
   && !value.split('/').some(part => ['', '.', '..', '.git'].includes(part));
 export const closed = (value, fields) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length === fields.length && fields.every(key => Object.hasOwn(value, key));

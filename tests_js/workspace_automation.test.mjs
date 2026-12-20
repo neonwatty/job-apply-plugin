@@ -12,5 +12,5 @@ test("automation UI preserves application authority without account controls or 
   assert.match(automation, /Application automation/);
   assert.match(automation, /Approve exact non-final field operations/);
   assert.doesNotMatch(automation, /employer portal|account operation recovery|signup email/i);
-  assert.doesNotMatch(html, /id="[^\"]*(?:execute|run-live|create-account)[^\"]*"/i);
+  assert.doesNotMatch(html, /id="[^"]*(?:execute|run-live|create-account)[^"]*"/i);
 });

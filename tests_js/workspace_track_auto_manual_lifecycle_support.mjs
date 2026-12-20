@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { lstat, readFile, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
 import { standaloneFictionalReview } from './track_auto_portal_support.mjs';

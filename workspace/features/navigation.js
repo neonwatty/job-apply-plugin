@@ -36,7 +36,6 @@ export function installNavigation(context) {
   const refreshAccountOperation = (...args) => coordinators.refreshAccountOperation(...args);
   const refreshAnswers = (...args) => coordinators.refreshAnswers(...args);
   const refreshResumes = (...args) => coordinators.refreshResumes(...args);
-  const refresh = (...args) => coordinators.refresh(...args);
   const openExisting = (...args) => coordinators.openExisting(...args);
   const formatActivityTime = (...args) => coordinators.formatActivityTime(...args);
   async function showWorkspace(name) {
@@ -81,7 +80,6 @@ export function installNavigation(context) {
       const heading = document.createElement("h3"); heading.textContent = "Application attention item";
       const reason = document.createElement("strong"); reason.className = `attention-reason ${item.reasonCode}`; reason.textContent = item.reasonLabel;
       const guidance = document.createElement("p"); guidance.textContent = item.guidance;
-      const blockers = item.session?.blockers || [];
       const blockerSummary = document.createElement("p"); blockerSummary.className = "attention-question";
       blockerSummary.textContent = attentionBlockerSummary(item);
       const handoff = document.createElement("p"); handoff.className = "attention-company";

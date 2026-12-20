@@ -11,7 +11,6 @@ import {
 const reference = fileURLToPath(new URL("../tools/contracts/raw-json-numeric/reference.py", import.meta.url));
 const options = { intMaxStrDigits: 4300 };
 const defaultInterpreter = process.platform === "win32" ? "python" : "python3";
-const interpreters = [defaultInterpreter, "python3.12", "python3.13", "python3.14"];
 const observedProfiles = new Set();
 
 function runReference(executable, args = [], input = "") {

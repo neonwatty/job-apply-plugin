@@ -5,8 +5,6 @@ import { cp, mkdir, writeFile, mkdtemp, readFile, readdir, realpath, rm } from '
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 
 // Copy tracked source-package assets, including the reviewed host addons.
 async function sourcePackage(t) {

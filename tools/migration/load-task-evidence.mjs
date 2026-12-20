@@ -1,5 +1,5 @@
 import { loadTaskLineage } from './load-task-lineage.mjs';
-import { createTaskMetadata, CATALOG, REVIEW_LOCK, HANDOFFS, RECEIPTS, LINEAGE, COORDINATOR } from './task-metadata.mjs';
+import { createTaskMetadata, CATALOG, HANDOFFS, RECEIPTS, LINEAGE, COORDINATOR } from './task-metadata.mjs';
 import { createEvidenceIO, closed, digest, equal, hash, physicalLines, safePath, sha, strings, text } from './evidence-io.mjs';
 import { validateTaskManifests, sourceSizePath } from './task-manifests.mjs';
 import { validateTaskReceipts } from './task-receipts.mjs';

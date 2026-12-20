@@ -96,7 +96,7 @@ export function isolatedInstallerSource(bindingName) {
         }
         const normalizeMutable = (value) => value.normalize("NFKC")
           .toLocaleLowerCase("und").replaceAll("ß", "ss").replaceAll("ς", "σ")
-          .replace(/\s+/g, " ").trim();
+          .replace(/\\s+/g, " ").trim();
         const compactMutable = (value) => normalizeMutable(value)
           .replace(/[^\\p{L}\\p{N}]+/gu, "");
         const normalizedLabel = normalizeMutable(label);
@@ -251,7 +251,7 @@ export function isolatedSnapshotSource(includeStructure) {
           const name = attribute.name.toLowerCase();
           if (!allowedAttributes.has(name) || ["value","checked","selected"].includes(name)) continue;
           if (denied.test(name) || denied.test(attribute.value)) continue;
-          attributes.push(attribute.value === "" ? name : name + '=\"' + escape(attribute.value.slice(0, 256)) + '\"');
+          attributes.push(attribute.value === "" ? name : name + '="' + escape(attribute.value.slice(0, 256)) + '"');
         }
         let children = "";
         for (const child of node.childNodes) children += serialize(child);

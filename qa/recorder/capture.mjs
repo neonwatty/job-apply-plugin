@@ -332,7 +332,7 @@ export async function captureFullPagePng(
   }
   let result;
   let captureError;
-  let restorationFailed = false;
+  let restorationFailed;
   try {
     await setCaptureScriptExecution(isolated, true, signal);
     result = await withDeadline(

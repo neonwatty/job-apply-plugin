@@ -1,5 +1,8 @@
 import { test } from "node:test";
-import { BrokerClient, EventEmitter, abortCheckpointClient, access, assert, captureFullPagePng, chmod, chromium, commitCheckpoint, createHash, decodeCapturedPng, exerciseRejectedCaptureStates, http, inspectionHasSensitivePage, isSensitivePage, mkdir, mkdtemp, mockCaptureIsolated, once, path, postControl, readFile, readdir, rename, rm, root, runLauncher, runNode, sanitizeObservedControl, sendSlowPartialBody, spawn, startIndependentChromium, startPartialBody, startSyntheticSite, stat, stopChild, symlink, tmpdir, validateCaptureResources, validateCheckpointKind, validateRecorderOptions, validateSafetyRevision, waitForDevToolsActivePort, waitForExit, waitForFile, waitForInitialPageTarget, withTimeout, writeFile } from "./recorder_test_support.mjs";
+import {
+  access, assert, chromium, mkdir, mkdtemp, path, readFile, rm, root, runNode, spawn,
+  startIndependentChromium, startSyntheticSite, stopChild, tmpdir, waitForExit, waitForFile,
+} from "./recorder_test_support.mjs";
 
 test("record permits only the exact passive Lever hCaptcha browser shape", async (t) => {
   const site = await startSyntheticSite(t);
