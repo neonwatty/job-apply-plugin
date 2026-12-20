@@ -108,11 +108,18 @@ export async function nativeJobsBrowser(buildRoot) {
     try { await page.getByText('This job changed elsewhere', { exact: true }).waitFor({ timeout: 5000 }); }
     catch (error) { throw new Error(`${error.message}\n${JSON.stringify(apiResponses)}\n${await page.locator('body').innerText()}`); }
     await page.getByRole('button', { name: 'Reapply my draft', exact: true }).click();
+    assert.equal(new URL(page.url()).searchParams.get('job'), job.id);
     await page.getByRole('button', { name: 'Save job', exact: true }).click();
+    // Save can hide the editor before history.back() returns to the list.
+    // Reloading the detail URL would reopen the drawer over the job card.
+    await page.waitForURL(url => url.searchParams.get('view') === 'jobs' && !url.searchParams.has('job'));
     await page.locator('dialog').waitFor({ state: 'hidden' });
     await page.reload();
     await page.getByRole('heading', { name: 'Jobs', exact: true }).waitFor();
     assert.equal(await page.locator('#workspace-navigation button[aria-label="Jobs"]').getAttribute('aria-current'), 'page');
+    assert.equal(new URL(page.url()).searchParams.has('job'), false);
+    const savedJob = JSON.parse(await readFile(join(root, 'jobs.json'), 'utf8')).jobs[job.id];
+    assert.equal(savedJob.revision, 3);
     await page.getByRole('button', { name: /Native fixture role/ }).click();
     await page.getByRole('button', { name: 'Edit job', exact: true }).click();
     assert.equal(await page.locator('dialog [name="notes"]').inputValue(), 'Browser draft');
