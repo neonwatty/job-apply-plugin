@@ -10,6 +10,7 @@ import { get, int, object, parse, serialize, string } from '../runtime/contracts
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 import { clickCompanionNav, jobDetailBack } from './workspace_companion_nav_support.mjs';
 import { companionJobTracksBrowser } from './companion_job_tracks_browser_support.mjs';
+import { refreshResumeFacts, saveResumeFacts } from './companion_resume_facts_browser_support.mjs';
 import { killAttempt } from './native_attempt_support.mjs';
 const execute = promisify(execFile);
 
@@ -378,13 +379,11 @@ export async function companionRegressionsBrowser(buildRoot) {
     release();
     await page.getByText('This resume changed elsewhere. Your draft is preserved.', { exact: true }).waitFor();
     assert.equal(await summary.inputValue(), 'Unsaved summary');
-    await page.getByRole('button', { name: 'Reapply my draft', exact: true }).click();
+    await refreshResumeFacts(page, resume.id, 'Reapply my draft');
     await page.getByRole('heading', { name: 'Concurrent resume label', exact: true }).waitFor();
-    await page.waitForFunction(() => !document.querySelector('.resume-facts-panel input')?.disabled);
+    await summary.and(page.locator(':enabled')).waitFor();
     assert.equal(await summary.inputValue(), 'Unsaved summary');
-    await save.click();
-    await page.getByText('Fact edits saved as a new draft. Review and confirm it before application use.', { exact: true }).waitFor();
-    factRevision++;
+    await saveResumeFacts(page, resume.id, ++factRevision, 'draft');
     const detail = object(parse(await cli('resume-facts-get', undefined, '--resume-id', resume.id)), 'detail');
     const saved = object(get(detail, 'facts'), 'saved facts');
     assert.equal(string(get(saved, 'summary')), 'Unsaved summary');
@@ -402,21 +401,22 @@ export async function companionRegressionsBrowser(buildRoot) {
     await page.getByRole('button', { name: 'Check for agent updates', exact: true }).click();
     assert.equal(await identifier.inputValue(), 'not a number');
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Check for agent updates', exact: true }).click();
+    await refreshResumeFacts(page, resume.id, 'Check for agent updates');
     await page.waitForFunction(() => document.querySelector('.resume-facts-panel input[inputmode="decimal"]')?.value === '9007199254740993');
 
     // A newer agent fact revision cannot silently overwrite a draft on metadata rebase.
     await summary.fill('Second local draft');
     await cli('resume-facts-draft', facts.replace('Before', 'Agent summary'), '--resume-id', resume.id,
       '--expected-resume-revision', String(resumeRevision), '--expected-fact-revision', String(factRevision));
+    factRevision++;
     await externalMetadata('Agent changed metadata');
     await page.getByRole('button', { name: 'Refresh resume', exact: true }).click();
-    await page.getByRole('button', { name: 'Reapply my draft', exact: true }).click();
+    await refreshResumeFacts(page, resume.id, 'Reapply my draft');
     await page.getByText(/These facts changed elsewhere\. Your draft is preserved/).waitFor();
     assert.equal(await summary.inputValue(), 'Second local draft');
     assert.equal(await save.isDisabled(), true);
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Check for agent updates', exact: true }).click();
+    await refreshResumeFacts(page, resume.id, 'Check for agent updates');
     await page.waitForFunction(() => [...document.querySelectorAll('.resume-facts-panel input')].some(input => input.value === 'Agent summary'));
     assert.equal(await summary.inputValue(), 'Agent summary');
     assert.equal(await identifier.inputValue(), '9007199254740993');
@@ -426,18 +426,15 @@ export async function companionRegressionsBrowser(buildRoot) {
     await ratio.fill('');
     await ratio.pressSequentially('0.001', { delay: 50 });
     assert.equal(await ratio.inputValue(), '0.001');
-    await save.click();
-    await page.getByText('Fact edits saved as a new draft. Review and confirm it before application use.', { exact: true }).waitFor();
+    await saveResumeFacts(page, resume.id, ++factRevision, 'draft');
     const numericDetail = object(parse(await cli('resume-facts-get', undefined, '--resume-id', resume.id)), 'detail');
     assert.equal(int(get(object(get(numericDetail, 'facts'), 'facts'), 'identifier')), 9007199254740999n);
     assert.equal(serialize(get(object(get(numericDetail, 'facts'), 'facts'), 'ratio')), '0.001');
     await ratio.fill('');
     await ratio.pressSequentially('-0.5', { delay: 50 });
     assert.equal(await ratio.inputValue(), '-0.5');
-    await save.click();
-    await page.getByText('Fact edits saved as a new draft. Review and confirm it before application use.', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Confirm facts for this resume', exact: true }).click();
-    await page.getByText(/These facts are confirmed for this resume/).waitFor();
+    await saveResumeFacts(page, resume.id, ++factRevision, 'draft');
+    await saveResumeFacts(page, resume.id, ++factRevision, 'confirmed');
     const confirmed = object(parse(await cli('resume-facts-get', undefined, '--resume-id', resume.id)), 'detail');
     assert.equal(string(get(confirmed, 'state')), 'confirmed');
     assert.equal(int(get(object(get(confirmed, 'facts'), 'facts'), 'identifier')), 9007199254740999n);
