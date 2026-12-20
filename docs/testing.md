@@ -191,6 +191,30 @@ Validation also checks installed packages on Linux and macOS. Nightly runs the
 same native full tier. Repository rulesets must separately require PR gate;
 a workflow's existence alone does not enforce merge protection.
 
+Pull requests targeting main or staging and pushes to those branches run
+the policy job independently of local hook installation. Reproduce its
+history and code checks in a clean, full checkout of the tested commit.
+
+```sh
+node tools/local-checks/private-path.mjs
+npm ci
+npm run lint
+npm run knip
+npm run knip:production
+npm run check:size -- --base origin/main
+npm run check:migration
+npm run test:fast -- --concurrency 1
+```
+
+Use the actual target SHA for size comparisons on a PR and the previous
+branch tip for a push. A file deleted at the tip can still be present in
+earlier commits. If history validation fails, inspect the reported commit
+and rebuild the branch from a clean base with only the intended changes.
+If private material reached a remote, notify the repository owner promptly.
+Check the first failing step in Validate Plugin, fix the cause and verify
+the current revision. A missing, skipped, cancelled or failed required job
+blocks PR gate. A successful local run cannot satisfy a missing hosted job.
+
 ## Native Git hooks
 
 Use a full-history checkout. For an existing shallow clone run

@@ -38,6 +38,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: node tools/local-checks/private-path.mjs
       - run: npm ci
       - run: npm run lint
       - run: npm run knip

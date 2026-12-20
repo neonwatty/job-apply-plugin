@@ -1,9 +1,57 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import test from 'node:test';
+import { parse } from 'yaml';
 import { evaluateGate } from '../tools/ci/gate.mjs';
+import { qualitySuites } from '../tools/local-checks/quality.mjs';
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const validation = parse(read('.github/workflows/validate.yml'));
+
+test('PR and push policy check history and run the same quality commands as pre-push', () => {
+  for (const event of ['push', 'pull_request']) {
+    assert.deepEqual(validation.on[event], { branches: ['main', 'staging'] });
+  }
+  const policy = validation.jobs.policy;
+  assert.equal(policy.if, undefined);
+  assert.ok(!policy['continue-on-error']);
+  const checkout = policy.steps[0];
+  assert.match(checkout.uses, /^actions\/checkout@/);
+  assert.deepEqual(checkout.with, { 'fetch-depth': 0 });
+  assert.equal(checkout.if, undefined);
+  const commands = ['npm run lint', 'npm run knip', 'npm run knip:production'];
+  assert.deepEqual(qualitySuites('push').map(suite => suite.command.join(' ')), commands);
+  const runs = policy.steps.filter(step => step.run);
+  const required = ['node tools/local-checks/private-path.mjs', 'npm ci', ...commands];
+  assert.deepEqual(runs.slice(0, required.length), required.map(run => ({ run })));
+  assert.ok(runs.some(step => step.run === 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/fast.json'
+    && step.if === undefined && !step['continue-on-error']));
+});
+
+test('the hosted gate requires all validation jobs, including policy, through the CLI', () => {
+  const gate = validation.jobs['pr-gate'];
+  assert.equal(gate.name, 'PR gate');
+  assert.equal(gate.if, 'always()');
+  assert.ok(!gate['continue-on-error']);
+  const jobs = ['classify', 'policy', 'native-shards', 'package-contract', 'windows-native'];
+  assert.deepEqual(gate.needs, jobs);
+  const step = gate.steps.find(step => step.run === 'node tools/ci/gate.mjs');
+  assert.ok(step && step.if === undefined && !step['continue-on-error']);
+  assert.deepEqual(JSON.parse(step.env.CI_SELECTED_JOBS), jobs);
+  assert.equal(step.env.CI_RESULTS_JSON, '${{ toJSON(needs) }}');
+  for (const status of ['success', 'missing', 'skipped', 'cancelled', 'failure']) {
+    const needs = Object.fromEntries(jobs.map(job => [job, { result: 'success' }]));
+    if (status === 'missing') delete needs.policy;
+    else needs.policy.result = status;
+    const result = spawnSync(process.execPath, ['tools/ci/gate.mjs'], {
+      encoding: 'utf8', env: { ...process.env, ...step.env, CI_RESULTS_JSON: JSON.stringify(needs) },
+    });
+    assert.equal(result.status, status === 'success' ? 0 : 1, result.stderr);
+    if (status !== 'success') assert.ok(result.stderr.includes('selected job policy: ' + status));
+  }
+});
+
 test('required workflows use the native matrix without Python jobs or bootstrap', () => {
   for (const path of ['.github/workflows/validate.yml', '.github/workflows/release.yml']) {
     const source = read(path);

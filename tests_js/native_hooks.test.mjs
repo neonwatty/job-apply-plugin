@@ -12,7 +12,7 @@ const localPath = '.agents/skills/autonomous-work/placeholder.txt';
 const good = "import { value } from './with space.mjs';\nconsole.log(value);\n";
 const broken = good + 'debugger;\n';
 
-async function fixture(t) {
+async function fixture(t, { install = true } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'native hook test '));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'checkout'), remote = join(temp, 'remote.git'), sibling = join(temp, 'sibling');
@@ -20,8 +20,8 @@ async function fixture(t) {
   const env = { ...cleanEnvironment(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'empty-config') };
   // Never inherit a runner's test context into a nested Git or npm process.
   delete env.NODE_TEST_CONTEXT;
-  function run(program, args, failure) {
-    const result = spawnSync(program, args, { cwd: root, env, encoding: 'utf8', timeout: 60000 });
+  function run(program, args, failure, cwd = root) {
+    const result = spawnSync(program, args, { cwd, env, encoding: 'utf8', timeout: 60000 });
     const output = result.stdout + result.stderr;
     assert.ifError(result.error);
     if (failure) {
@@ -68,6 +68,7 @@ async function fixture(t) {
   await put('tests/use.test.mjs', 'import "../main.mjs";\n');
   git('add', '.');
   git('commit', '-qm', 'fixture');
+  if (!install) return { root, git, run, put };
   git('push', '-q', 'origin', 'main');
   git('worktree', 'add', '-q', '--detach', sibling);
   git('checkout', '-qb', 'topic');
@@ -82,6 +83,46 @@ async function fixture(t) {
   };
   return { root, git, run, put, refs, rejectPush };
 }
+
+test('CI without hooks rejects removed local-only files on the second parent of a merge', async t => {
+  const { root, git, run, put } = await fixture(t, { install: false });
+  const history = ['tools/local-checks/private-path.mjs'];
+  run(process.execPath, history);
+  git('clone', '-q', '--no-local', '--depth', '1', '.', '../shallow');
+  run(process.execPath, history, /Full history is required/, join(root, '../shallow'));
+  git('checkout', '-qb', 'contribution');
+  await put(localPath, 'inert test fixture\n');
+  git('add', '-f', localPath);
+  git('commit', '-qm', 'add placeholder');
+  run(process.execPath, history, /Local-only skill in commit history/);
+  git('rm', '-q', localPath);
+  git('commit', '-qm', 'remove placeholder');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'synthetic PR merge', 'contribution');
+  assert.equal(git('diff', '--name-only', 'HEAD^1', 'HEAD'), '');
+  run(process.execPath, history, /Local-only skill in commit history/);
+});
+
+test('without hooks each CI quality command can fail while the other two pass', async t => {
+  const { git, run, put } = await fixture(t, { install: false });
+  const check = failures => {
+    for (const script of ['lint', 'knip', 'knip:production']) {
+      run('npm', ['run', script], failures[script]);
+    }
+  };
+  await put('main.mjs', broken);
+  git('commit', '-qam', 'debugger');
+  check({ lint: /no-debugger/ });
+  await put('main.mjs', good);
+  await put('tests/orphan.mjs', 'export const unused = 1;\n');
+  git('add', 'main.mjs', 'tests/orphan.mjs');
+  git('commit', '-qm', 'orphan test helper');
+  check({ knip: /tests\/orphan\.mjs/ });
+  git('mv', 'tests/orphan.mjs', 'orphan.mjs');
+  await put('tests/use.test.mjs', "import { unused } from '../orphan.mjs';\nconsole.log(unused);\n");
+  git('commit', '-qam', 'only tests consume a production file');
+  check({ 'knip:production': /orphan\.mjs/ });
+});
 
 test('native commit validates only staged bytes, including renames, deletion and policy changes', async t => {
   const { root, git, run, put } = await fixture(t);
