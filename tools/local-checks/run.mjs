@@ -63,7 +63,11 @@ export async function runTarget(root, target, { mode, paths }) {
     const graph = await discoverConsumerGraph(snapshot, tracked);
     const closure = evaluateFocusedClosure(graph, paths);
     const plan = selectLocalPlan(matrix, tracked, paths, { tag: target.tag, closure, mode });
-    plan.light.unshift(...qualitySuites(mode, target));
+    const quality = qualitySuites(mode, target);
+    for (const { id } of quality) {
+      if (matrix.suites.some(suite => suite.id === id)) throw new Error('reserved local suite id: ' + id);
+    }
+    plan.light.unshift(...quality);
     for (const suite of plan.native) {
       for (const path of suite.include) {
         let metadata;

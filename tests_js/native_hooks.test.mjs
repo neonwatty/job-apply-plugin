@@ -119,7 +119,7 @@ test('native push checks the exact refs, full lint, both Knip modes, fast tests 
   git('commit', '-qm', 'clean change');
   const clean = git('rev-parse', 'HEAD');
   const first = git('push', 'origin', 'topic');
-  for (const name of ['quality-lint', 'quality-knip', 'quality-knip-production']) assert.match(first, new RegExp(name));
+  for (const name of ['quality-lint', 'quality-knip', 'quality-knip-production']) assert.ok(first.includes('[' + name + ']'), first);
   assert.ok(refs().includes(clean));
   await put('main.mjs', broken);
   git('add', 'main.mjs');
@@ -127,9 +127,13 @@ test('native push checks the exact refs, full lint, both Knip modes, fast tests 
   await put('main.mjs', good);
   git('add', 'main.mjs');
   rejectPush(/no-debugger/, 'HEAD:refs/heads/first', bad + ':refs/heads/second');
+  await put('tests/orphan.mjs', 'export const unused = 1;\n');
+  git('add', 'tests/orphan.mjs');
+  rejectPush(/\[quality-knip\].*tests\/orphan\.mjs/, indexSnapshot(root).commit + ':refs/heads/standard-only');
+  git('rm', '-fq', 'tests/orphan.mjs');
   await put('orphan.mjs', 'export const unused = 1;\n');
   git('add', 'orphan.mjs');
-  rejectPush(/orphan.mjs/, indexSnapshot(root).commit + ':refs/heads/orphan');
+  rejectPush(/\[quality-knip\].*orphan\.mjs/, indexSnapshot(root).commit + ':refs/heads/orphan');
   await put('tests/use.test.mjs', "import { unused } from '../orphan.mjs';\nconsole.log(unused);\n");
   git('add', 'tests/use.test.mjs');
   rejectPush(/\[quality-knip-production\].*orphan.mjs/, indexSnapshot(root).commit + ':refs/heads/test-only');
@@ -139,6 +143,13 @@ test('native push checks the exact refs, full lint, both Knip modes, fast tests 
   git('add', 'fail-fast');
   rejectPush(/fixture fast failure/, indexSnapshot(root).commit + ':refs/heads/fast');
   git('rm', '-fq', 'fail-fast');
+  const matrixFile = 'config/test-matrix.json';
+  const matrix = JSON.parse(await readFile(join(root, matrixFile), 'utf8'));
+  matrix.suites.push({ id: 'quality-lint', kind: 'command', command: ['node', '-e', 'process.exit(1)'], tiers: ['fast'] });
+  await put(matrixFile, JSON.stringify(matrix));
+  git('add', matrixFile);
+  rejectPush(/reserved local suite id: quality-lint/, indexSnapshot(root).commit + ':refs/heads/duplicate');
+  git('restore', '--source=HEAD', '--staged', '--worktree', matrixFile);
   await put(localPath, 'inert placeholder\n');
   git('add', '-f', localPath);
   run('git', ['commit', '-m', 'blocked'], /local-only skill is staged/);

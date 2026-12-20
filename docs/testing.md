@@ -206,7 +206,10 @@ npm run verify:commit
 The installer sets a worktree-specific path to the two executable hooks in
 `.githooks/`. Repeating it is safe. It stops if another hook directory or
 active default hooks are present. Preserve those hooks and integrate the
-two scripts with your existing setup. Reinstall if you move the checkout.
+two scripts with your existing setup. After moving a checkout, inspect
+`git config --worktree --get core.hooksPath`. Only if it still names this
+checkout's previous absolute `.githooks` directory, remove the stale setting
+with `git config --worktree --unset core.hooksPath` and repeat installation.
 
 Pre-commit checks whitespace and runs lint and the fast suites against a
 temporary checkout of the Git index. Lint covers staged source files and
@@ -215,11 +218,13 @@ runs in full for configuration or dependency changes. Check
 If the index changes during validation, review it and retry.
 
 Pre-push checks each nondeleted ref at its actual commit, using the old
-remote commit or, on first push, the merge base with `origin/main`.
-For an intentional staging target, run
-`git config --worktree localChecks.baseRef origin/staging`. Restore the
-default with `git config --worktree --unset localChecks.baseRef`.
-Run `npm run test:affected -- --base origin/staging` for that target.
+remote commit or, on first push, the merge base with the configured target.
+Check `git config --show-origin --get localChecks.baseRef` for overrides.
+Without a setting it defaults to `origin/main`. For an intentional staging
+target use `git config --worktree localChecks.baseRef origin/staging` and
+`npm run test:affected -- --base origin/staging`. To switch back, run
+`git config --worktree localChecks.baseRef origin/main` and verify the
+effective value again. This takes precedence over inherited settings.
 
 Every push needs full lint, both Knip scans, fast checks and affected
 coverage. Run `npm run verify:push` to preview checks for a new branch.
