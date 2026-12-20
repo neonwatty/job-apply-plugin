@@ -229,3 +229,52 @@ assets have distinct globals. Playwright drivers that serialize browser
 callbacks need both sets. The configuration lists the files that intentionally
 match control bytes, test sparse arrays, translate errors or propagate cleanup
 failures. Keep exceptions specific to the behavior they protect.
+
+## Inspecting unused code
+
+Run `npm run knip` and `npm run knip:production` from the root after
+`npm ci`. Append `-- --reporter json` for individual locations. Both commands
+return Knip's exit status. During the initial inventory both are diagnostic
+and exit nonzero. The first configured scan with Knip 6.57.0 found
+
+| Mode | Unused files | Exports | Types |
+| --- | ---: | ---: | ---: |
+| Standard | 2 | 126 | 32 |
+| Production | 24 | 99 | 47 |
+
+These counts describe the first scan. They are never an allowance. Review
+unused files for lost call sites, exports for external or indirect consumers
+and types for public contracts. Production drops test consumers and can also
+report an entire file in place of individual unused exports.
+
+Maintain the two workspaces in `knip.json` when adding entry points.
+A trailing `!` includes a pattern in production.
+
+- Plugin maintainers own the nine CLI launchers and the packaged workspace
+  and QA renderer. Both HTML pages load their respective app.js scripts.
+  The renderer imports lab.js and dynamically loads track-auto.js. The
+  workspace also serves a helper bridge under a different URL (see below).
+  The root TypeScript project's src/runtime mapping resolves emitted JS imports
+  to their sources. Scan the sources once and run `npm run build:check` for
+  generated parity. The separate site scripts are loaded from static HTML.
+- Companion maintainers own the Next routes discovered by Knip, the command
+  and launch scripts, and the readiness, resume and Workday helper commands
+  invoked from skill references. Keep `package-standalone.mjs!` even when
+  standard mode suggests removing it. Standard finds the root npm script,
+  while production needs the explicit entry because `ensure-standalone.mjs`
+  runs `companion:build` during source installation.
+- Test and tooling maintainers own the standard-only roots. These include
+  Node tests, the handoff server, smoke subprocesses, workflow fixture commands,
+  CI and hook scripts, developer tools and Companion design previews.
+  Package scripts supply additional roots. Historical tests are scanned
+  statically and stay outside required execution where the matrix says so.
+- Workspace browser tests serve the original helpers under
+  `/workspace/lib/helpers.js` and the hybrid bridge under `/lib/helpers.js`.
+  The hybrid server maps both the relative and absolute helpers-original.js
+  URLs to the original file. Keep the exact aliases aligned with
+  `tests_js/workspace_hybrid_assets_support.mjs`.
+- The workflow validator resolves `@neonwatty/agent-workflows` by constructing
+  the runner path in `tools/validate-agent-workflows.mjs`. Recheck that exact
+  dependency exception when changing the runner. Local acceptance uses Codex,
+  Windows tests use icacls.exe and historical tools and tests reference uv,
+  python3.12 and python3.14. These external commands are outside npm.
