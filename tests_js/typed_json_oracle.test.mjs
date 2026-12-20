@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { parsePythonJson } from "../runtime/contracts/raw-json/parser.js";
-import { PythonJsonError } from "../runtime/contracts/raw-json/errors.js";
+import { parsePythonJson, PythonJsonError } from "../runtime/contracts/raw-json/parser.js";
 import { serializePythonScope } from "../runtime/contracts/raw-json/serializer.js";
 
 const reference = fileURLToPath(new URL("../tools/contracts/typed-json/reference.py", import.meta.url));

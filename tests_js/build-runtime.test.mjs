@@ -130,9 +130,10 @@ test("repository runtime is current and remains an inert shadow sentinel", async
   assert.equal(Object.isFrozen(migrationAuthority), true);
 });
 
-test("independently loaded Store and account modules expose only their reviewed entry points", async () => {
+test("independently loaded library modules expose only their reviewed entry points", async () => {
   // Knip follows imports from library entries but cannot infer their external consumers.
   const contracts = [
+    [await import("../runtime/contracts/raw-json/parser.js"), ["parsePythonJson", "PythonJsonError"]],
     [await import("../runtime/store/atomic-write-json.js"), ["atomicWriteJson", "atomicWriteJsonFor"]],
     [await import("../runtime/store/jsonl-history.js"), [
       "appendHistoryEvent", "appendHistoryEventFor", "repairPendingHistoryTail",

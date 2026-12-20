@@ -1,13 +1,4 @@
 import { pointContents } from "./point-text-codec.js";
-export class PythonJsonError extends Error {
-    offset;
-    reason = "syntax";
-    constructor(offset) {
-        super(`Invalid JSON at code-point offset ${offset}`);
-        this.offset = offset;
-        this.name = "PythonJsonError";
-    }
-}
 export class PythonPointJsonDecodeError extends Error {
     msg;
     doc;

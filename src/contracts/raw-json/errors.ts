@@ -1,15 +1,6 @@
 import type { PythonText } from "../python-text.js";
 import { pointContents } from "./point-text-codec.js";
 
-export class PythonJsonError extends Error {
-  readonly reason = "syntax" as const;
-
-  constructor(readonly offset: number) {
-    super(`Invalid JSON at code-point offset ${offset}`);
-    this.name = "PythonJsonError";
-  }
-}
-
 export class PythonPointJsonDecodeError extends Error {
   readonly lineno: number;
   readonly colno: number;

@@ -250,6 +250,8 @@ A trailing `!` includes a pattern in production.
   The root TypeScript project's src/runtime mapping resolves emitted JS imports
   to their sources. Scan the sources once and run `npm run build:check` for
   generated parity. The separate site scripts are loaded from static HTML.
+- The [legacy JSON parser](migration/python-json-points-port.md) exposes both
+  the parse function and its public error class for callers using `instanceof`.
 - Store maintainers retain the independently imported
   [validation](wave-one-foundation-receipt.md),
   [atomic write](migration/persistence-and-artifacts-port.md),
