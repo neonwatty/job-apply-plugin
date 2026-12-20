@@ -68,68 +68,81 @@ async function verifyLock() {
   }
 }
 
-function windowsAcl(path, script) {
-  const env = { ...process.env, JOB_APPLY_TEST_ACL_PATH: path };
+function windowsAcl(deadline, phase, paths, script) {
+  const env = { ...process.env, JOB_APPLY_TEST_ACL_PATHS: JSON.stringify({ paths }) };
   // Windows PowerShell must resolve its own modules when launched from PowerShell 7.
   for (const name of Object.keys(env)) {
     if (name.toLowerCase() === 'psmodulepath') delete env[name];
   }
+  const timeout = Math.floor(deadline - performance.now());
+  assert.ok(timeout > 0, `Windows ACL deadline expired before ${phase}`);
   const result = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', `
     $ErrorActionPreference = 'Stop'
-    $path = $env:JOB_APPLY_TEST_ACL_PATH
-    $acl = Get-Acl -LiteralPath $path
+    [Console]::Error.WriteLine('PowerShell started')
+    $paths = (ConvertFrom-Json -InputObject $env:JOB_APPLY_TEST_ACL_PATHS).paths
     ${script}
   `], {
     encoding: 'utf8',
     env,
-    timeout: 5_000,
+    timeout,
     windowsHide: true,
   });
+  if (result.error?.code === 'ETIMEDOUT') {
+    const progress = result.stderr?.trim() || 'no PowerShell startup marker';
+    assert.fail(`Windows ACL timeout during ${phase} (${timeout} ms remaining at launch): ${progress}`);
+  }
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
 }
 
-function describeAcl(path) {
-  return JSON.parse(windowsAcl(path, `
+function describeAcls(deadline, phase, ...paths) {
+  const descriptions = JSON.parse(windowsAcl(deadline, phase, paths, `
     $sid = [System.Security.Principal.SecurityIdentifier]
-    [PSCustomObject]@{
-      current = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-      owner = $acl.GetOwner($sid).Value
-      protected = $acl.AreAccessRulesProtected
-      rules = @($acl.GetAccessRules($true, $true, $sid) | ForEach-Object {
-        [PSCustomObject]@{
-          sid = $_.IdentityReference.Value
-          inherited = $_.IsInherited
-          kind = $_.AccessControlType.ToString()
-        }
-      })
-    } | ConvertTo-Json -Depth 4 -Compress
+    $descriptions = @(foreach ($path in $paths) {
+      $acl = Get-Acl -LiteralPath $path
+      [PSCustomObject]@{
+        current = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        owner = $acl.GetOwner($sid).Value
+        protected = $acl.AreAccessRulesProtected
+        rules = @($acl.GetAccessRules($true, $true, $sid) | ForEach-Object {
+          [PSCustomObject]@{
+            sid = $_.IdentityReference.Value
+            inherited = $_.IsInherited
+            kind = $_.AccessControlType.ToString()
+          }
+        })
+      }
+    })
+    ConvertTo-Json -InputObject $descriptions -Depth 5 -Compress
   `));
+  assert.equal(descriptions.length, paths.length);
+  return descriptions;
 }
 
 function verifyAcl() {
+  // Share the original five 5s allowances across cold startup and ACL work.
+  // Leave the parent witness's 30s deadline room for Node startup and exit.
+  const deadline = performance.now() + 25_000;
   const directory = join(root, 'private');
   mkdirSync(directory);
   const existing = join(directory, 'existing.txt');
   writeFileSync(existing, 'existing');
   native.restrictToOwner(existing);
-  const existingAcl = describeAcl(existing);
+  const [existingAcl] = describeAcls(deadline, 'initial protected file', existing);
   assert.equal(existingAcl.protected, true);
 
   native.restrictToOwner(directory);
   assert.equal(native.isOwnerOnly(directory), true);
-  const applied = describeAcl(directory);
-  assert.equal(applied.owner, applied.current);
-  assert.equal(applied.protected, true);
-  assert.deepEqual(applied.rules, [{ sid: applied.current, inherited: false, kind: 'Allow' }]);
-  assert.deepEqual(describeAcl(existing), existingAcl, 'Existing protected child ACLs are preserved');
-
   const nested = join(directory, 'nested');
   mkdirSync(nested);
   const child = join(nested, 'child.txt');
   writeFileSync(child, 'private');
-  const inherited = describeAcl(child);
+  const [applied, preserved, inherited] = describeAcls(deadline, 'directory and child ACLs', directory, existing, child);
+  assert.equal(applied.owner, applied.current);
+  assert.equal(applied.protected, true);
+  assert.deepEqual(applied.rules, [{ sid: applied.current, inherited: false, kind: 'Allow' }]);
+  assert.deepEqual(preserved, existingAcl, 'Existing protected child ACLs are preserved');
   assert.deepEqual(inherited.rules, [{ sid: applied.current, inherited: true, kind: 'Allow' }]);
   // An elevated token can assign its default group as owner even when it inherits an owner-only DACL.
   assert.equal(native.isOwnerOnly(child), inherited.owner === applied.current);
@@ -137,7 +150,9 @@ function verifyAcl() {
   assert.equal(native.isOwnerOnly(child), true);
   assert.equal(readFileSync(child, 'utf8'), 'private');
 
-  windowsAcl(directory, `
+  windowsAcl(deadline, 'foreign inherit-only grant', [directory], `
+    $path = $paths[0]
+    $acl = Get-Acl -LiteralPath $path
     $group = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
     $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
       $group, 'ReadAndExecute', 'ContainerInherit, ObjectInherit', 'InheritOnly', 'Allow')
