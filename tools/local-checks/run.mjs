@@ -6,6 +6,7 @@ import { executeSuites } from '../test-runner/execute.mjs';
 import { loadMatrix, suiteFiles, validateMatrix } from '../test-runner/matrix.mjs';
 import { trackedPaths } from '../test-runner/git.mjs';
 import { cleanEnvironment, git, withSnapshot } from './git.mjs';
+import { qualitySuites } from './quality.mjs';
 import { selectLocalPlan } from './policy.mjs';
 import { runLocalCommand } from './process.mjs';
 import { discoverConsumerGraph } from './consumer-graph.mjs';
@@ -56,12 +57,17 @@ export function localSuiteTimeout(mode, suite, nativeSuites) {
 export async function runTarget(root, target, { mode, paths }) {
   return withSnapshot(root, target.commit, async (snapshot) => {
     const matrix = await loadMatrix(snapshot);
-    const tracked = await trackedPaths(snapshot);
+    const tracked = await trackedPaths(snapshot, cleanEnvironment());
     const errors = validateMatrix(matrix, tracked);
     if (errors.length) throw new Error(errors.join('\n'));
     const graph = await discoverConsumerGraph(snapshot, tracked);
     const closure = evaluateFocusedClosure(graph, paths);
     const plan = selectLocalPlan(matrix, tracked, paths, { tag: target.tag, closure, mode });
+    const quality = qualitySuites(mode, target);
+    for (const { id } of quality) {
+      if (matrix.suites.some(suite => suite.id === id)) throw new Error('reserved local suite id: ' + id);
+    }
+    plan.light.unshift(...quality);
     for (const suite of plan.native) {
       for (const path of suite.include) {
         let metadata;
@@ -95,8 +101,10 @@ export async function runTarget(root, target, { mode, paths }) {
     if (mode === 'push' && plan.heavy.length) {
       let prior;
       try { prior = JSON.parse(await readFile(receiptPath, 'utf8')); } catch { /* No usable receipt. */ }
-      if (reusableReceipt(prior, key)) {
-        console.log(`Reusing portable local validation for ${target.commit.slice(0, 12)}; native obligations run freshly.`);
+      if (reusableReceipt(prior, key)
+        && Object.keys(identity).every(field => JSON.stringify(identity[field]) === JSON.stringify(prior[field]))
+        && successfulLocalResults(prior.results, identity.suites)) {
+        console.log(`Reusing verified local checks for ${target.commit.slice(0, 12)}.`);
         if (!plan.native.length) return prior;
         reused = prior;
       } else throw new Error(`Broader validation required (${plan.heavy.map((s) => s.id).join(', ')}).\n`

@@ -29,7 +29,7 @@ export function loadBaseline(text) {
   }
   return value;
 }
-export function checkSize(root, baseRef = 'origin/staging') {
+export function checkSize(root, baseRef = 'origin/main') {
   const base = git(root, ['merge-base', baseRef, 'HEAD']).trim();
   const read = path => { try { return readFileSync(resolve(root, path), 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
   const current = loadBaseline(read(baselinePath)).files;

@@ -98,7 +98,7 @@ export function changedPaths(root, base, commit) {
     .split('\0').filter(Boolean);
 }
 
-export function pushTargets(root, input, baseRef = 'origin/staging') {
+export function pushTargets(root, input, baseRef = 'origin/main') {
   const targets = [];
   for (const line of input.split('\n').filter(Boolean)) {
     const parts = line.trim().split(/\s+/);

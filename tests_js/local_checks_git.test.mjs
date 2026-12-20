@@ -179,7 +179,7 @@ test("push validation rejects malformed records and unavailable remote objects",
 test("annotated tag targets peel to the commit actually pushed", async (t) => {
   const root = await fixture(t);
   const base = command(root, ["rev-parse", "HEAD"]).trim();
-  command(root, ["update-ref", "refs/remotes/origin/staging", base]);
+  command(root, ["update-ref", "refs/remotes/origin/main", base]);
   const tagged = await commitValue(root, "tagged");
   command(root, ["-c", "tag.gpgsign=false", "tag", "-a", "synthetic-v1", "-m", "synthetic tag"]);
   const tagObject = command(root, ["rev-parse", "refs/tags/synthetic-v1"]).trim();
