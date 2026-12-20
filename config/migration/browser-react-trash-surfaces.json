@@ -46,28 +46,6 @@
       }
     },
     {
-      "id": "browser:apps/companion/components/trash-client.ts:TrashApiError",
-      "kind": "browser",
-      "export": "TrashApiError",
-      "node": "UIF",
-      "sources": [
-        "apps/companion/components/trash-client.ts"
-      ],
-      "effects": "unclassified",
-      "scenarios": {
-        "valid": "unverified",
-        "invalid": "unverified",
-        "missing": "unverified",
-        "noop": "unverified",
-        "privacy": "unverified",
-        "conflict": "unverified",
-        "concurrency": "unverified",
-        "interruption": "unverified",
-        "recovery": "unverified",
-        "platform": "unverified"
-      }
-    },
-    {
       "id": "browser:apps/companion/components/trash-client.ts:createTrashClient",
       "kind": "browser",
       "export": "createTrashClient",
@@ -115,28 +93,6 @@
       "id": "browser:apps/companion/components/trash-model.ts:nativeTrashCapabilities",
       "kind": "browser",
       "export": "nativeTrashCapabilities",
-      "node": "UIF",
-      "sources": [
-        "apps/companion/components/trash-model.ts"
-      ],
-      "effects": "unclassified",
-      "scenarios": {
-        "valid": "unverified",
-        "invalid": "unverified",
-        "missing": "unverified",
-        "noop": "unverified",
-        "privacy": "unverified",
-        "conflict": "unverified",
-        "concurrency": "unverified",
-        "interruption": "unverified",
-        "recovery": "unverified",
-        "platform": "unverified"
-      }
-    },
-    {
-      "id": "browser:apps/companion/components/trash-model.ts:isTrashType",
-      "kind": "browser",
-      "export": "isTrashType",
       "node": "UIF",
       "sources": [
         "apps/companion/components/trash-model.ts"

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-export const repositoryRoot = new URL('../', import.meta.url);
+const repositoryRoot = new URL('../', import.meta.url);
 export async function python(args, code) {
   try {
     const result = await promisify(execFile)('python3', code ? ['-c', code, ...args] : ['scripts/job-apply-attempt.py', ...args],

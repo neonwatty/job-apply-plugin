@@ -11,10 +11,10 @@ import { environment, clone } from './migration_task_support.mjs';
 
 export const SHARED = 'src/shared.ts';
 export const RESERVED = 'src/reserved.ts';
-export const CATALOG = 'config/migration/source-catalog-product.json';
-export const PACKAGES = 'config/migration/packages.json';
-export const TEST = 'tests_js/product.test.mjs';
-export const ORACLE = 'tests_js/oracle.test.mjs';
+const CATALOG = 'config/migration/source-catalog-product.json';
+const PACKAGES = 'config/migration/packages.json';
+const TEST = 'tests_js/product.test.mjs';
+const ORACLE = 'tests_js/oracle.test.mjs';
 const testSource = "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('product fixed behavior', () => assert.equal(1 + 1, 2));\n";
 const oracleSource = "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('oracle fixed behavior', () => assert.equal(2 + 2, 4));\n";
 const assignment = (id, packageId, dependencies) => ({ id, package: packageId,

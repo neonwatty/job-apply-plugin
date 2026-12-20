@@ -40,7 +40,7 @@ export function scopeFingerprint(value) {
         throw new AnswerMatchError('scope is invalid');
     }
 }
-export function rawTokens(question) {
+function rawTokens(question) {
     const normalized = casefold(normalizeMatcherText(requireText(text(question), 'question')));
     return matcherTokens(normalized);
 }

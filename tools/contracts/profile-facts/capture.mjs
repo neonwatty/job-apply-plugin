@@ -47,7 +47,7 @@ export function canonicalCorpus(value) {
   }\n  ],\n  "secretCanaryAbsent": true\n}\n`;
 }
 
-export async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   try {
     if (argv.length !== 2 || argv[0] !== "--output" || !argv[1]) throw new Error();
     const destination = resolve(argv[1]);

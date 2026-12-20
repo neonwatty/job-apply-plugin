@@ -10,7 +10,7 @@ export function contentRevision(value: Value): void {
 export function exact(record: Document, fields: string[], message: string): void {
   if (record.size !== fields.length || keys(record).some(key => !fields.includes(key))) throw new JobsError(message);
 }
-export function validateExtractionRequest(key: string, value: Value): Document {
+function validateExtractionRequest(key: string, value: Value): Document {
   const record = object(value, 'resume extraction request');
   const base = ['requestId','resumeId','resumeContentRevision','revision','status','createdAt','updatedAt','closedAt','proposalId','failureReason','supersedesRequestId'];
   const scoped = get(record, 'scope') !== null;

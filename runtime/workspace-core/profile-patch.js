@@ -1,7 +1,7 @@
 import { submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
 import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
-export const segment = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
+const segment = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 export function topKey(path) {
     if (!path.startsWith('/') || path.slice(1).includes('/'))
         throw new JobsError('atomic profile paths must identify one top-level fact');

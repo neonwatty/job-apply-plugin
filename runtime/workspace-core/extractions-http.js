@@ -12,10 +12,10 @@ function project(record, fields) {
             set(result, field, get(record, field));
     return result;
 }
-export function publicExtractionRequest(record) {
+function publicExtractionRequest(record) {
     return project(record, ['requestId', 'resumeId', 'revision', 'status', 'scope', 'factRevision', 'createdAt', 'updatedAt', 'closedAt', 'proposalId', 'failureReason', 'supersedesRequestId']);
 }
-export function publicProposalSummary(record) {
+function publicProposalSummary(record) {
     const result = project(record, ['id', 'resumeId', 'resumeRevision', 'profileRevision', 'resultProfileRevision', 'status', 'revision', 'createdAt', 'updatedAt', 'supersededBy', 'staleReasons']);
     for (const [field, paths] of [['autoFilledCount', 'autoFilledPaths'], ['pendingCount', 'pendingPaths']]) {
         const values = get(record, paths);

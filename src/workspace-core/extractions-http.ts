@@ -14,10 +14,10 @@ function project(record: Document, fields: string[]): Document {
   for (const field of fields) if (has(record, field)) set(result, field, get(record, field));
   return result;
 }
-export function publicExtractionRequest(record: Document): Document {
+function publicExtractionRequest(record: Document): Document {
   return project(record, ['requestId', 'resumeId', 'revision', 'status', 'scope', 'factRevision', 'createdAt', 'updatedAt', 'closedAt', 'proposalId', 'failureReason', 'supersedesRequestId']);
 }
-export function publicProposalSummary(record: Document): Document {
+function publicProposalSummary(record: Document): Document {
   const result = project(record, ['id', 'resumeId', 'resumeRevision', 'profileRevision', 'resultProfileRevision', 'status', 'revision', 'createdAt', 'updatedAt', 'supersededBy', 'staleReasons']);
   for (const [field, paths] of [['autoFilledCount', 'autoFilledPaths'], ['pendingCount', 'pendingPaths']]) {
     const values = get(record, paths!);

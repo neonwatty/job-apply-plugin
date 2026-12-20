@@ -4,7 +4,7 @@ export const claim = {
   claimId:'fixture-claim',jobId:'job-1',ownerLabel:'Owner',tokenHash:createHash('sha256').update('secret').digest('hex'),
   acquiredAt:now,heartbeatAt:now,expiresAt:'2026-09-10T12:05:00Z',
 };
-export function fixture(overrides = {}) {
+function fixture(overrides = {}) {
   return {coordinator:{schemaVersion:1,claim:{...claim}},jobs:{jobs:{'job-1':{status:'in_progress',deletedAt:null}}},
     now,jobId:'job-1',token:'secret',...overrides};
 }

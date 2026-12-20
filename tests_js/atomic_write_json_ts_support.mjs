@@ -12,7 +12,7 @@ export const ids = ['basic', 'missing-parent', 'numbers', 'unicode', 'surrogate'
   'directory-fsync', 'directory-close', 'replace-cleanup', 'replace-cleanup-missing', 'write-close',
   'write-cleanup', 'list', 'null', 'mixed-keys', 'integer-limit', 'parent-symlink',
   'directory-open-value', 'directory-fsync-value'];
-export const basic = () => parsePythonJson('{"z":1,"emoji":"λ"}', { intMaxStrDigits: 4300 });
+const basic = () => parsePythonJson('{"z":1,"emoji":"λ"}', { intMaxStrDigits: 4300 });
 export function payload(id) {
   const raw = { numbers: `{"big":1${'0'.repeat(79)}1,"float":1.0,"negativeZero":-0.0,"nan":NaN,"infinity":Infinity,"tiny":5e-324}`,
     unicode: '{"😀":"astral","\ue000":"private","a":"λ\\n\\t\\u007f","empty":[{},[]]}',

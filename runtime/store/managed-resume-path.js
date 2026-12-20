@@ -1,6 +1,6 @@
 import { constructPosixPath, posixParent, resolvePosixPath, validatePathProfile } from "../contracts/posix-path.js";
 import { StoreValidationError } from "./validation.js";
-export class MissingManagedFileError extends Error {
+class MissingManagedFileError extends Error {
     constructor() {
         super("managedFile");
         this.name = "KeyError";

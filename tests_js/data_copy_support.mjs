@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 
 export const sourceData = Buffer.from('synthetic-source\0\xff\n', 'latin1');
 const oldData = Buffer.from('old-target\0\xfe', 'latin1');
-export const digest = bytes => ({ size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+const digest = bytes => ({ size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
   hex: bytes.length <= 64 ? bytes.toString('hex') : null });
 export const failure = (name, message, errno, stage) => Object.assign(new Error(message), {
   name, ...(errno === undefined ? {} : { errno }), ...(stage === undefined ? {} : { stage }),
 });
-export const injected = stage => failure('InjectedFailure', '[Errno 5] synthetic ' + stage, 5, stage);
+const injected = stage => failure('InjectedFailure', '[Errno 5] synthetic ' + stage, 5, stage);
 export function errorReceipt(error) {
   if (!error) return null;
   return { name: error.name, message: error.message, errno: error.errno ?? null, stage: error.stage ?? null,

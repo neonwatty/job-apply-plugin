@@ -1,11 +1,11 @@
-export type LabJob = { jobId: string; employer: string; role: string };
-export type LabRun = LabJob & { runId: string; url: string; reviewed: boolean };
+type LabJob = { jobId: string; employer: string; role: string };
+type LabRun = LabJob & { runId: string; url: string; reviewed: boolean };
 export type LabSession = { runs: LabRun[]; trackAuto?: true };
 export type TrackAutoSettingsState = {
     enabled: boolean; trackIds: string[]; generation: number;
     tracks: { id: string; name: string }[];
 };
-export type TrackAutoState = TrackAutoSettingsState & {
+type TrackAutoState = TrackAutoSettingsState & {
     jobs: { jobId: string; runId: string; trackId: string | null; status: string; reason?: string; receiptId?: string }[];
 };
 export type LabPreview = {

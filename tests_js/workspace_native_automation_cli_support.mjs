@@ -9,7 +9,7 @@ import { runNativeAutomationCommand } from '../runtime/cli/native-automation-com
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 
 const script = resolve('scripts/job-apply-store.py');
-export const fixed = '2026-09-15T12:00:00Z';
+const fixed = '2026-09-15T12:00:00Z';
 export const portal = 'https://example.wd1.myworkdayjobs.com/en-US/careers/job/42';
 export const plain = value => JSON.parse(serialize(value));
 

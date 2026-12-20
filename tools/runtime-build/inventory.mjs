@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-export const MAX_LINES = 500;
+const MAX_LINES = 500;
 
 export function physicalLines(bytes) {
   if (bytes.length === 0) return 0;

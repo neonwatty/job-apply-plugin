@@ -3,7 +3,7 @@ import { copy, get, has, set, object, int, integer, text, JobsError } from '../c
 import { submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { applyPatch, changedPaths, provenanceAfter } from './profile-patch.js';
-export function inspectProfile(document) {
+function inspectProfile(document) {
     const metadata = object(get(document, 'metadata'), 'profile.metadata');
     const result = emptyObject();
     set(result, 'profile', get(document, 'profile'));

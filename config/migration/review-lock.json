@@ -63,11 +63,11 @@
     },
     {
       "path": "browser-g02-next-surfaces.json",
-      "sha256": "703f7e12fdf747367cf7ca65eda15da875ecf6b2b40bf99fb1825d3d605ddf29"
+      "sha256": "cab0925ac0dd077ce55081f73a4f0a7104e40d4d5d53fe3cfc2a07e321847855"
     },
     {
       "path": "browser-agent-model-preferences-surfaces.json",
-      "sha256": "256813f5a2898243feed73998e2eb9203cb44e4f88d2e08466ba3c14a72d2589"
+      "sha256": "9f94d62abdfc9a5e6d907a6b20a3aaa7cd82922487b693515bcee7d6b7f447b4"
     },
     {
       "path": "browser-lib-01-surfaces.json",
@@ -103,7 +103,7 @@
     },
     {
       "path": "browser-react-trash-surfaces.json",
-      "sha256": "f88a8932187bf02516c9db98aba7f3c38c792c4092e77d9890f7cde2f9b9f28e"
+      "sha256": "e2d671b8d698c1017118563f39314518d1a7e6414c3e9d455933f36d205f540b"
     },
     {
       "path": "cli-01-surfaces.json",

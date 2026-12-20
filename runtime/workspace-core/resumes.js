@@ -30,7 +30,7 @@ function tags(value) {
         throw new JobsError('resume tags must be unique');
     return result;
 }
-export function resumeMetadata(value, patch = false) {
+function resumeMetadata(value, patch = false) {
     const input = object(value, patch ? 'resume patch' : 'resume input');
     const allowed = patch ? ['label', 'tags'] : ['id', 'label', 'tags', 'default'];
     if (patch && !input.size || keys(input).some(key => !allowed.includes(key))) {

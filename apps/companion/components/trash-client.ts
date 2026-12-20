@@ -4,7 +4,7 @@ export interface TrashClient {
     list(signal: AbortSignal): Promise<TrashSnapshot>;
     mutate(item: TrashItem, action: TrashAction, signal: AbortSignal): Promise<void>;
 }
-export class TrashApiError extends Error {
+class TrashApiError extends Error {
     constructor(public status: number, public code: string, public counts: Record<string, number> = {}) {
         super('Trash request failed');
     }

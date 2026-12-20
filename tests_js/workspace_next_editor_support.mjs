@@ -158,7 +158,8 @@ async function factsDraftAssertions() {
 async function applicationPreferencesAssertions() {
     return modules((_m, _c, _client, facts, setup, models) => {
         const empty = facts.snapshot('{"profile":{},"revision":4,"factProvenance":{}}');
-        assert.deepEqual(setup.readApplicationPreferences(empty.profile), {
+        const defaults = setup.readApplicationPreferences(empty.profile);
+        assert.deepEqual(defaults, {
             preferences: { preferredBrowser: 'codex_browser', browserFallback: 'ask', progressionMode: 'standard', preferredAutomationMode: 'guided' },
             complete: false,
         });
@@ -180,12 +181,16 @@ async function applicationPreferencesAssertions() {
             patch: { applicationPreferences: { preferredBrowser: 'codex_browser' } },
             expectedRevision: 8, atomicPaths: [], deletedPaths: [],
         });
-        assert.deepEqual(JSON.parse(setup.applicationPreferencesPatch(empty, setup.defaultApplicationPreferences)), {
-            patch: { applicationPreferences: setup.defaultApplicationPreferences },
+        assert.deepEqual(JSON.parse(setup.applicationPreferencesPatch(empty, defaults.preferences)), {
+            patch: { applicationPreferences: defaults.preferences },
             expectedRevision: 4, atomicPaths: [], deletedPaths: [],
         });
-        assert.deepEqual(models.readAgentModelPreferences(empty.profile), models.defaultAgentModelPreferences);
-        const modelDraft = { ...models.defaultAgentModelPreferences, codexSearch: 'gpt-6-luna',
+        const modelDefaults = models.readAgentModelPreferences(empty.profile);
+        assert.deepEqual(modelDefaults, {
+            codexSearch: '', codexApplication: '', codexSearchEffort: '', codexApplicationEffort: '',
+            claudeCodeSearch: '', claudeCodeApplication: ''
+        });
+        const modelDraft = { ...modelDefaults, codexSearch: 'gpt-6-luna',
             codexSearchEffort: 'low', codexApplicationEffort: 'medium', claudeCodeApplication: 'claude-sonnet' };
         assert.deepEqual(JSON.parse(setup.applicationPreferencesPatch(saved,
             setup.readApplicationPreferences(saved.profile).preferences, modelDraft)), {
@@ -196,7 +201,7 @@ async function applicationPreferencesAssertions() {
         });
         const configured = facts.snapshot('{"profile":{"agentModelPreferences":{"codex":{"search":"gpt-6-luna","searchReasoningEffort":"low","applicationReasoningEffort":"medium","future":"preserved"},"claudeCode":{"application":"claude-sonnet"}}},"revision":9,"factProvenance":{}}');
         assert.deepEqual(JSON.parse(setup.applicationPreferencesPatch(configured,
-            setup.defaultApplicationPreferences, { ...modelDraft, codexSearch: '', codexSearchEffort: '' })).patch.agentModelPreferences,
+            defaults.preferences, { ...modelDraft, codexSearch: '', codexSearchEffort: '' })).patch.agentModelPreferences,
             { codex: { search: null, searchReasoningEffort: null } });
         assert.equal(models.validCodexReasoningEffort('high'), true);
         assert.equal(models.validCodexReasoningEffort('xhigh'), false);

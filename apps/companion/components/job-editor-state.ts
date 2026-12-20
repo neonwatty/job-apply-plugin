@@ -6,7 +6,7 @@ export type Editor = {
     latest: Job | null;
     missing: boolean;
 };
-export function fieldsFor(job: Job | null): JobFields {
+function fieldsFor(job: Job | null): JobFields {
     const text = (key: string) => typeof job?.[key] === 'string' ? job[key] : '';
     return {
         url: text('url'), role: text('role'), company: text('company'), location: text('location'), workplaceType: text('workplaceType'), employmentType: text('employmentType'), compensation: text('compensation'), notes: text('notes'), description: text('description'), resumeId: typeof job?.resumeId === 'string' ? job.resumeId : null, priority: typeof job?.priority === 'number' ? job.priority : 0

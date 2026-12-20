@@ -7,7 +7,7 @@ export interface ManagedPathIO {
   resolve(path: string, profile: PythonPathProfile): Promise<string>;
 }
 
-export class MissingManagedFileError extends Error {
+class MissingManagedFileError extends Error {
   constructor() {
     super("managedFile");
     this.name = "KeyError";

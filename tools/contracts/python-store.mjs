@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const REPO_ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-export const STORE_SCRIPT = join(REPO_ROOT, "scripts", "job-apply-store.py");
+const REPO_ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const STORE_SCRIPT = join(REPO_ROOT, "scripts", "job-apply-store.py");
 export const FIXED_CLOCK = "2026-09-05T00:00:00Z";
 
 const DRIVER = String.raw`

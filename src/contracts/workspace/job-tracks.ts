@@ -5,10 +5,10 @@ import { coverLetterId, validateCoverLetterReference } from './cover-letters.js'
 export const trackSources = ['linkedin', 'hn', 'x'] as const;
 export const trackSearchFields = ['targetTitles', 'sources', 'location', 'remotePreference', 'employmentType',
   'compensation', 'excludePatterns', 'defaultTimeRange'] as const;
-export const trackFields = ['name', 'enabled', 'resumeId', 'search', 'searchSchedule', 'preparationSchedule'] as const;
+const trackFields = ['name', 'enabled', 'resumeId', 'search', 'searchSchedule', 'preparationSchedule'] as const;
 export const trackInputFields = [...trackFields, 'coverLetterId'] as const;
-export const trackSettingsFields = ['revision', 'timeZone', 'requireApproval', 'scheduleId'] as const;
-export const matchReasons = ['title', 'location', 'workplace', 'employment_type', 'compensation', 'criteria_changed'] as const;
+const trackSettingsFields = ['revision', 'timeZone', 'requireApproval', 'scheduleId'] as const;
+const matchReasons = ['title', 'location', 'workplace', 'employment_type', 'compensation', 'criteria_changed'] as const;
 export const trackStages = ['search', 'preparation'] as const;
 export type TrackStage = typeof trackStages[number];
 
@@ -38,7 +38,7 @@ function boundedText(value: Value, label: string, max = 200): string {
   return result;
 }
 
-export function trackTimeZone(value: Value): string {
+function trackTimeZone(value: Value): string {
   const timezone = boundedText(value, 'job tracks time zone', 100);
   try { return new Intl.DateTimeFormat('en-US', { timeZone: timezone }).resolvedOptions().timeZone; }
   catch { throw new JobsError('invalid job tracks time zone'); }
@@ -129,7 +129,7 @@ export const emptyTrackState = (): Document => object(fromJSON({
   settings: { revision: 0, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, requireApproval: true, scheduleId: null }, tracks: {}, runs: {},
 }), 'job tracks');
 
-export function validateTrackRun(value: Value): Document {
+function validateTrackRun(value: Value): Document {
   const run = trackObject(value, ['id', 'trackId', 'stage', 'day', 'startedAt', 'expiresAt', 'status',
     'trackRevision', 'settingsRevision', 'searchDigest', 'jobId', 'jobRevision', 'binding', 'summary'], 'job track run');
   trackId(get(run, 'trackId'));

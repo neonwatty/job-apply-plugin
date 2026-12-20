@@ -77,7 +77,7 @@ function validateBaseline(path, value) {
             invalid();
     }
 }
-export function validateExtractionProposal(key, value) {
+function validateExtractionProposal(key, value) {
     const record = object(value, 'resume proposal');
     const allowed = ['id', 'resumeId', 'resumeRevision', 'resumeDigest', 'resumeContentRevision', 'profileRevision', 'resultProfileRevision', 'candidate', 'baselines', 'autoFilledPaths', 'pendingPaths', 'decisions', 'status', 'revision', 'createdAt', 'updatedAt', 'supersededBy'];
     if (keys(record).some(key => !allowed.includes(key)) || string(get(record, 'id')) !== key)

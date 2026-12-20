@@ -26,8 +26,8 @@ export function optionalStrings(record, names, label) {
     }
 }
 export const pendingReference = /^pending_[a-f0-9]{32}$/u;
-export const confidenceBands = ['exact', 'high', 'uncertain', 'none'];
-export function validReasons(value) {
+const confidenceBands = ['exact', 'high', 'uncertain', 'none'];
+function validReasons(value) {
     return Array.isArray(value) && value.every(code => member(code, reasonCodes));
 }
 export function validatePendingFields(value) {

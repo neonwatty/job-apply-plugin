@@ -4,7 +4,7 @@ import { strip } from './job-url.js';
 export const passwordFlow = 'password_candidate_account';
 export const emailFlow = 'email_only_candidate_profile';
 export const passwordlessEmailCodeFlow = 'passwordless_email_code';
-export const accountNotRequiredFlow = 'account_not_required';
+const accountNotRequiredFlow = 'account_not_required';
 const unresolved = (reasonCode) => ({ status: 'unresolved', reasonCode });
 const credentialKey = /(?:^|[_-])(?:access[_-]?token|auth|authorization|cookie|credential|passcode|password|recovery|secret|session|token)(?:$|[_-])/i;
 const oracleHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.fa\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.oraclecloud\.com$/;

@@ -1,6 +1,6 @@
 import { floatScope } from "./raw-json/float-scope.js";
 import { iterPersistence } from "./persisted-json-core.js";
-export class PersistedJsonError extends Error {
+class PersistedJsonError extends Error {
     constructor(name, message) {
         super(message);
         this.name = name;

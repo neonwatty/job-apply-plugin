@@ -11,8 +11,7 @@ import { environment, clone } from './migration_task_support.mjs';
 
 export const REGISTRY = 'config/migration/packages.json';
 export const B_SOURCE = 'src/b.ts';
-export const B_TEST = 'tests_js/b.test.mjs';
-export const PREFIX = 'docs/migration/evidence/fixture';
+const PREFIX = 'docs/migration/evidence/fixture';
 const doc = name => `${PREFIX}/${name}.json`;
 const manifestPath = id => doc(id);
 const source = id => `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\ntest('${id} fixed behavior', () => assert.equal(2 + 2, 4));\nif (readFileSync(new URL('../src/${id.toLowerCase()}.ts', import.meta.url), 'utf8').includes('unexpected-result')) test('unexpected original result', () => {});\n`;

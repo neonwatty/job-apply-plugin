@@ -4,7 +4,7 @@ export function normalizePath(value) {
 
 const REGEX_CACHE = new Map();
 
-export function globRegex(pattern) {
+function globRegex(pattern) {
   const source = normalizePath(pattern);
   if (REGEX_CACHE.has(source)) return REGEX_CACHE.get(source);
   let result = "^";

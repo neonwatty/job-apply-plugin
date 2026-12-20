@@ -10,15 +10,15 @@ export const TEST = 'tests_js/audit.test.mjs';
 export const MANIFEST = 'config/migration/tasks/T01.I.json';
 export const source = "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('audit exact input', () => { assert.equal(1 + 1, 2); });\n";
 export const environment = { id: 'node-local', platform: process.platform, node: process.version, unicode: process.versions.unicode };
-export const assignment = { id: 'T01.I', package: 'T01', role: 'implementation-or-gate', dependencies: [] };
-export const cell = { id: 'local-audit', requirementIds: ['audit.exact'], environmentId: 'node-local', reporter: 'node-tap13',
+const assignment = { id: 'T01.I', package: 'T01', role: 'implementation-or-gate', dependencies: [] };
+const cell = { id: 'local-audit', requirementIds: ['audit.exact'], environmentId: 'node-local', reporter: 'node-tap13',
   command: ['node', '--test', TEST], testNames: ['audit exact input'], timeoutMs: 10000, maxOutputBytes: 100000, logPath: 'evidence/audit.tap' };
-export const packageValue = { id: 'T01', parentNode: 'G00', owner: 'author', allowed_files: ['src/example.ts', TEST, MANIFEST],
+const packageValue = { id: 'T01', parentNode: 'G00', owner: 'author', allowed_files: ['src/example.ts', TEST, MANIFEST],
   surfaceIds: [], requirementIds: [], dependencies: [], interfaceIds: [], referenceIds: [], emittedFiles: [], activation: 'inert', status: 'planned' };
-export const audit = { schemaVersion: 1, id: 'audit-T01', assignmentIds: ['T01.I'], allowed_files: packageValue.allowed_files,
+const audit = { schemaVersion: 1, id: 'audit-T01', assignmentIds: ['T01.I'], allowed_files: packageValue.allowed_files,
   emittedFiles: [], dependencies: [], requirementIds: ['audit.exact'], cells: [cell], artifacts: ['evidence/audit.json'] };
 export const tap = 'TAP version 13\n# Subtest: audit exact input\nok 1 - audit exact input\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1\n';
-export function registries() {
+function registries() {
   return { packages: [], requirements: [], registeredTests: new Set([TEST]), testIds: new Map([[TEST, new Set(cell.testNames)]]),
     packageContext: { nodes: new Set(['G00']), surfaces: new Set(), requirements: new Set(), sourcePaths: new Set(packageValue.allowed_files),
       acceptedInterfaces: new Set(), acceptedReferences: new Set(), acceptedPackages: new Set(), requiredRequirements: new Set(), referenceRequirements: new Map() },

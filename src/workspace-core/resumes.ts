@@ -8,7 +8,7 @@ import { copy, get, has, int, integer, keys, object, set, string, text, truth, J
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles, StagedResume } from '../store/native-resume-files.js';
 
-export interface ResumeTransaction {
+interface ResumeTransaction {
   document: Document;
   files: NativeResumeFiles;
   save(document: Document): Promise<void>;
@@ -41,7 +41,7 @@ function tags(value: Value): string[] {
   return result;
 }
 
-export function resumeMetadata(value: Value, patch = false): Partial<Metadata> {
+function resumeMetadata(value: Value, patch = false): Partial<Metadata> {
   const input = object(value, patch ? 'resume patch' : 'resume input');
   const allowed = patch ? ['label', 'tags'] : ['id', 'label', 'tags', 'default'];
   if (patch && !input.size || keys(input).some(key => !allowed.includes(key))) {

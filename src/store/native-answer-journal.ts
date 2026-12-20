@@ -5,13 +5,6 @@ import { parse, serialize, fromJSON, get, int, keys, object, string, text, JobsE
 import type { Document } from '../contracts/workspace/values.js';
 
 export const answerJournalName = 'coordinator-journal';
-/** This synthetic fixture supports answer merges, with no active application claim. */
-export function validateIdleCoordinator(value: Document): Document {
-  if (value.size !== 2 || int(get(value, 'schemaVersion')) !== 1n || !value.has(text('claim')) || get(value, 'claim') !== null) {
-    throw new JobsError('native fixture requires an idle coordinator');
-  }
-  return value;
-}
 export function validateAnswerJournal(document: Document): Document {
   if (document.size !== 2 || int(get(document, 'schemaVersion')) !== 1n || !document.has(text('operation'))) throw new JobsError('invalid coordinator journal');
   if (get(document, 'operation') === null) return document;

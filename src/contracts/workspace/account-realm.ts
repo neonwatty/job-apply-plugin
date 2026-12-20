@@ -5,7 +5,7 @@ import { strip } from './job-url.js';
 export const passwordFlow = 'password_candidate_account';
 export const emailFlow = 'email_only_candidate_profile';
 export const passwordlessEmailCodeFlow = 'passwordless_email_code';
-export const accountNotRequiredFlow = 'account_not_required';
+const accountNotRequiredFlow = 'account_not_required';
 export type Realm = { status: 'unresolved'; reasonCode: string } | {
   status: 'resolved'; adapterId: string; descriptorVersion: number; descriptor: string;
   realmRef: string; authorityKind: string; flowKind: string; credentialRequired: boolean;

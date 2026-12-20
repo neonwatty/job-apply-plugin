@@ -1,7 +1,7 @@
 import { PythonObject } from '../../../src/contracts/python-object';
 import { copy, get, has, set, object, int, integer, text, string, keys, same, parse, serialize } from '../../../src/contracts/workspace/values';
 import type { Document, Value } from '../../../src/contracts/workspace/values';
-export type { Document, Value };
+export type { Document };
 export type ProfileSnapshot = { profile: Document; revision: bigint; provenance: Document };
 export function snapshot(raw: string): ProfileSnapshot {
   const doc = object(parse(raw), 'profile response'), revision = int(get(doc, 'revision'));
@@ -9,7 +9,7 @@ export function snapshot(raw: string): ProfileSnapshot {
   return { profile: object(get(doc, 'profile'), 'profile'), revision, provenance: object(get(doc, 'factProvenance'), 'provenance') };
 }
 const named = new Set(['firstName','lastName','email','phone','location','linkedInUrl','portfolioUrl','githubUrl','workHistory','education','skills','preferences','applicationPreferences','agentModelPreferences']);
-export const pointer = (key: string) => '/' + key.replaceAll('~','~0').replaceAll('/','~1');
+const pointer = (key: string) => '/' + key.replaceAll('~','~0').replaceAll('/','~1');
 function mergeDiff(before: Document, after: Document): Document {
   const patch = new PythonObject<Value>();
   for (const key of new Set([...keys(before), ...keys(after)])) {

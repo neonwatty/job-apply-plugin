@@ -339,7 +339,7 @@ async function group3(t) {
 
 
 
-export const WORKER_GROUPS = Object.freeze({
+const WORKER_GROUPS = Object.freeze({
   "runtime-dependencies": "P03 graph follows runtime type support and literal child-process dependencies",
   "unresolved-inputs": "P03 graph rejects unresolved relevant imports and missing owned targets",
   "immutable-consumers": "P03 graph re-evaluates newly added consumers from the immutable subject",

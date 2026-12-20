@@ -234,8 +234,9 @@ failures. Keep exceptions specific to the behavior they protect.
 
 Run `npm run knip` and `npm run knip:production` from the root after
 `npm ci`. Append `-- --reporter json` for individual locations. Both commands
-return Knip's exit status. During the initial inventory both are diagnostic
-and exit nonzero. The first configured scan with Knip 6.57.0 found
+return Knip's exit status. CI requires zero standard findings. Production
+mode remains diagnostic until its cleanup lands. The initial Knip 6.57.0
+inventory found
 
 | Mode | Unused files | Exports | Types |
 | --- | ---: | ---: | ---: |
@@ -257,6 +258,10 @@ A trailing `!` includes a pattern in production.
   The root TypeScript project's src/runtime mapping resolves emitted JS imports
   to their sources. Scan the sources once and run `npm run build:check` for
   generated parity. The separate site scripts are loaded from static HTML.
+- Native adapter maintainers own the private macOS
+  [Oracle session factory](native-automation-fixture.md). It is an explicit
+  production entry because the authorized process composes it separately
+  from the public CLI and server. Scanning it never starts a session.
 - Companion maintainers own the Next routes discovered by Knip, the command
   and launch scripts, and the readiness, resume and Workday helper commands
   invoked from skill references. Keep `package-standalone.mjs!` even when

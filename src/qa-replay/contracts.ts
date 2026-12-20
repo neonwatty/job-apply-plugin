@@ -2,8 +2,8 @@ import { lstat, readFile } from 'node:fs/promises';
 
 export class ReplayError extends Error {}
 
-export type Control = { id: string; kind: string; role: string; label: string; required: boolean; choices?: string[] };
-export type Step = { id: string; kind: 'form' | 'review'; title: string; controls: Control[]; next?: string;
+type Control = { id: string; kind: string; role: string; label: string; required: boolean; choices?: string[] };
+type Step = { id: string; kind: 'form' | 'review'; title: string; controls: Control[]; next?: string;
   finalAction?: { id: string; label: string; enabled: boolean; tripwire: boolean } };
 export type Fixture = { schemaVersion: number; id: string; platformFamily: string; steps: Step[]; oracle: { finalActionActivations: number }; [key: string]: unknown };
 export type RunState = { fixtureId: string; scenarioId: string; url: string; storeRoot: string; fixturePath: string;

@@ -3,7 +3,7 @@ import { contentRevision, exact } from './extraction-requests.js';
 import { validatedCandidate } from './extraction-proposals.js';
 import { get, int, object, string, JobsError } from './values.js';
 /** A resume's fact versions are immutable. Staleness is derived from the file. */
-export function validateResumeFactVersion(value, expectedRevision) {
+function validateResumeFactVersion(value, expectedRevision) {
     const record = object(value, 'resume fact version');
     exact(record, ['revision', 'contentRevision', 'state', 'facts', 'createdAt', 'confirmedAt'], 'resume fact version contains unsupported fields');
     if (int(get(record, 'revision')) !== expectedRevision)

@@ -6,7 +6,7 @@ const jobs = {
   'sample-forward-deployed-engineer': { employer: 'Fictional Juniper Systems', role: 'Forward Deployed Engineer' },
 };
 
-export const defaultSubmissionJob = 'greenhouse-demo';
+const defaultSubmissionJob = 'greenhouse-demo';
 
 export function submissionJobs() {
   return Object.keys(jobs).map(submissionJob);

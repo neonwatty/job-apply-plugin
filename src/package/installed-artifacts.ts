@@ -7,7 +7,7 @@ import { withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 import { artifactBytes, artifactIsSymlink, artifactOSError, artifactRoot,
   ArtifactVerificationError, checkedArtifactPath, regularArtifactFile } from "./artifact-paths.js";
 
-export const FIXED_CRITICAL_FILES = [
+const FIXED_CRITICAL_FILES = [
   ".agents/plugins/marketplace.json",
   ".claude-plugin/marketplace.json",
   ".claude-plugin/plugin.json",

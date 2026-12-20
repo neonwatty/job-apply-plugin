@@ -12,8 +12,8 @@ import { ApplicationRunsService } from '../runtime/workspace-core/application-ru
 import { ClaimsService } from '../runtime/workspace-core/claims.js';
 import { fromJSON, serialize, text } from '../runtime/contracts/workspace/values.js';
 export const fixed = '2026-09-10T12:00:00Z';
-export const options = {pathProfile:'3.12',intMaxStrDigits:4300};
-export const names = ['jobs.json','sessions/job.json','applications.jsonl','coordinator.json','coordinator-journal.json'];
+const options = {pathProfile:'3.12',intMaxStrDigits:4300};
+const names = ['jobs.json','sessions/job.json','applications.jsonl','coordinator.json','coordinator-journal.json'];
 const plain = value => JSON.parse(serialize(value));
 const moduleUrl = path => new URL(`../runtime/${path}.js`,import.meta.url).href;
 const imports = `
@@ -26,7 +26,7 @@ import {ClaimsService} from ${JSON.stringify(moduleUrl('workspace-core/claims'))
 import {get,serialize,fromJSON,text} from ${JSON.stringify(moduleUrl('contracts/workspace/values'))};
 const [root,addon,boundary,token] = process.argv.slice(1);
 `;
-export const incoming = {status:'active',blockers:[{type:'information',code:'owner-input-required'}]};
+const incoming = {status:'active',blockers:[{type:'information',code:'owner-input-required'}]};
 const writerScript = imports + `
 let intended;
 async function checkpoint(stage) {

@@ -27,8 +27,8 @@ export function optionalStrings(record: Document, names: string[], label: string
   }
 }
 export const pendingReference = /^pending_[a-f0-9]{32}$/u;
-export const confidenceBands = ['exact', 'high', 'uncertain', 'none'];
-export function validReasons(value: Value): boolean {
+const confidenceBands = ['exact', 'high', 'uncertain', 'none'];
+function validReasons(value: Value): boolean {
   return Array.isArray(value) && value.every(code => member(code, reasonCodes));
 }
 export function validatePendingFields(value: Value): void {

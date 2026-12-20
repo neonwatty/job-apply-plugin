@@ -4,7 +4,6 @@ import { get, object, set, string, text } from './values.js';
 import type { Document, Value } from './values.js';
 import { validateAnswerSession } from './answer-session-validation.js';
 import { trackState } from './job-tracks.js';
-export { validateAnswerSession, safeAnswerSessionId } from './answer-session-validation.js';
 
 function clone(value: Value): Value {
   if (Array.isArray(value)) return value.map(clone);

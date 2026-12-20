@@ -8,7 +8,7 @@ export interface DataCopyWriter {
   close(): Promise<void>;
 }
 
-export type DataCopyAcceleration = "copied" | "give-up";
+type DataCopyAcceleration = "copied" | "give-up";
 
 /** Adapters preserve Python path spelling, OS errors and buffered stream effects. */
 export interface DataCopyIO {

@@ -8,7 +8,7 @@ import { applyPatch, changedPaths, provenanceAfter } from './profile-patch.js';
 export interface ProfileRepository {
   profileTransaction<T>(operation: (document: Document, save: (document: Document) => Promise<void>) => Promise<T>): Promise<T>;
 }
-export function inspectProfile(document: Document): Document {
+function inspectProfile(document: Document): Document {
   const metadata = object(get(document, 'metadata'), 'profile.metadata');
   const result = emptyObject();
   set(result, 'profile', get(document, 'profile'));
