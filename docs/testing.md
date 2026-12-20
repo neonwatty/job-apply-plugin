@@ -214,7 +214,7 @@ Pinterest Greenhouse observation; broader current-form coverage is unverified.
 
 ## Linting
 
-Use Node 22.13 or a newer supported Node 22 release for the developer tools.
+Use Node 22.18 or a newer supported Node 22 release for the developer tools.
 Run `npm ci` and `npm run lint` from a full checkout. The policy job runs the
 same command with zero allowed warnings. The lint inventory includes every
 Git-tracked JS, MJS, TS and TSX file outside generated runtime output. Stage
