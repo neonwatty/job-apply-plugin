@@ -170,7 +170,7 @@ test('native transitions preserve Python lifecycle and durable write boundaries'
       const path = join(isolated.root,'jobs.json');
       const document = await read(isolated.root,'jobs.json');
       document.jobs.job.revision = 'EXACT_REVISION';
-      await writeFile(path,JSON.stringify(document).replace('\"EXACT_REVISION\"','900719925474099312345'));
+      await writeFile(path,JSON.stringify(document).replace('"EXACT_REVISION"','900719925474099312345'));
       const transitions = new JobTransitionsService(isolated.repository,() => fixed);
       await unchanged(isolated.root,() => transitions.transition('job','needs_info',900719925474099312344n),/revision conflict/);
       await transitions.transition('job','needs_info',900719925474099312345n);

@@ -44,7 +44,7 @@ async function run(command, args, cwd, signal) {
 }
 
 /** POSIX: an owned 0700 directory with an owned 0600 lock file. */
-async function posixBuildLock(lockDir, provider) {
+async function posixBuildLock(lockDir) {
   await mkdir(lockDir, { mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error; });
   const directory = await lstat(lockDir);
   if (!directory.isDirectory() || directory.isSymbolicLink() || directory.uid !== process.getuid?.()
@@ -64,7 +64,7 @@ async function withBuildLock(lockDir, provider, signal, operation) {
   const handle = windows
     // Windows: the lock directory and file are created with an owner-only ACL by the Store addon.
     ? await (async () => { await ensureWindowsPrivateDirectory(lockDir); return openWindowsStoreFile(join(lockDir, 'lock'), constants.O_RDWR | constants.O_CREAT); })()
-    : await posixBuildLock(lockDir, provider);
+    : await posixBuildLock(lockDir);
   let locked = false;
   try {
     while (!locked) {

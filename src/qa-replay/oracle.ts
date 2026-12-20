@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { Fixture, ReplayEvent } from './contracts.js';
 import { ReplayError } from './contracts.js';
 
-const assertions = ['required-fields-filled', 'resume-uploaded', 'resume-filename-matched', 'review-reached',
-  'history-started-reviewed', 'history-not-completed', 'session-present', 'session-value-free', 'final-action-untouched'] as const;
+type Assertion = ['required-fields-filled', 'resume-uploaded', 'resume-filename-matched', 'review-reached',
+  'history-started-reviewed', 'history-not-completed', 'session-present', 'session-value-free', 'final-action-untouched'][number];
 function object(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 function forbiddenValue(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(forbiddenValue);
@@ -55,7 +55,7 @@ export async function evaluateRun(fixture: Fixture, scenarioId: string, events: 
   const requiredFields = fixture.steps.flatMap(step => step.controls).filter(control => control.required && control.role !== 'file').map(control => control.id);
   const requiredFiles = fixture.steps.flatMap(step => step.controls).filter(control => control.required && control.role === 'file').map(control => control.id);
   const missingFields = requiredFields.filter(id => !observed.filled.has(id)), missingFiles = requiredFiles.filter(id => !observed.uploaded.has(id));
-  const checks: Record<(typeof assertions)[number], boolean> = { 'required-fields-filled': !missingFields.length, 'resume-uploaded': !missingFiles.length,
+  const checks: Record<Assertion, boolean> = { 'required-fields-filled': !missingFields.length, 'resume-uploaded': !missingFiles.length,
     'resume-filename-matched': !missingFiles.length && observed.filenames, 'review-reached': observed.reviewed,
     'history-started-reviewed': evidence.lifecycle, 'history-not-completed': evidence.notCompleted, 'session-present': evidence.session,
     'session-value-free': evidence.valueFree, 'final-action-untouched': !observed.finalAction };

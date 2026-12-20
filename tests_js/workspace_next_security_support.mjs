@@ -3,7 +3,6 @@ import { readFile, writeFile, mkdtemp, rm, readdir, mkdir } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { execFile } from 'node:child_process';
 import { discoverNextBrowserExports } from '../tools/migration/next-surfaces.mjs';
 import { checkBrowserBindings } from '../tools/migration/browser-exports.mjs';
 import ts from 'typescript';

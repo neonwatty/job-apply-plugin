@@ -229,7 +229,7 @@ export async function checkInventory(root, options = {}) {
     const nodes = new Set(nodesFile.nodes.map((item) => item.id));
     const surfaceIds = new Set(surfaces.map((item) => item.id));
     const planningPaths = [...allPaths, ...matrix.suites.filter(suite => suite.kind === 'node-test')
-      .flatMap(suite => (suite.include ?? []).filter(path => safePath(path) && !/[*?\[\]{}]/.test(path)))];
+      .flatMap(suite => (suite.include ?? []).filter(path => safePath(path) && !/[*?[\]{}]/.test(path)))];
     const requirementContext = { nodes, surfaces: surfaceIds, files, testIds,
       platforms: new Set(['node-local']),
       suites: requirementSuiteRegistry([matrix], planningPaths) };

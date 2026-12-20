@@ -19,8 +19,6 @@ export function installOverview(context) {
   const {
     ownerBetaNextStep,
   } = helpers;
-  const refresh = (...args) => coordinators.refresh(...args);
-  const preflight = (...args) => coordinators.preflight(...args);
   const ensureWorkspacePolling = (...args) => coordinators.ensureWorkspacePolling(...args);
   function freshestKnownJob(jobId) {
     if (!jobId) return null;

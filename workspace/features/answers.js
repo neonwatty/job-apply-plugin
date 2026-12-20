@@ -3,12 +3,10 @@ import * as helpers from "../lib/helpers.js";
 export function installAnswers(context) {
   const { api, state: stores, dom, coordinators } = context;
   const {
-    job: state,
     answer: answerState,
   } = stores;
   const {
     $,
-    form,
     dialog,
     statusLabel,
     toast,
@@ -23,7 +21,6 @@ export function installAnswers(context) {
     sameAnswerScope,
     lifecycleErrorText,
   } = helpers;
-  const save = (...args) => coordinators.save(...args);
   function answerError(message, dialogError = false) { const node = $(dialogError ? "#answer-error" : "#answers-error"); node.textContent = message; node.classList.remove("hidden"); }
 
   function setAnswerBusy(busy) {

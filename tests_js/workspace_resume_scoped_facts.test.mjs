@@ -77,7 +77,7 @@ test('application runs lock one resume while their queue remains revision-updata
     const secondRun = plain(await runs.start('resume-b', BigInt(b.revision), 2n, true, fromJSON({ jobIds:['job-b'] })));
     assert.equal(secondRun.selection.resumeId, 'resume-b');
     assert.equal(plain(await projections.preflight('job-b')).ready, true);
-    const editedJob = plain(await jobs.update('job-b', fromJSON({ role: 'New role' }), BigInt(otherJob.revision)));
+    plain(await jobs.update('job-b', fromJSON({ role: 'New role' }), BigInt(otherJob.revision)));
     assert.equal(plain(await projections.preflight('job-b')).ready, true);
     const replaced = plain(await resumes.replace('resume-b', 'b-new.txt', Buffer.from('Replacement synthetic resume'), BigInt(b.revision)));
     assert.notEqual(replaced.contentRevision, b.contentRevision);

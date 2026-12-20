@@ -1,12 +1,5 @@
 import { skillText } from "./workspace_skill_support.mjs";
-import {
-  assert,
-  readFile,
-  join,
-  resolve,
-  test,
-  REPO_ROOT,
-} from "./workspace_test_support.mjs";
+import { assert, readFile, join, test, REPO_ROOT } from "./workspace_test_support.mjs";
 
 test("Companion markup exposes advisory readiness and safe review controls", async () => {
   const html = await readFile(join(REPO_ROOT, "workspace", "index.html"), "utf8");
@@ -40,7 +33,7 @@ test("workspace markup has semantic dialogs, labels, live regions, and no remote
   assert.match(html, /<dialog id="resume-dialog" aria-labelledby=/);
   assert.match(html, /<dialog id="proposal-dialog" aria-labelledby=/);
   assert.match(html, /aria-label="Workspace sections"/);
-  for (const path of ["\/firstName", "\/location\/city", "\/workHistory", "\/education", "\/skills", "\/preferences\/targetTitles", "\/preferences\/minBaseSalary", "\/preferences\/remotePreference", "\/preferences\/excludePatterns", "\/preferences\/defaultTimeRange"]) {
+  for (const path of ["/firstName", "/location/city", "/workHistory", "/education", "/skills", "/preferences/targetTitles", "/preferences/minBaseSalary", "/preferences/remotePreference", "/preferences/excludePatterns", "/preferences/defaultTimeRange"]) {
     assert.match(html, new RegExp(`data-path="${path}"`));
   }
   assert.match(html, /data-path="\/location\/zip"/);

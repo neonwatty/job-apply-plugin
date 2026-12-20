@@ -259,7 +259,7 @@ export class AnswersService {
         const normalized = normalizeAnswerQuestion(question);
         return this.repository.answerTransaction(async (raw, save, references) => {
             const document = validateAnswers(raw), answers = object(get(document, 'answers'), 'answers');
-            let key = keys(answers).find(key => {
+            const key = keys(answers).find(key => {
                 const record = object(get(answers, key), 'answer');
                 return sameAnswerScope(fallback(record, 'scope', emptyObject()), scope) && answerNames(record).includes(normalized);
             }) ?? canonical(document, answerKey(question, scope));

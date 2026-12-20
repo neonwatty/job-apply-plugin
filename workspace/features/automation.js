@@ -3,21 +3,18 @@ import * as apiHelpers from "../lib/api.js";
 export function installAutomation(context) {
   const { api, state: stores, dom, coordinators } = context;
   const {
-    job: state,
     automation: automationState,
     accountOperation: accountOperationState,
     trustedFill: trustedFillState,
   } = stores;
   const {
     $,
-    form,
     toast,
   } = dom;
   const {
     trustedFillApprovalPacket,
     trustedFillRevokeRequest,
   } = apiHelpers;
-  const save = (...args) => coordinators.save(...args);
   function renderAutomation(projection) {
     automationState.projection = projection; automationState.loaded = true;
     const capability = projection.capability;

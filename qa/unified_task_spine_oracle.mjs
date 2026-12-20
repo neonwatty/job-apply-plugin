@@ -251,9 +251,9 @@ export async function runOracle() {
   let inputCounter = 0;
   let server;
   let browser;
-  let serverStopped = false;
+  let serverStopped;
   let browserStopped = false;
-  let storeRemoved = false;
+  let storeRemoved;
   let stage = "setup";
   const attempts = [];
 

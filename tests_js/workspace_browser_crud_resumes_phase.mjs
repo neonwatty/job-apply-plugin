@@ -2,7 +2,7 @@ import { assert } from "./workspace_test_support.mjs";
 
 export async function runBrowserCrudResumesPhase(context) {
   const { cli, cliJob, jobDialog, page, pageErrors } = context;
-  let { profile } = context;
+  let profile;
     const importForm = page.locator("#resume-import");
     await importForm.getByLabel("Label").fill("Browser upload");
     await importForm.getByLabel("Tags (comma separated)").fill("browser, text");

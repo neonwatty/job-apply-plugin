@@ -8,7 +8,7 @@ import { AnswersService } from '../runtime/workspace-core/answers.js';
 import { answerHttp } from '../runtime/workspace-core/answers-http.js';
 import { runAnswerCommand } from '../runtime/cli/native-answers.js';
 import { answerKey, normalizeAnswerQuestion } from '../runtime/contracts/workspace/answers.js';
-import { parse, serialize, fromJSON, get, object, set, text } from '../runtime/contracts/workspace/values.js';
+import { parse, serialize, fromJSON, get, object, set } from '../runtime/contracts/workspace/values.js';
 const fixed = '2026-09-09T12:00:00Z';
 const plain = value => JSON.parse(serialize(value));
 function fixture() {

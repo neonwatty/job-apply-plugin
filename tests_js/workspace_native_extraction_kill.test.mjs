@@ -7,7 +7,7 @@ import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 import { initializeJobsFixture, NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { ResumeService } from '../runtime/workspace-core/resumes.js';
 import { ExtractionService } from '../runtime/workspace-core/extraction.js';
-import { fromJSON, serialize } from '../runtime/contracts/workspace/values.js';
+import { fromJSON } from '../runtime/contracts/workspace/values.js';
 
 const moduleUrl = path => new URL(`../runtime/${path}.js`, import.meta.url).href;
 const imports = `

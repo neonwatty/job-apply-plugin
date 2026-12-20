@@ -211,3 +211,21 @@ and invokes the installed `$job-apply:job-apply` skill. The agent uses the insta
 select the exact fictional Ready job, start its detached attempt, grant bounded
 review-only authority, and finish at final review with zero final actions. Current live ATS evidence remains the narrow
 Pinterest Greenhouse observation; broader current-form coverage is unverified.
+
+## Linting
+
+Use Node 22.13 or a newer supported Node 22 release for the developer tools.
+Run `npm ci` and `npm run lint` from a full checkout. The policy job runs the
+same command with zero allowed warnings. The lint inventory includes every
+Git-tracked JS, MJS, TS and TSX file outside generated runtime output. Stage
+new files before checking them. The runtime build check verifies compiled
+copies against their TypeScript sources. Archived JavaScript reference tests
+are linted as source without executing Python.
+
+The flat configuration applies the ESLint recommended rules and the TypeScript
+recommended rules for typed files. Companion also checks hook ordering, memo
+return values and state updates during rendering. Node scripts and browser
+assets have distinct globals. Playwright drivers that serialize browser
+callbacks need both sets. The configuration lists the files that intentionally
+match control bytes, test sparse arrays, translate errors or propagate cleanup
+failures. Keep exceptions specific to the behavior they protect.

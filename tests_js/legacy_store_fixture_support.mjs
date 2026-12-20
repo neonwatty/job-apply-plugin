@@ -1,5 +1,5 @@
-import { unlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initializeJobsFixture, NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { resolvePackagedNativeLock } from '../runtime/package/native-lock-artifact.js';

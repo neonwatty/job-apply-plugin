@@ -29,17 +29,23 @@
     "companion:typecheck": "npm run typecheck --workspace job-apply-companion",
     "test:migration-once": "node tools/python-store-migration-once.mjs",
     "test:required": "node tools/test-runner.mjs full",
-    "audit:dependencies": "npm audit --omit=dev --audit-level=high"
+    "audit:dependencies": "npm audit --omit=dev --audit-level=high",
+    "lint": "node tools/lint.mjs --max-warnings 0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@neonwatty/agent-workflows": "0.1.0",
     "@types/node": "22.20.1",
     "ajv": "8.20.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "github-slugger": "2.0.0",
+    "globals": "17.15.0",
     "markdown-it": "15.0.3",
     "parse5": "8.1.1",
     "playwright": "1.62.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0"
   },
   "optionalDependencies": {
     "@lineagehq/workflows": "github:lineagehq/workflows#1e9f91c6f6f0a04bdc8003ef1dbbe68ad3468225"

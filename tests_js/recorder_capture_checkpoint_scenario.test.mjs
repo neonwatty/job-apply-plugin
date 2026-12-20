@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { MAX_EVENTS } from "../qa/recorder/event-budget.mjs";
-import { BrokerClient, EventEmitter, abortCheckpointClient, access, assert, captureFullPagePng, chmod, chromium, commitCheckpoint, createHash, decodeCapturedPng, exerciseRejectedCaptureStates, http, inspectionHasSensitivePage, isSensitivePage, mkdir, mkdtemp, mockCaptureIsolated, once, path, postControl, readFile, readdir, rename, rm, root, runLauncher, runNode, sanitizeObservedControl, sendSlowPartialBody, spawn, startIndependentChromium, startPartialBody, startSyntheticSite, stat, stopChild, symlink, tmpdir, validateCaptureResources, validateCheckpointKind, validateRecorderOptions, validateSafetyRevision, waitForDevToolsActivePort, waitForExit, waitForFile, waitForInitialPageTarget, withTimeout, writeFile } from "./recorder_test_support.mjs";
+import { abortCheckpointClient, access, assert, chromium, createHash, exerciseRejectedCaptureStates, mkdir, mkdtemp, path, postControl, readFile, readdir, rm, root, runNode, sendSlowPartialBody, spawn, startIndependentChromium, startSyntheticSite, stat, stopChild, tmpdir, waitForExit, waitForFile, writeFile } from "./recorder_test_support.mjs";
 
 test("recorder captures sanitized interactions and secure sequential checkpoints", async (t) => {
   const site = await startSyntheticSite(t);

@@ -249,7 +249,7 @@ export async function runBrowserCrudAnswersPhase(context) {
     const reusableCard = page.locator(".answer-card").filter({ hasText: "Browser reusable answer?" });
     await reusableCard.click();
     await answerDialog.getByLabel("Aliases (one per line)").fill("Browser alias draft");
-    browserAnswer = await cli("answer-update", ["--key", browserAnswer.key, "--expected-revision", String(browserAnswer.revision)], { source: "agent" });
+    await cli("answer-update", ["--key", browserAnswer.key, "--expected-revision", String(browserAnswer.revision)], { source: "agent" });
     await answerDialog.getByRole("button", { name: "Save answer" }).click();
     await page.locator("#answer-conflict").waitFor();
     assert.equal(await answerDialog.getByLabel("Aliases (one per line)").inputValue(), "Browser alias draft");

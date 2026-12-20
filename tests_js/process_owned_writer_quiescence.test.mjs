@@ -1,8 +1,6 @@
 import { legacyStoreFixture } from './legacy_store_fixture_support.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
@@ -11,7 +9,6 @@ import { recoverNativeWriterSwitch } from '../runtime/store/native-writer-switch
 import { ProcessOwnedWriterController } from '../runtime/store/process-owned-writer.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 
-const execute = promisify(execFile);
 const childScript = new URL('./process_owned_writer_child.mjs', import.meta.url).pathname;
 
 

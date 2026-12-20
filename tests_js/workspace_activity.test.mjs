@@ -1,20 +1,6 @@
 import {
-  assert,
-  mkdtemp,
-  rm,
-  writeFile,
-  tmpdir,
-  join,
-  resolve,
-  spawn,
-  spawnSync,
-  test,
-  chromium,
-  REPO_ROOT,
-  PYTHON,
-  minimalSyntheticPdf,
-  activityAnnouncement,
-  activitySignature,
+  assert, mkdtemp, rm, writeFile, tmpdir, join, spawn, spawnSync, test, chromium, REPO_ROOT,
+  PYTHON, minimalSyntheticPdf, activityAnnouncement, activitySignature,
   shouldUseActivityResponse,
 } from "./workspace_test_support.mjs";
 

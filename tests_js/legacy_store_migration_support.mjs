@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { chmod, cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { chmod, cp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolvePackagedNativeLock } from '../runtime/package/native-lock-artifact.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';

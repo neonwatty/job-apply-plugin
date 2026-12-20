@@ -1,8 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ReplayError } from './contracts.js';
-const assertions = ['required-fields-filled', 'resume-uploaded', 'resume-filename-matched', 'review-reached',
-    'history-started-reviewed', 'history-not-completed', 'session-present', 'session-value-free', 'final-action-untouched'];
 function object(value) { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 function forbiddenValue(value) {
     if (Array.isArray(value))

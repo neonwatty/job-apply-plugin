@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runTarget as actualRunTarget } from "../tools/local-checks/run.mjs";
-import { createGraphFixture, GRAPH_RUNTIME, GRAPH_SOURCE, GRAPH_TEST, GRAPH_CHILD } from "./local_checks_graph_support.mjs";
+import { createGraphFixture, GRAPH_RUNTIME, GRAPH_TEST, GRAPH_CHILD } from "./local_checks_graph_support.mjs";
 
 async function runTarget(...args) {
   const previous = process.env.NODE_TEST_CONTEXT;

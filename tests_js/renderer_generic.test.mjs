@@ -1,5 +1,8 @@
 import { test } from "node:test";
-import { assert, assertVisible, chromium, expectValidation, fillCompleteProfile, getState, mkdtemp, path, reachGenericReview, rm, root, spawn, startServer, stopChild, tmpdir, waitForCondition, waitForExit, waitForState, withTimeout, writeFile } from "./renderer_test_support.mjs";
+import {
+  assert, assertVisible, chromium, expectValidation, fillCompleteProfile, getState,
+  reachGenericReview, startServer, waitForState,
+} from "./renderer_test_support.mjs";
 
 test("renders the generic fixture and blocks the final action without leaking values", async (t) => {
   const { url } = await startServer(t);

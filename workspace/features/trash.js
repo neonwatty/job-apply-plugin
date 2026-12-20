@@ -9,7 +9,6 @@ export function installTrash(context) {
   } = stores;
   const {
     $,
-    dialog,
     toast,
     setConnection,
   } = dom;

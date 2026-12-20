@@ -150,7 +150,7 @@ test('S04 point persistence preserves explicit causes and reused exception ident
   const inherited = new Error('existing', { cause: original }); describePointException(inherited, {});
   assert.equal(pointExceptionFacts(inherited).cause, original); assert.equal(pointExceptionFacts(inherited).suppressContext, true);
   for (const descriptor of [null, [], { extra: true }, { suppressContext: 1 }, { suppressContext: undefined },
-    { [Symbol('unknown')]: true }, { get cause() { assert.fail('must not invoke descriptor getter'); } }]) {
+    { [Symbol('unknown')]: true }, { get cause() { return assert.fail('must not invoke descriptor getter'); } }]) {
     assert.throws(() => describePointException(new Error('bad'), descriptor), TypeError);
   }
   assert.throws(() => pointExceptionFacts('not an Error'), TypeError);

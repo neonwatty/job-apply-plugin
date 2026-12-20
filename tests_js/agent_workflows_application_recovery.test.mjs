@@ -63,7 +63,7 @@ async function reviewStore(fixture, name) {
   const resumeBytes = await readFile(join(repository, 'qa/testdata/workflows/synthetic-application-recovery-resume.txt'));
   const resume = await new ResumeService(native).import(fromJSON(resumeFixture), 'synthetic-application-recovery-resume.txt', resumeBytes);
   const jobFixture = JSON.parse(await readFile(join(repository, 'qa/testdata/workflows/synthetic-application-recovery-job.json')));
-  const job = await new JobsService(native).create(fromJSON(jobFixture));
+  await new JobsService(native).create(fromJSON(jobFixture));
   const resumeId = resumeFixture.id;
   const facts = new ResumeFactsService(native);
   const draft = await facts.createDraft(resumeId, fromJSON(profile.profile), int(get(resume, 'revision')), null);

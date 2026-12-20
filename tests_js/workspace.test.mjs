@@ -1,6 +1,6 @@
 import {
   assert, chromium, join, liveReviewSession, minimalSyntheticPdf, mkdtemp, PYTHON, readFile,
-  REPO_ROOT, resolve, rm, spawn, spawnSync, test, tmpdir, writeFile,
+  REPO_ROOT, rm, spawn, spawnSync, test, tmpdir, writeFile,
 } from "./workspace_test_support.mjs";
 import {
   cleanupOwnerBetaScenario, createOwnerBetaScenario, startOwnerBetaScenario,

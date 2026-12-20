@@ -54,7 +54,6 @@ export function installBindings(context) {
   const refreshAutomation = (...args) => coordinators.refreshAutomation(...args);
   const refreshAccountOperation = (...args) => coordinators.refreshAccountOperation(...args);
   const recoverAccountOperation = (...args) => coordinators.recoverAccountOperation(...args);
-  const copyProfileEmailToAutomation = (...args) => coordinators.copyProfileEmailToAutomation(...args);
   const addEmployerRealm = (...args) => coordinators.addEmployerRealm(...args);
   const approveTrustedFill = (...args) => coordinators.approveTrustedFill(...args);
   const loadTrustedFillStatus = (...args) => coordinators.loadTrustedFillStatus(...args);
@@ -70,7 +69,6 @@ export function installBindings(context) {
   const newAnswer = (...args) => coordinators.newAnswer(...args);
   const saveAnswer = (...args) => coordinators.saveAnswer(...args);
   const answerAction = (...args) => coordinators.answerAction(...args);
-  const mergeCandidates = (...args) => coordinators.mergeCandidates(...args);
   const openAnswerMerge = (...args) => coordinators.openAnswerMerge(...args);
   const submitAnswerMerge = (...args) => coordinators.submitAnswerMerge(...args);
   const openAnswerCleanup = (...args) => coordinators.openAnswerCleanup(...args);

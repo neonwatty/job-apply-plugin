@@ -3,14 +3,11 @@ import * as helpers from "../lib/helpers.js";
 export function installResumes(context) {
   const { api, state: stores, dom, coordinators } = context;
   const {
-    job: state,
     profile: profileState,
     resume: resumeState,
   } = stores;
   const {
     $,
-    form,
-    dialog,
     toast,
   } = dom;
   const {
@@ -26,7 +23,6 @@ export function installResumes(context) {
   const refreshProfile = (...args) => coordinators.refreshProfile(...args);
   const navigateWorkspace = (...args) => coordinators.navigateWorkspace(...args);
   const refresh = (...args) => coordinators.refresh(...args);
-  const currentValues = (...args) => coordinators.currentValues(...args);
   function resumeError(message, dialogError = false) { const node = $(dialogError ? "#resume-error" : "#resumes-error"); node.textContent = message; node.classList.remove("hidden"); }
 
   function assignmentText(resume) {
