@@ -5,10 +5,10 @@ import type { ProfileSnapshot } from './facts-model';
 import { agentModelPreferencesDiff } from './agent-model-preferences-model';
 import type { AgentModelPreferences } from './agent-model-preferences-model';
 
-export type PreferredBrowser = 'codex_browser'|'chrome';
-export type BrowserFallback = 'ask'|'other_supported';
-export type ProgressionMode = 'standard'|'guided';
-export type PreferredAutomationMode = 'guided'|'autofill_to_review'|'campaign_to_review';
+type PreferredBrowser = 'codex_browser'|'chrome';
+type BrowserFallback = 'ask'|'other_supported';
+type ProgressionMode = 'standard'|'guided';
+type PreferredAutomationMode = 'guided'|'autofill_to_review'|'campaign_to_review';
 export type ApplicationPreferences = {
   preferredBrowser: PreferredBrowser;
   browserFallback: BrowserFallback;
@@ -16,7 +16,7 @@ export type ApplicationPreferences = {
   preferredAutomationMode: PreferredAutomationMode;
 };
 
-export const defaultApplicationPreferences: ApplicationPreferences = {
+const defaultApplicationPreferences: ApplicationPreferences = {
   preferredBrowser: 'codex_browser', browserFallback: 'ask', progressionMode: 'standard', preferredAutomationMode: 'guided'
 };
 

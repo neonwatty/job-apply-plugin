@@ -30,7 +30,7 @@ export async function resolveRevision(root, revision) {
   return result.code === 0 ? result.stdout.trim() : null;
 }
 
-export async function defaultBase(root) {
+async function defaultBase(root) {
   for (const candidate of ["origin/staging", "HEAD~1", "HEAD"]) {
     if (await resolveRevision(root, candidate)) return candidate;
   }

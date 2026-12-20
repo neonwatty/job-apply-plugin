@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { CampaignPolicy, campaignMode } from './campaigns.js';
 import { exists, parseApplication } from './repository.js';
 import { RULE_FIELDS, canonical, check, confirmationAuthorityRevision, digest, formatTime, parseAuthorization, parseTime, reference } from './model.js';
-export function authorizationMismatch(campaign, authorization) {
+function authorizationMismatch(campaign, authorization) {
     const rules = campaign.applicationRules.filter(rule => rule.applicationRef === authorization.applicationRef);
     const selected = Object.fromEntries(RULE_FIELDS.map(field => [field, authorization[field]]));
     if (rules.length !== 1 || canonical(rules[0]) !== canonical(selected))

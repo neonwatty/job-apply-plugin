@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const BRIDGE_PATH = 'workspace/lib/helpers-bridge.js';
+const BRIDGE_PATH = 'workspace/lib/helpers-bridge.js';
 export const HYBRID_RUNTIME_PATHS = Object.freeze(['answer', 'profile', 'resume', 'trash', 'activity']
   .map(name => `runtime/workspace-ui/lib/${name}-view.js`));
 export const HYBRID_SERVING_MAP = Object.freeze({

@@ -6,7 +6,7 @@ import { setup, plain, readyPacket } from './workspace_native_claims_support.mjs
 import { fromJSON, text } from '../runtime/contracts/workspace/values.js';
 
 export const fixed = '2026-09-10T12:00:00Z';
-export const names = ['jobs.json','sessions/job.json','applications.jsonl','coordinator.json','coordinator-journal.json'];
+const names = ['jobs.json','sessions/job.json','applications.jsonl','coordinator.json','coordinator-journal.json'];
 const moduleUrl = path => new URL(`../runtime/${path}.js`,import.meta.url).href;
 const imports = `
 import {relative,join} from 'node:path';

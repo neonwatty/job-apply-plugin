@@ -11,7 +11,7 @@ export const answerPatchFields = new Set(['question', 'aliases', 'value', 'state
 export const fallback = (record: Document, key: string, value: Value): Value => has(record, key) ? get(record, key) : value;
 export const answerRevision = (record: Document): bigint => int(fallback(record, 'revision', integer(1n)))!;
 export const sensitiveAnswer = (record: Document): boolean => string(get(record, 'state')) === 'sensitive' || string(fallback(record, 'sensitivity', text('none'))) !== 'none';
-export const consentKinds = new Set(['opt_in', 'acknowledgment', 'agreement']);
+const consentKinds = new Set(['opt_in', 'acknowledgment', 'agreement']);
 const consentPurposePattern = /^[a-z][a-z0-9_]{0,63}$/;
 export function validateConsentIntent(value: Value): Document {
   const intent = object(value, 'consent intent');
@@ -34,7 +34,7 @@ export const veteranAnswerValues: Record<string,string> = {
   protected_veteran: 'I am a protected veteran',
   decline_to_identify: 'I do not wish to self-identify',
 };
-export function validateAnswerIntent(value: Value): Document {
+function validateAnswerIntent(value: Value): Document {
   const intent = object(value, 'answer intent');
   if (intent.size !== 2 || string(get(intent, 'kind')) !== 'veteran_status'
     || !veteranStatuses.has(string(get(intent, 'status'))!)) {

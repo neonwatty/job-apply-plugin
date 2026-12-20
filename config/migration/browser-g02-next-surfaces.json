@@ -288,28 +288,6 @@
       }
     },
     {
-      "id": "browser:apps/companion/components/job-editor-state.ts:fieldsFor",
-      "kind": "browser",
-      "export": "fieldsFor",
-      "node": "UIF",
-      "sources": [
-        "apps/companion/components/job-editor-state.ts"
-      ],
-      "effects": "unclassified",
-      "scenarios": {
-        "valid": "unverified",
-        "invalid": "unverified",
-        "missing": "unverified",
-        "noop": "unverified",
-        "privacy": "unverified",
-        "conflict": "unverified",
-        "concurrency": "unverified",
-        "interruption": "unverified",
-        "recovery": "unverified",
-        "platform": "unverified"
-      }
-    },
-    {
       "id": "browser:apps/companion/components/job-editor-state.ts:openEditor",
       "kind": "browser",
       "export": "openEditor",
@@ -486,28 +464,6 @@
       }
     },
     {
-      "id": "browser:apps/companion/components/facts-model.ts:pointer",
-      "kind": "browser",
-      "export": "pointer",
-      "node": "UIF",
-      "sources": [
-        "apps/companion/components/facts-model.ts"
-      ],
-      "effects": "unclassified",
-      "scenarios": {
-        "valid": "unverified",
-        "invalid": "unverified",
-        "missing": "unverified",
-        "noop": "unverified",
-        "privacy": "unverified",
-        "conflict": "unverified",
-        "concurrency": "unverified",
-        "interruption": "unverified",
-        "recovery": "unverified",
-        "platform": "unverified"
-      }
-    },
-    {
       "id": "browser:apps/companion/components/facts-model.ts:patchBody",
       "kind": "browser",
       "export": "patchBody",
@@ -619,12 +575,6 @@
       "id": "browser:apps/companion/components/ApplicationSettings.tsx:ApplicationSettings",
       "kind": "browser", "export": "ApplicationSettings", "node": "UIF",
       "sources": ["apps/companion/components/ApplicationSettings.tsx"], "effects": "unclassified",
-      "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
-    },
-    {
-      "id": "browser:apps/companion/components/application-preferences-model.ts:defaultApplicationPreferences",
-      "kind": "browser", "export": "defaultApplicationPreferences", "node": "UIF",
-      "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",
       "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
     },
     {

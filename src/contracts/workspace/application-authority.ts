@@ -7,12 +7,12 @@ import { copy, fromJSON, get, has, int, integer, keys, object, set, string, text
 import type { Document, Value } from './values.js';
 
 export const applicationAuthorityModes = new Set(['autofill_to_review', 'campaign_to_review']);
-export const applicationAuthorityStatuses = new Set(['active', 'paused', 'revoked', 'replaced', 'consumed', 'stopped']);
+const applicationAuthorityStatuses = new Set(['active', 'paused', 'revoked', 'replaced', 'consumed', 'stopped']);
 export const applicationAuthorityOperations = new Set([
   'fill_canonical_profile', 'upload_managed_resume', 'fill_confirmed_answer',
   'repair_cleared_field', 'navigate_non_final',
 ]);
-export const applicationAuthorityInterrupts = new Map([
+const applicationAuthorityInterrupts = new Map([
   ['missingOrUncertainData', 'missing_or_uncertain_data'], ['captcha', 'captcha'], ['mfa', 'mfa'],
   ['emailVerification', 'email_verification'], ['providerLegalConsent', 'provider_legal_consent'],
   ['unsupportedControls', 'unsupported_controls'], ['unexpectedDestination', 'unexpected_destination'],
@@ -34,15 +34,7 @@ function positive(value: Value, label: string, zero = false): bigint {
   return result;
 }
 
-function strings(value: Value, label: string, allowed?: Set<string>): string[] {
-  if (!Array.isArray(value)) throw new JobsError(`${label} must be a list`);
-  const result = value.map(item => string(item));
-  if (result.some(item => item === null || !item) || new Set(result).size !== result.length
-    || allowed && result.some(item => !allowed.has(item!))) throw new JobsError(`${label} is invalid`);
-  return result as string[];
-}
-
-export function validateApplicationAuthorityBinding(value: Value): Document {
+function validateApplicationAuthorityBinding(value: Value): Document {
   const binding = object(value, 'application authority job binding');
   exact(binding, ['jobId', 'destinationOrigin', 'resumeId', 'resumeRevision', 'contentRevision', 'factRevision'],
     'application authority job binding contains unsupported fields');
@@ -56,7 +48,7 @@ export function validateApplicationAuthorityBinding(value: Value): Document {
   return binding;
 }
 
-export function validateSensitiveAnswerBinding(value: Value): Document {
+function validateSensitiveAnswerBinding(value: Value): Document {
   const binding = object(value, 'sensitive answer binding');
   exact(binding, ['answerRef', 'answerRevision'], 'sensitive answer binding contains unsupported fields');
   if (!string(get(binding, 'answerRef'))) throw new JobsError('sensitive answer reference is invalid');
@@ -143,10 +135,6 @@ export function applicationAuthorityProjection(document: Document, now: string):
   set(result, 'jobIds', (get(record, 'jobBindings') as Value[]).map(item => get(object(item, 'job binding'), 'jobId')));
   set(result, 'sensitiveAnswerRefs', (get(record, 'sensitiveAnswerBindings') as Value[]).map(item => get(object(item, 'answer binding'), 'answerRef')));
   return result;
-}
-
-export function parseApplicationAuthorityOperations(value: Value): string[] {
-  return strings(value, 'application authority operations', applicationAuthorityOperations);
 }
 
 export function applicationAuthorityInterrupt(value: Value): string | null {

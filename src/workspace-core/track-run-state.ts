@@ -3,7 +3,7 @@ import type { Document, Value } from '../contracts/workspace/values.js';
 import type { TrackStage } from '../contracts/workspace/job-tracks.js';
 import { activeApplicationRun, currentRunJobIds, validateApplicationRuns } from '../contracts/workspace/application-runs.js';
 
-export const trackRunKey = (trackId: string, stage: TrackStage): string => `${trackId}:${stage}`;
+const trackRunKey = (trackId: string, stage: TrackStage): string => `${trackId}:${stage}`;
 export const trackApplicationId = (slot: Document): string => `run-${(string(get(slot, 'id'))!).slice('track-run-'.length)}`;
 
 export function trackRun(state: Document, trackId: string, stage: TrackStage): Document | null {

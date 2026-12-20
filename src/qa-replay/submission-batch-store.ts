@@ -8,7 +8,7 @@ import { submissionJob } from './submission-jobs.js';
 const batchIdentifier = /^qa-batch-[a-f0-9]{32}$/;
 export const reviewRevisionPattern = /^sha256:[a-f0-9]{64}$/;
 const receiptIdentifier = /^receipt:[a-f0-9]{64}$/;
-export const batchApprovalDuration = 300_000;
+const batchApprovalDuration = 300_000;
 
 export type BatchItem = { runId: string; jobId: string; reviewRevision: string };
 type BatchManifest = { batchId: string; items: BatchItem[] };

@@ -6,8 +6,8 @@ import { parsePythonJson } from '../runtime/contracts/raw-json/parser.js';
 import assert from 'node:assert/strict';
 import { createNativeJsonlHistoryIO } from '../runtime/store/jsonl-history-io.js';
 
-export const fixedTime = '1600000000000000000';
-export const old = Buffer.from('{"old": true}\n');
+const fixedTime = '1600000000000000000';
+const old = Buffer.from('{"old": true}\n');
 export function payload(id) {
   const raw = { unicode: '{"😀":"astral","\ue000":"private","a":"λ\\n"}',
     numbers: '{"big":1208925819614629174706176,"float":1.0,"nan":NaN,"negativeZero":-0.0}',

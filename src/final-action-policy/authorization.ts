@@ -16,7 +16,7 @@ export interface LeaseDecision {
   leaseExpiresAt: string;
 }
 export type Activation = (claim: Claim) => void | Promise<void>;
-export function authorizationMismatch(campaign: Campaign, authorization: Authorization): string | null {
+function authorizationMismatch(campaign: Campaign, authorization: Authorization): string | null {
   const rules = campaign.applicationRules.filter(rule => rule.applicationRef === authorization.applicationRef);
   const selected = Object.fromEntries(RULE_FIELDS.map(field => [field, authorization[field as keyof Authorization]]));
   if (rules.length !== 1 || canonical(rules[0]) !== canonical(selected)) return 'scope_mismatch';

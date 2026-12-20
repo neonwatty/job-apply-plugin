@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 
-export interface PosixDirectoryMetadata { dev:bigint; ino:bigint; size:bigint; mode:number }
+interface PosixDirectoryMetadata { dev:bigint; ino:bigint; size:bigint; mode:number }
 export interface PosixDirectoryProvider {
   /** Raw POSIX basenames; callers filter bytes before decoding relevant entries. */
   listNames(descriptor:number):Buffer[];

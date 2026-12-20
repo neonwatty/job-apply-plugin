@@ -242,7 +242,7 @@ function publicReportIsSafe(report) {
   return forbidden.every((value) => !serialized.toLowerCase().includes(value.toLowerCase()));
 }
 
-export async function runOracle() {
+async function runOracle() {
   const temporary = await mkdtemp(join(tmpdir(), "unified-task-spine-"));
   const storeRoot = join(temporary, "store");
   const storeScript = join(REPO_ROOT, "scripts", "job-apply-store.py");

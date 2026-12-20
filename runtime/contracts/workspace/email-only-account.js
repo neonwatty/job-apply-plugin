@@ -16,7 +16,7 @@ const resultFields = [
     'providerId', 'outcome', 'retryAllowed', 'finalActionAuthorized', 'emailRemoved',
     'termsAccepted', 'nextActivations', 'credentialProviderInvocations',
 ];
-export const emailOnlyOutcomes = new Set(['active', 'verification_required', 'failed_definitive', 'ambiguous']);
+const emailOnlyOutcomes = new Set(['active', 'verification_required', 'failed_definitive', 'ambiguous']);
 function aggregateControls(request) {
     return fingerprint(['accountFormFingerprint', 'emailControlFingerprint', 'termsControlFingerprint',
         'termsDocumentFingerprint', 'nextControlFingerprint'].map(field => string(get(request, field))).join(':'));

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const now = '2026-08-14T16:00:00Z';
 export const capability = 'd'.repeat(64);
-export const fingerprint = label => 'sha256:' + createHash('sha256').update(label).digest('hex');
+const fingerprint = label => 'sha256:' + createHash('sha256').update(label).digest('hex');
 export const reference = (kind, number) => `${kind}:${number.toString(16).padStart(64, '0')}`;
 export const sensitive = { answerRef: reference('answer', 10), questionRevision: fingerprint('question'), answerRevision: fingerprint('answer') };
 export const rule = { applicationRef: reference('application', 11), origin: 'https://jobs.example.test', ats: 'greenhouse', urlFingerprint: fingerprint('url'), jobFingerprint: fingerprint('job'), formRevision: fingerprint('form'), finalControlRevision: fingerprint('control') };
@@ -41,7 +41,7 @@ export function deterministicOptions(provider) {
   return { provider, clock: () => new Date(now), newReference: kind => reference(kind, ++ordinal) };
 }
 
-export async function treeSnapshot(directory) {
+async function treeSnapshot(directory) {
   const { readdir, stat, readFile } = await import('node:fs/promises');
   const { join } = await import('node:path');
   const entries = {};

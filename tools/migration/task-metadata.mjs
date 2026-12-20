@@ -2,7 +2,7 @@ import { closed, digest, equal, hash, sha } from './evidence-io.mjs';
 import { containsRecords, recordKeys } from './history-records.mjs';
 
 export const CATALOG = 'config/migration/task-contracts.json';
-export const REVIEW_LOCK = 'config/migration/review-lock.json';
+const REVIEW_LOCK = 'config/migration/review-lock.json';
 export const HANDOFFS = 'config/migration/task-handoffs.json';
 export const RECEIPTS = 'config/migration/task-receipts.json';
 export const LINEAGE = 'config/migration/task-lineage.json';

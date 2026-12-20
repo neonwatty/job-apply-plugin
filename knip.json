@@ -4,6 +4,7 @@
     ".": {
       "entry": [
         "src/cli/{companion-submission-lab,native-attempt,native-final-action-policy,native-jobs-server,native-jobs,native-live-submission,native-qa-replay,native-store-migration,native-task}.ts!",
+        "src/native/macos/oracle-canary-session.ts!",
         "workspace/{app,lib/helpers-bridge}.js!",
         "qa/renderer/app.js!",
         "site/{automation-preview,plinko,provider-carousel,section-playback,store-preview}.js!",

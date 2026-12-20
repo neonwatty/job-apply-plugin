@@ -3,7 +3,7 @@ import { withSnapshot } from '../local-checks/git.mjs';
 
 // Last independently runnable pre-integration inventory. This is an audit input,
 // not a cached passing result: its complete audit runs on every invocation.
-export const HISTORICAL_BASE = 'ab6964edb5b3e45d5c6c9578947acb3468dee42b';
+const HISTORICAL_BASE = 'ab6964edb5b3e45d5c6c9578947acb3468dee42b';
 
 export function historicalRecord(path) {
   if (path.startsWith('docs/migration/evidence/')) return true;

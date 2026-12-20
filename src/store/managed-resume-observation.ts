@@ -2,7 +2,7 @@ import type { PythonJson } from "../contracts/raw-json/value.js";
 import type { NumericAtom } from "../contracts/raw-json/numeric-atom.js";
 import { resumeModifiedAt } from "./resume-modified-at.js";
 
-export interface ObservationMetadata {
+interface ObservationMetadata {
   dev: bigint;
   ino: bigint;
   size: bigint;
@@ -12,8 +12,8 @@ export interface ObservationMetadata {
   isRegularFile: boolean;
 }
 
-export type ObservationIdentity = readonly [bigint, bigint, bigint, bigint, bigint];
-export type CachedIdentityValue = bigint | number | boolean | NumericAtom | string | null;
+type ObservationIdentity = readonly [bigint, bigint, bigint, bigint, bigint];
+type CachedIdentityValue = bigint | number | boolean | NumericAtom | string | null;
 export interface ObservationCacheEntry {
   identity?: readonly CachedIdentityValue[] | null;
   checkedAt?: bigint;
@@ -34,7 +34,7 @@ export type ManagedObservation =
   | { exists: false; size: null; modifiedAt: null; digest: null }
   | { exists: true; size: bigint; modifiedAt: string; digest: string | null };
 
-export class ObservationKeyError extends Error {
+class ObservationKeyError extends Error {
   constructor(key: string) {
     super(key);
     this.name = "KeyError";

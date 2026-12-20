@@ -1,7 +1,7 @@
 // Reviewed boundary for checker maintenance. This grants no product acceptance
 // and skips no historical validation or hook suite. Each change is bound to an
 // actual single-parent Git snapshot, not mutable worktree content or a flag.
-export const MAINTENANCE_BASE = '6de52b694b1247661fba302bf504eeb4a2a5c688';
+const MAINTENANCE_BASE = '6de52b694b1247661fba302bf504eeb4a2a5c688';
 export const MAINTENANCE_FILES = Object.freeze([
   'tools/migration/evidence-io.mjs',
   'tools/migration/history-records.mjs',

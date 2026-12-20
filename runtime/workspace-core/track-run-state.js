@@ -1,6 +1,6 @@
 import { fromJSON, get, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { activeApplicationRun, currentRunJobIds, validateApplicationRuns } from '../contracts/workspace/application-runs.js';
-export const trackRunKey = (trackId, stage) => `${trackId}:${stage}`;
+const trackRunKey = (trackId, stage) => `${trackId}:${stage}`;
 export const trackApplicationId = (slot) => `run-${(string(get(slot, 'id'))).slice('track-run-'.length)}`;
 export function trackRun(state, trackId, stage) {
     const raw = get(object(get(state, 'runs'), 'job track runs'), trackRunKey(trackId, stage));

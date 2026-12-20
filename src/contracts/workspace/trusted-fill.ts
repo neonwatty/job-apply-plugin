@@ -5,7 +5,7 @@ import { copy, fromJSON, get, int, integer, object, same, set, string, text, Job
 import type { Document, Value } from './values.js';
 
 export const trustedFillPolicyRevision = 1n;
-export const trustedFillOperations = new Set([
+const trustedFillOperations = new Set([
   'fill_text', 'select_option', 'toggle_non_consent', 'upload_approved_resume',
 ]);
 const fingerprints = ['urlFingerprint', 'observedQuestionFingerprint', 'observedControlFingerprint', 'formFingerprint'];
@@ -36,7 +36,7 @@ function fingerprint(value: Value, label: string): string {
   if (!result || !fingerprintPattern.test(result)) throw new JobsError(`${label} must be a sha256 fingerprint`);
   return result;
 }
-export function trustedFillContentRevision(value: Value): string {
+function trustedFillContentRevision(value: Value): string {
   const result = string(value);
   if (!result || !contentRevisionPattern.test(result)) throw new JobsError('resume content revision is unverifiable');
   return result;

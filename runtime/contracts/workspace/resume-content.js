@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { JobsError } from './values.js';
 export const resumeLimit = 10 * 1024 * 1024;
-export const resumeMedia = {
+const resumeMedia = {
     '.pdf': 'application/pdf',
     '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     '.txt': 'text/plain; charset=utf-8',

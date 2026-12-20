@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 
-export interface DigestHandle {
+interface DigestHandle {
   stat(): Promise<{ size: number; isFile(): boolean }>;
   read(buffer: Buffer, offset: number, length: number, position: null): Promise<{ bytesRead: number }>;
   close(): Promise<void>;

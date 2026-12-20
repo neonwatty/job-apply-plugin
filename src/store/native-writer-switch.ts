@@ -8,7 +8,7 @@ import { nativeCloneMarkerName, nativeCloneTrees, nativeFixtureMarkerName, valid
 import { withNativePolicyTree } from './native-policy-tree.js';
 import type { PosixFlockProvider } from './posix-flock.js';
 
-export type NativeWriterSwitchBoundary =
+type NativeWriterSwitchBoundary =
   | 'before-source-rename' | 'after-source-rename' | 'after-candidate-rename'
   | 'before-native-rename' | 'after-native-rename' | 'after-python-rename';
 

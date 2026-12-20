@@ -250,13 +250,6 @@ export async function canonicalStoreCandidateTreeLocked(root, provider, signal =
     await validateCollectionCompatibility(root, entries);
     return storeTreeLocked(root, entries, provider, true, signal, policy);
 }
-/** Computes the clone marker digest while holding the canonical Store lock. */
-export async function canonicalStoreSourceTree(source, provider, signal = AbortSignal.timeout(30_000)) {
-    await privateDirectory(source, 'canonical clone source');
-    return withExclusiveFileLock(join(source, '.store.lock'), async () => canonicalStoreSourceTreeLocked(source, provider, signal), {
-        provider, pathProfile: '3.12', signal,
-    });
-}
 /** Copies an existing canonical Store into a new native-owned migration target. */
 export async function prepareCanonicalStoreClone(source, target, provider, now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')) {
     if (![source, target].every(path => isAbsolute(path) && path === resolve(path)) || source === target

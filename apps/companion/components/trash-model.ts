@@ -27,7 +27,7 @@ function object(value: unknown): value is Record<string, unknown> {
 function count(value: unknown): value is number {
     return Number.isSafeInteger(value) && (value as number) >= 0;
 }
-export function isTrashType(value: unknown): value is TrashType {
+function isTrashType(value: unknown): value is TrashType {
     return value === 'job' || value === 'resume' || value === 'answer';
 }
 export function safeCounts(value: unknown): Record<string, number> {

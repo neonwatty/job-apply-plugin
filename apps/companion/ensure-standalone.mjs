@@ -11,7 +11,7 @@ import { ensureWindowsPrivateDirectory, openWindowsStoreFile, withWindowsStore }
 const windows = process.platform === 'win32';
 
 /** Windows: npm is a .cmd shim, so run its JavaScript entry with this Node instead of a shell. */
-export function npmCommand(args, environment = process.env, executable = process.execPath) {
+function npmCommand(args, environment = process.env, executable = process.execPath) {
   if (!windows) return { command: 'npm', args };
   const candidates = [environment.npm_execpath, join(dirname(executable), 'node_modules/npm/bin/npm-cli.js')];
   const cli = candidates.find(path => path && /npm-cli\.js$/i.test(path) && existsSync(path));

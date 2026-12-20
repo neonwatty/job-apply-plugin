@@ -11,7 +11,7 @@ export function exact(record, fields, message) {
     if (record.size !== fields.length || keys(record).some(key => !fields.includes(key)))
         throw new JobsError(message);
 }
-export function validateExtractionRequest(key, value) {
+function validateExtractionRequest(key, value) {
     const record = object(value, 'resume extraction request');
     const base = ['requestId', 'resumeId', 'resumeContentRevision', 'revision', 'status', 'createdAt', 'updatedAt', 'closedAt', 'proposalId', 'failureReason', 'supersedesRequestId'];
     const scoped = get(record, 'scope') !== null;

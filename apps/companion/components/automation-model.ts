@@ -1,7 +1,7 @@
 import { object } from './contracts';
 
-export type PasswordStrategy = 'unique_per_realm' | 'shared' | 'custom' | 'ask_each_time';
-export type AutomationSettings = {
+type PasswordStrategy = 'unique_per_realm' | 'shared' | 'custom' | 'ask_each_time';
+type AutomationSettings = {
   enabled: boolean; automaticAccountCreation: boolean; signupEmailConfigured: boolean;
   passwordStrategy: PasswordStrategy; revision: number;
 };

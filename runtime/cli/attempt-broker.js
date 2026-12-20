@@ -264,7 +264,7 @@ export async function runAttemptBroker(root, service, provider, options = {}, ap
         }
     }
 }
-export function spawnAttemptBroker(root, executable) {
+function spawnAttemptBroker(root, executable) {
     const child = spawn(process.execPath, [executable, '--broker', '--root', root], { detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', () => { });
     child.unref();

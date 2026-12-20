@@ -3,10 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { chmod, lstat, mkdir, readFile, readdir, readlink, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export const fixed = ['.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json',
+const fixed = ['.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json',
   '.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'package.json',
   'skills/answer-memory/SKILL.md', 'skills/job-apply/SKILL.md'];
-export const trees = ['skills', 'runtime', 'qa/fixtures', 'qa/scenarios', 'workspace',
+const trees = ['skills', 'runtime', 'qa/fixtures', 'qa/scenarios', 'workspace',
   'apps/companion', 'native'];
 const files = [...fixed, 'runtime/nested/codec.js', 'qa/fixtures/example/fixture.json',
   'qa/scenarios/example/profile.json', 'workspace/app.js',

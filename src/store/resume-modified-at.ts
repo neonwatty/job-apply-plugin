@@ -1,5 +1,5 @@
 /** Error categories used by Python's float timestamp conversion. */
-export class ResumeTimestampError extends Error {
+class ResumeTimestampError extends Error {
   constructor(name: "ValueError" | "OverflowError" | "OSError", message: string) {
     super(message);
     this.name = name;

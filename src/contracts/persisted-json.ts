@@ -5,7 +5,7 @@ import type { PersistenceOptions } from "./persisted-json-core.js";
 
 export type PersistedJsonOptions = PersistenceOptions;
 
-export class PersistedJsonError extends Error {
+class PersistedJsonError extends Error {
   constructor(name: "ValueError" | "UnicodeEncodeError", message: string) {
     super(message);
     this.name = name;

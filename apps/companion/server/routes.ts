@@ -1,5 +1,5 @@
 // Explicit Companion API allowlist; no caller-selected upstream destinations.
-export const apiRoutes = [
+const apiRoutes = [
   ["GET","/api/claims"],
   ["POST","/api/claims/select"],
   ["POST","/api/claims/confirm-input"],

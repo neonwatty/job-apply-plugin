@@ -3,7 +3,7 @@ import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
-export { setup, read, write, snapshot, plain } from './workspace_native_claims_support.mjs';
+export { setup, read, snapshot } from './workspace_native_claims_support.mjs';
 let serial = 0;
 const execute = promisify(execFile);
 export async function invoke(fixture, root, args, { python = false, cwd, globals = true, entry } = {}) {

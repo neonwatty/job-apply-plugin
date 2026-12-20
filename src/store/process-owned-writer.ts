@@ -11,7 +11,7 @@ import { openWindowsStoreFile } from './windows-store.js';
 
 export type OwnedWriterMode = 'python' | 'native';
 
-export interface OwnedWriterSpec {
+interface OwnedWriterSpec {
   command: string;
   argv: readonly string[];
   cwd: string;

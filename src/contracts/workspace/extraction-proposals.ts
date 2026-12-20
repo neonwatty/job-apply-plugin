@@ -60,7 +60,7 @@ function validateBaseline(path: string, value: Value): void {
     } else if (has(ancestor,'empty')) invalid();
   }
 }
-export function validateExtractionProposal(key: string, value: Value): Document {
+function validateExtractionProposal(key: string, value: Value): Document {
   const record = object(value,'resume proposal');
   const allowed = ['id','resumeId','resumeRevision','resumeDigest','resumeContentRevision','profileRevision','resultProfileRevision','candidate','baselines','autoFilledPaths','pendingPaths','decisions','status','revision','createdAt','updatedAt','supersededBy'];
   if (keys(record).some(key => !allowed.includes(key)) || string(get(record,'id')) !== key) throw new JobsError('resume proposal record is invalid');

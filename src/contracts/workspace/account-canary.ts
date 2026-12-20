@@ -57,7 +57,7 @@ function scalar(binding: Document, key: string): string {
   return JSON.stringify(string(value));
 }
 
-export function validateOracleCanaryFinalScope(value: Value): Document {
+function validateOracleCanaryFinalScope(value: Value): Document {
   const scope = object(value, 'Oracle canary final scope');
   exact(scope, bindingFields.filter(field => field !== 'claimId'), 'claim-independent final scope is invalid');
   const execution = copy(scope);

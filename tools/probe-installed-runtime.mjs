@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 
-export const MINIMUM_NODE_MAJOR = 22;
+const MINIMUM_NODE_MAJOR = 22;
 export const PROBE_TIMEOUT_MS = 2_000;
 const OUTPUT_LIMIT_BYTES = 256;
 const PLATFORMS = new Set(["linux", "darwin", "win32"]);

@@ -3,10 +3,10 @@ import { coverLetterId, validateCoverLetterReference } from './cover-letters.js'
 export const trackSources = ['linkedin', 'hn', 'x'];
 export const trackSearchFields = ['targetTitles', 'sources', 'location', 'remotePreference', 'employmentType',
     'compensation', 'excludePatterns', 'defaultTimeRange'];
-export const trackFields = ['name', 'enabled', 'resumeId', 'search', 'searchSchedule', 'preparationSchedule'];
+const trackFields = ['name', 'enabled', 'resumeId', 'search', 'searchSchedule', 'preparationSchedule'];
 export const trackInputFields = [...trackFields, 'coverLetterId'];
-export const trackSettingsFields = ['revision', 'timeZone', 'requireApproval', 'scheduleId'];
-export const matchReasons = ['title', 'location', 'workplace', 'employment_type', 'compensation', 'criteria_changed'];
+const trackSettingsFields = ['revision', 'timeZone', 'requireApproval', 'scheduleId'];
+const matchReasons = ['title', 'location', 'workplace', 'employment_type', 'compensation', 'criteria_changed'];
 export const trackStages = ['search', 'preparation'];
 export function trackId(value) {
     const id = string(value);
@@ -32,7 +32,7 @@ function boundedText(value, label, max = 200) {
         throw new JobsError(`invalid ${label}`);
     return result;
 }
-export function trackTimeZone(value) {
+function trackTimeZone(value) {
     const timezone = boundedText(value, 'job tracks time zone', 100);
     try {
         return new Intl.DateTimeFormat('en-US', { timeZone: timezone }).resolvedOptions().timeZone;
@@ -135,7 +135,7 @@ export function trackState(metadata) {
 export const emptyTrackState = () => object(fromJSON({
     settings: { revision: 0, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, requireApproval: true, scheduleId: null }, tracks: {}, runs: {},
 }), 'job tracks');
-export function validateTrackRun(value) {
+function validateTrackRun(value) {
     const run = trackObject(value, ['id', 'trackId', 'stage', 'day', 'startedAt', 'expiresAt', 'status',
         'trackRevision', 'settingsRevision', 'searchDigest', 'jobId', 'jobRevision', 'binding', 'summary'], 'job track run');
     trackId(get(run, 'trackId'));

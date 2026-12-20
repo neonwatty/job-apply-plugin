@@ -7,7 +7,7 @@ import { currentRequirementBindings } from './requirements.mjs';
 // Keep this order aligned with SCENARIOS in check.mjs and requirements.mjs.
 export const SCENARIOS = ['valid', 'invalid', 'missing', 'noop', 'privacy',
   'conflict', 'concurrency', 'interruption', 'recovery', 'platform'];
-export const STATUSES = ['required-planned', 'reviewed-inapplicable', 'unassessed'];
+const STATUSES = ['required-planned', 'reviewed-inapplicable', 'unassessed'];
 const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
 const emptyCounts = () => Object.fromEntries(STATUSES.map((status) => [status, 0]));
 

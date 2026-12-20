@@ -32,7 +32,7 @@ export function scopeFingerprint(value: Value): string {
   try { return serialize(value); }
   catch { throw new AnswerMatchError('scope is invalid'); }
 }
-export function rawTokens(question: string): string[] {
+function rawTokens(question: string): string[] {
   const normalized = casefold(normalizeMatcherText(requireText(text(question),'question')));
   return matcherTokens(normalized);
 }

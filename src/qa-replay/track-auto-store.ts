@@ -37,7 +37,7 @@ export class TrackManualConflict extends ReplayError {
   }
 }
 
-export function requiresFreshConsent(jobId: string) {
+function requiresFreshConsent(jobId: string) {
   return jobId === 'sample-forward-deployed-engineer';
 }
 

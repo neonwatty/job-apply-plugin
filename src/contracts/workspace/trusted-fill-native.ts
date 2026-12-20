@@ -25,7 +25,7 @@ function fingerprint(value: Value, label: string): string {
   return result;
 }
 
-export function trustedFillNativeOperationFingerprint(value: Value): string {
+function trustedFillNativeOperationFingerprint(value: Value): string {
   const packet = object(value, 'trusted fill native packet');
   const fields = ['jobId', 'approvalRevision', 'consumedApprovalRevision', 'observedQuestionFingerprint',
     'observedControlFingerprint', 'formFingerprint'];
@@ -51,7 +51,7 @@ export function trustedFillNativePacket(evaluation: Document, decision: Document
   return validateTrustedFillNativePacket(packet);
 }
 
-export function validateTrustedFillNativePacket(value: Value): Document {
+function validateTrustedFillNativePacket(value: Value): Document {
   const packet = object(value, 'trusted fill native packet');
   exact(packet, packetFields, 'trusted fill native packet is invalid');
   if (int(get(packet, 'schemaVersion')) !== 1n || !string(get(packet, 'jobId'))) throw new JobsError('trusted fill native packet is invalid');

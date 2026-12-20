@@ -13,8 +13,8 @@ export const ingestFields = new Set([
   "url", "source", "sourceId", "role", "company", "location", "workplaceType",
   "employmentType", "compensation", "description", "ats", "priority", "notes", "lastCheckedAt",
 ]);
-export const patchFields = new Set([...ingestFields, "resumeId", "provenance"]);
-export const createFields = new Set([...patchFields, "id", "status", "closedOutcome"]);
+const patchFields = new Set([...ingestFields, "resumeId", "provenance"]);
+const createFields = new Set([...patchFields, "id", "status", "closedOutcome"]);
 const recordFields = new Set([...createFields, "normalizedUrl", "legacySources", "revision",
   "createdAt", "updatedAt", "deletedAt", "inputSelection", "track", "trackPreparation"]);
 export const statuses = new Set(["saved", "needs_info", "ready", "in_progress", "awaiting_review", "applied", "closed"]);

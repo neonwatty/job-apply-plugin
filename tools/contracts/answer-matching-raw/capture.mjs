@@ -84,7 +84,7 @@ export function compareReference(actual, golden) {
   return { profileKnown, applicationMismatches, interpreterDifferences, expectedProfileMismatches };
 }
 
-export async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   try {
     if (![2, 4].includes(argv.length) || argv[0] !== '--output'
       || !isAbsolute(argv[1]) || (argv.length === 4 && argv[2] !== '--python')) fail();

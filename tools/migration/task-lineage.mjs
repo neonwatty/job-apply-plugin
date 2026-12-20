@@ -28,7 +28,7 @@ export function assignmentsFrom(value) {
   for (const id of result.keys()) visit(id);
   return result;
 }
-export function ancestors(dag, id, result = new Set()) {
+function ancestors(dag, id, result = new Set()) {
   for (const dep of dag.get(id)?.dependencies ?? []) if (!result.has(dep)) { result.add(dep); ancestors(dag, dep, result); }
   return result;
 }

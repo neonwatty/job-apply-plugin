@@ -475,10 +475,8 @@ export {
   validateCheckpointKind,
   validateRecorderOptions,
   validateSafetyRevision,
-  waitForDevToolsActivePort,
   waitForExit,
   waitForFile,
-  waitForInitialPageTarget,
   withTimeout,
   writeFile,
 };

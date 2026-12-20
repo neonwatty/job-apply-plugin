@@ -11,7 +11,7 @@ export type AgentModelPreferences = {
   claudeCodeApplication: string;
 };
 
-export const defaultAgentModelPreferences: AgentModelPreferences = {
+const defaultAgentModelPreferences: AgentModelPreferences = {
   codexSearch: '', codexApplication: '', codexSearchEffort: '', codexApplicationEffort: '',
   claudeCodeSearch: '', claudeCodeApplication: ''
 };

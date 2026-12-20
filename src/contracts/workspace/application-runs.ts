@@ -9,7 +9,7 @@ const id = (value: Value, label: string): string => {
   return result;
 };
 
-export function validateRunSelection(value: Value): Document {
+function validateRunSelection(value: Value): Document {
   const selection = object(value, 'application run selection');
   exact(selection, ['resumeId', 'contentRevision', 'factRevision', 'confirmedAt'], 'application run selection is invalid');
   id(get(selection, 'resumeId'), 'application run resume id');
@@ -34,7 +34,7 @@ function validateQueueVersion(value: Value, previous: bigint): bigint {
   return revision;
 }
 
-export function validateApplicationRun(key: string, value: Value): Document {
+function validateApplicationRun(key: string, value: Value): Document {
   const run = object(value, 'application run');
   exact(run, ['runId', 'status', 'revision', 'selection', 'queueVersions', 'createdAt', 'updatedAt', 'completedAt'],
     'application run is invalid');

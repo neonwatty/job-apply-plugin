@@ -7,7 +7,6 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const supportedPythonAliases = ["python3.12", "python3.13", "python3.14"];
 export const supportedPythonProfiles = [
   { alias: "python3.12", version: "3.12.13" },
   { alias: "python3.13", version: "3.13.13" },

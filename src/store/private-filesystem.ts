@@ -11,18 +11,17 @@ import { encodePersistedUtf8 } from "../contracts/persisted-json.js";
 import { pythonFilesystemError, withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 import { checkWindowsStoreWrite, ensureWindowsPrivateDirectory, openWindowsStoreFile, requireWindowsPrivate } from "./windows-store.js";
 
-export interface DirectoryHandle {
+interface DirectoryHandle {
   sync(): Promise<void>;
   close(): Promise<void>;
 }
-export interface TemporaryFileFor<T> extends DirectoryHandle {
+interface TemporaryFileFor<T> extends DirectoryHandle {
   path: string;
   write(text: T): Promise<void>;
   flush(): Promise<void>;
 }
-export interface DirectoryOptions { mode: number; parents: boolean; existOk: boolean }
-export interface TemporaryOptions { directory: string; prefix: string; suffix: string }
-export type TemporaryTextFile = TemporaryFileFor<string>;
+interface DirectoryOptions { mode: number; parents: boolean; existOk: boolean }
+interface TemporaryOptions { directory: string; prefix: string; suffix: string }
 export interface AtomicWriteIOFor<T> {
   mkdir(path: string, options: DirectoryOptions): Promise<void>;
   chmod(path: string, mode: number): Promise<void>;

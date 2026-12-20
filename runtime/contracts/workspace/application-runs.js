@@ -7,7 +7,7 @@ const id = (value, label) => {
         throw new JobsError(`${label} is invalid`);
     return result;
 };
-export function validateRunSelection(value) {
+function validateRunSelection(value) {
     const selection = object(value, 'application run selection');
     exact(selection, ['resumeId', 'contentRevision', 'factRevision', 'confirmedAt'], 'application run selection is invalid');
     id(get(selection, 'resumeId'), 'application run resume id');
@@ -31,7 +31,7 @@ function validateQueueVersion(value, previous) {
         throw new JobsError('application run queue contains duplicate jobs');
     return revision;
 }
-export function validateApplicationRun(key, value) {
+function validateApplicationRun(key, value) {
     const run = object(value, 'application run');
     exact(run, ['runId', 'status', 'revision', 'selection', 'queueVersions', 'createdAt', 'updatedAt', 'completedAt'], 'application run is invalid');
     if (id(get(run, 'runId'), 'application run id') !== key)

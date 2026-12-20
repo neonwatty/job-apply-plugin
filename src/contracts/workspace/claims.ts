@@ -20,7 +20,7 @@ export function validateCoordinator(value: Value): Document {
   if (get(document, 'claim') !== null) validateClaim(get(document, 'claim'));
   return document;
 }
-export function validateClaim(value: Value): Document {
+function validateClaim(value: Value): Document {
   if (!(value instanceof PythonObject)) throw new JobsError('coordinator claim must be a JSON object');
   const claim = value;
   const required = ['claimId', 'jobId', 'ownerLabel', 'tokenHash', 'acquiredAt', 'heartbeatAt', 'expiresAt'];

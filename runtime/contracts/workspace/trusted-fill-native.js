@@ -22,7 +22,7 @@ function fingerprint(value, label) {
         throw new JobsError(`${label} must be a sha256 fingerprint`);
     return result;
 }
-export function trustedFillNativeOperationFingerprint(value) {
+function trustedFillNativeOperationFingerprint(value) {
     const packet = object(value, 'trusted fill native packet');
     const fields = ['jobId', 'approvalRevision', 'consumedApprovalRevision', 'observedQuestionFingerprint',
         'observedControlFingerprint', 'formFingerprint'];
@@ -46,7 +46,7 @@ export function trustedFillNativePacket(evaluation, decision) {
     set(packet, 'operationFingerprint', text(trustedFillNativeOperationFingerprint(packet)));
     return validateTrustedFillNativePacket(packet);
 }
-export function validateTrustedFillNativePacket(value) {
+function validateTrustedFillNativePacket(value) {
     const packet = object(value, 'trusted fill native packet');
     exact(packet, packetFields, 'trusted fill native packet is invalid');
     if (int(get(packet, 'schemaVersion')) !== 1n || !string(get(packet, 'jobId')))

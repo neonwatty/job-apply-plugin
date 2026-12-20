@@ -1,5 +1,5 @@
 import { resumeModifiedAt } from "./resume-modified-at.js";
-export class ObservationKeyError extends Error {
+class ObservationKeyError extends Error {
     constructor(key) {
         super(key);
         this.name = "KeyError";

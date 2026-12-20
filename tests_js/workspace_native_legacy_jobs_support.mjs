@@ -7,7 +7,7 @@ import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 import { LegacyJobsService } from '../runtime/workspace-core/legacy-jobs.js';
 import { discoverLegacyJobs } from '../runtime/store/legacy-job-discovery.js';
 import { serialize } from '../runtime/contracts/workspace/values.js';
-export const now='2026-09-10T12:00:00Z';
+const now='2026-09-10T12:00:00Z';
 export const reportRoot='.claude-job-searches';
 export const report=`# Synthetic search
 ### 1. Engineer — Fixture Corp (Score: 90)

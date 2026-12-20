@@ -3,7 +3,7 @@ import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 
-export const segment = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
+const segment = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
 export function topKey(path: string): string {
   if (!path.startsWith('/') || path.slice(1).includes('/')) throw new JobsError('atomic profile paths must identify one top-level fact');
   if (path.length === 1 || /~(?![01])/.test(path)) throw new JobsError('atomic profile path is invalid');
