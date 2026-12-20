@@ -1,4 +1,4 @@
-import { automationTransaction as runAutomationTransaction } from './native-automation.js';
+import { createAutomationRepository } from './native-automation.js';
 import { accountOperation, emptyAccountOperationJournal, validateAccountOperationJournal } from '../contracts/workspace/account-operation.js';
 import type { AccountOperationTransaction } from '../workspace-core/account-operation.js';
 import type { AutomationTransaction } from '../workspace-core/automation.js';
@@ -398,10 +398,11 @@ export class NativeJobsRepository implements JobsRepository, ResumeLifecycleRepo
   }
 
   async automationTransaction<T>(operation: (tx: AutomationTransaction) => Promise<T>): Promise<T> {
-    return this.transaction(async () => runAutomationTransaction({
+    const repository = createAutomationRepository(locked => this.transaction(async () => locked({
       read: name => name === 'automation-settings' || name === 'account-operation-journal' ? this.journal(name) : this.document(name),
       write: (name, document) => this.write(join(this.root, `${name}.json`), document, options),
-    }, operation));
+    })));
+    return repository.automationTransaction(operation);
   }
 
   async applicationAuthorityTransaction<T>(operation: (tx: ApplicationAuthorityTransaction) => Promise<T>): Promise<T> {
@@ -490,4 +491,3 @@ export class NativeJobsRepository implements JobsRepository, ResumeLifecycleRepo
     return this.transaction(() => nativeResumeSummaries(() => this.document('resumes')));
   }
 }
-export { serialize };

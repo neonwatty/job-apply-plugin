@@ -129,3 +129,33 @@ test("repository runtime is current and remains an inert shadow sentinel", async
   assert.deepEqual(migrationAuthority, { schemaVersion: 1, mode: "shadow-only", canonicalWriter: "python" });
   assert.equal(Object.isFrozen(migrationAuthority), true);
 });
+
+test("independently loaded library modules expose only their reviewed entry points", async () => {
+  // Knip follows imports from library entries but cannot infer their external consumers.
+  const contracts = [
+    [await import("../runtime/contracts/raw-json/parser.js"), ["parsePythonJson", "PythonJsonError"]],
+    [await import("../runtime/store/atomic-write-json.js"), ["atomicWriteJson", "atomicWriteJsonFor"]],
+    [await import("../runtime/store/jsonl-history.js"), [
+      "appendHistoryEvent", "appendHistoryEventFor", "repairPendingHistoryTail",
+    ]],
+    [await import("../runtime/store/point-persistence.js"), [
+      "appendPointHistoryEvent", "atomicWritePointJson", "createNativePointAtomicWriteIO",
+      "describePointException", "encodePersistedPointUtf8", "encodePointJsonlJson",
+      "iterPersistedPointJson", "pointExceptionFacts",
+    ]],
+    [await import("../runtime/store/validation.js"), ["StoreValidationError", "requireObject", "validateVersion"]],
+    [await import("../runtime/workspace-core/email-only-account.js"), [
+      "EmailOnlyAccountService", "LiveEmailOnlyAccountService",
+    ]],
+    [await import("../runtime/native/macos/canary-authority.js"), [
+      "DurableT007ApprovalLedger", "OneAttemptCanaryAuthority",
+    ]],
+    [await import("../runtime/native/macos/oracle-canary-session.js"), ["createPrivateOracleCanarySession"]],
+    [await import("../apps/companion/supervise.mjs"), [
+      "acquireAttemptExclusion", "activateStoreForCli", "assertNoLiveDetachedAttempt",
+      "parseSupervisorOptions", "prepareNativeDefault", "resolveSupervisorRoot",
+      "runSupervisor", "superviseMain", "validateSupervisorRoot",
+    ]],
+  ];
+  for (const [api, names] of contracts) assert.deepEqual(Object.keys(api).sort(), names.sort());
+});

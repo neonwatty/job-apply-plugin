@@ -1,3 +1,4 @@
+import { PythonPointJsonCircularError } from "./errors.js";
 import { PythonText } from "../python-text.js";
 import { PythonObject } from "../python-object.js";
 import { floatScope } from "./float-scope.js";
@@ -11,9 +12,6 @@ function compareKeys(a, b) {
             return left[index] < right[index] ? -1 : 1;
     }
     return left.length < right.length ? -1 : left.length > right.length ? 1 : 0;
-}
-export class PythonPointJsonCircularError extends Error {
-    constructor() { super("Circular reference detected"); this.name = "ValueError"; }
 }
 export function serializePythonPointScope(value) {
     return serializeJsonGraph(value, current => {

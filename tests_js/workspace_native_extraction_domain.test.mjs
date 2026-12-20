@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ExtractionService, staleOpenRequests } from '../runtime/workspace-core/extraction.js';
+import { ExtractionService } from '../runtime/workspace-core/extraction.js';
+import { closeRequestsForResumes } from '../runtime/store/native-extraction-journal.js';
 import { parse, serialize, fromJSON, get, set, object, text, integer } from '../runtime/contracts/workspace/values.js';
 import { validateExtractionRequests } from '../runtime/contracts/workspace/extraction-requests.js';
 import { validatedCandidate, validateExtractions } from '../runtime/contracts/workspace/extraction-proposals.js';
@@ -42,7 +43,12 @@ test('cancel, fail, retry ordering and replacement closure',async()=>{
   const retry=json(await f.service.retryRequest(request.requestId,2n,1n));
   assert.equal(retry.supersedesRequestId,request.requestId);
   assert.deepEqual((await f.service.listRequests()).map(v=>json(v).requestId),[request.requestId,retry.requestId]);
-  assert.equal(staleOpenRequests(f.state().requests,'r',now),true);
+  const state = f.state();
+  assert.equal(closeRequestsForResumes(state.requests, state.resumes), null);
+  set(f.resume(), 'contentRevision', text(`content_${'b'.repeat(32)}`));
+  const closed = closeRequestsForResumes(state.requests, state.resumes);
+  assert.notEqual(closed, null);
+  state.requests = closed;
   assert.equal(json(await f.service.getRequest(retry.requestId)).status,'stale');
   const third=json(await f.service.retryRequest(retry.requestId,2n,1n));
   await f.service.cancelRequest(third.requestId,1n);

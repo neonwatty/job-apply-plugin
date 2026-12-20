@@ -736,7 +736,7 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { initializeJobsFixture } from './runtime/store/native-jobs.js';
-import { stopOwnedTrackFixture } from './runtime/qa-replay/track-auto-lifetime.js';
+import { stopOwnedTrackFixture } from './tests_js/track_fixture_cleanup.mjs';
 import { nativeFixture } from './tests_js/exclusive_file_lock_support.mjs';
 import { spawnOwnedCompanion } from './tests_js/workspace_next_process_support.mjs';
 

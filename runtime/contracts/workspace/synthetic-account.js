@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
+import { fingerprint, operationFingerprint } from './account-fingerprint.js';
 import { exact } from './automation.js';
-import { fromJSON, get, int, object, string, JobsError } from './values.js';
+import { get, int, object, string, JobsError } from './values.js';
 const fingerprintPattern = /^sha256:[0-9a-f]{64}$/;
 const realmPattern = /^[0-9a-f]{64}$/;
 const requestFields = [
@@ -17,14 +17,6 @@ export const terminalAccountLifecycles = new Set([
     'verification_required', 'reset_required', 'failed_definitive', 'ambiguous',
 ]);
 const resultLifecycles = new Set(['active', ...terminalAccountLifecycles]);
-export function fingerprint(value) {
-    return `sha256:${createHash('sha256').update(value).digest('hex')}`;
-}
-export function operationFingerprint(target, realm, control) {
-    const url = new URL(target);
-    const canonical = `${url.protocol}//${url.host}${url.pathname}`;
-    return fingerprint(`protected-account:v1:${canonical}:${realm}:${control}`);
-}
 export function validateSyntheticAccountRequest(value) {
     const request = object(value, 'account execution request');
     exact(request, requestFields, 'account execution request contains unsupported fields');
@@ -79,12 +71,4 @@ export function validateSyntheticAccountResult(value) {
         || get(result, 'secureControlCleared') !== true)
         throw new JobsError('synthetic account executor violated the reviewed effect contract');
     return result;
-}
-export function syntheticProofs(target) {
-    return fromJSON({
-        syntheticTargetFingerprint: fingerprint(target),
-        observedFormFingerprint: fingerprint('account-form:v2'),
-        observedControlFingerprint: fingerprint('account-controls:v2'),
-        secureControlFingerprint: fingerprint('native-secure-control:v1'),
-    });
 }

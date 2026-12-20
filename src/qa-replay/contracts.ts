@@ -14,6 +14,7 @@ export const scenarios = new Set(['ashby-complete-profile', 'complete-profile', 
 export const platforms: Record<string, string> = { ashby: 'Ashby', greenhouse: 'Greenhouse', lever: 'Lever',
   'linkedin-easy-apply': 'LinkedIn Easy Apply' };
 export const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const trackOwnerStop = '.track-fixture-owner-stopping';
 export const runIdentifier = /^qa-run-20[0-9]{6}-[a-f0-9]{8}$/;
 export const token = /^[a-f0-9]{64}$/;
 

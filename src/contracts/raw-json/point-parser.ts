@@ -1,3 +1,4 @@
+import { PythonPointJsonDecodeError, PythonPointJsonValueError } from "./errors.js";
 import { PythonText } from "../python-text.js";
 import { PythonObject } from "../python-object.js";
 import { decodePythonJsonBytes } from "../python-json-bytes.js";
@@ -5,26 +6,6 @@ import { NumericAtomError, parseNumericAtom } from "./numeric-atom.js";
 import { parsePointDocument } from "./point-parser-core.js";
 import { pointContents, PointSyntaxError } from "./point-text-codec.js";
 import type { PythonPointJson, PythonPointJsonOptions } from "./point-value.js";
-
-export class PythonPointJsonDecodeError extends Error {
-  readonly lineno: number;
-  readonly colno: number;
-  constructor(readonly msg: string, readonly doc: PythonText, readonly pos: number) {
-    let line = 1, lastLine = -1;
-    for (let index = 0; index < pos; index++) {
-      if (pointContents(doc)[index] === 10) { line++; lastLine = index; }
-    }
-    const column = pos - lastLine;
-    super(`${msg}: line ${line} column ${column} (char ${pos})`);
-    this.name = "JSONDecodeError";
-    this.lineno = line;
-    this.colno = column;
-  }
-}
-
-export class PythonPointJsonValueError extends Error {
-  constructor(message: string) { super(message); this.name = "ValueError"; }
-}
 
 function validateOptions(options: PythonPointJsonOptions): void {
   if (options === null || typeof options !== "object") throw new TypeError("Expected point JSON options");

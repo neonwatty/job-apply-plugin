@@ -5,7 +5,7 @@ import { parsePythonJson } from '../contracts/raw-json/parser.js';
 import { serializePythonScope } from '../contracts/raw-json/serializer.js';
 import { iterPersistedJson } from '../contracts/persisted-json.js';
 export const RULE_FIELDS = ['applicationRef', 'origin', 'urlFingerprint', 'ats', 'jobFingerprint', 'formRevision', 'finalControlRevision'];
-export const SENSITIVE_FIELDS = ['answerRef', 'questionRevision', 'answerRevision'];
+const SENSITIVE_FIELDS = ['answerRef', 'questionRevision', 'answerRevision'];
 export const MAX_DURATION = 14400000;
 export const LEASE_DURATION = 300000;
 export const OUTCOMES = ['confirmed_submitted', 'uncertain', 'blocked'];
@@ -102,7 +102,7 @@ export function parseTime(value) {
         - BigInt(zone[2] === '-' ? -offsetMicros : offsetMicros);
     return Number(total) / 1000000 * 1000;
 }
-export function origin(value) {
+function origin(value) {
     check(typeof value === 'string', 'origin is invalid');
     // Preserve the exact spelling, as Python urlsplit does; canonicalizing it would broaden scope.
     const parsed = value.replace(/^[\x00-\x20]+/, '').replace(/[\t\r\n]/g, '');
@@ -166,7 +166,7 @@ export function parsePolicyJson(text) {
     }
     return convert(parsePythonJson(text, serialization));
 }
-export const pythonValue = (value) => parsePythonJson(JSON.stringify(value), serialization);
+const pythonValue = (value) => parsePythonJson(JSON.stringify(value), serialization);
 export const canonical = (value) => serializePythonScope(pythonValue(value));
 const ascii = (text) => text.replace(/[\u007f-\uffff]/g, unit => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`);
 export function serializeDocument(value) {

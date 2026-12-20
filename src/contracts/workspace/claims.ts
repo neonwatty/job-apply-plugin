@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { claimTokenHash } from './claim-token.js';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PythonObject } from '../python-object.js';
 import { PythonText } from '../python-text.js';
 import { safeAnswerSessionId } from './answer-session-validation.js';
@@ -38,10 +39,6 @@ export function publicClaim(value: Value, now: string): Value {
   const result = copy(object(value, 'coordinator claim'));
   result.delete(text('tokenHash'));
   return set(result, 'expired', claimExpired(object(value, 'coordinator claim'), now));
-}
-export function claimTokenHash(token: Value): string {
-  if (!(token instanceof PythonText) || !token.length) throw new JobsError('claim token is required');
-  return createHash('sha256').update(token.encodeUtf8()).digest('hex');
 }
 export function makeClaim(jobId: string, ownerLabel: Value, now: string): {claim: Document; token: string} {
   safeAnswerSessionId(text(jobId));

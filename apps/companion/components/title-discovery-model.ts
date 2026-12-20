@@ -1,7 +1,7 @@
-export type DiscoveryStatus = 'observed' | 'logged_out' | 'blocked' | 'unavailable' | 'empty';
-export type DiscoveryCategory = 'core' | 'adjacent' | 'stretch';
-export type DiscoveryEvidence = { source: string; url: string; observedTitle: string; company?: string };
-export type DiscoverySuggestion = { title: string; category: DiscoveryCategory; rationale: string; evidence: DiscoveryEvidence[] };
+type DiscoveryStatus = 'observed' | 'logged_out' | 'blocked' | 'unavailable' | 'empty';
+type DiscoveryCategory = 'core' | 'adjacent' | 'stretch';
+type DiscoveryEvidence = { source: string; url: string; observedTitle: string; company?: string };
+type DiscoverySuggestion = { title: string; category: DiscoveryCategory; rationale: string; evidence: DiscoveryEvidence[] };
 export type TitleDiscoveryPacket = {
   version: 1;
   source: { status: DiscoveryStatus; detail: string };

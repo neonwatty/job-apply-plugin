@@ -17,7 +17,7 @@ export function validateCoverLetterName(value) {
         throw new JobsError('cover letter name must contain 1 to 80 characters');
     return name;
 }
-export function validateCoverLetterText(value) {
+function validateCoverLetterText(value) {
     const body = string(value);
     if (!body?.trim() || body.length > coverLetterMaxLength || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(body))
         throw new JobsError('cover letter must contain 1 to 20,000 plain-text characters');

@@ -8,7 +8,7 @@ import { AccountsService } from '../runtime/workspace-core/accounts.js';
 import { AutomationService } from '../runtime/workspace-core/automation.js';
 import { LiveEmailOnlyAccountService } from '../runtime/workspace-core/email-only-account.js';
 import { DurableT007ApprovalLedger, OneAttemptCanaryAuthority } from '../runtime/native/macos/canary-authority.js';
-import { fingerprint } from '../runtime/contracts/workspace/synthetic-account.js';
+import { fingerprint } from '../runtime/contracts/workspace/account-fingerprint.js';
 import { fromJSON, serialize } from '../runtime/contracts/workspace/values.js';
 
 const portal = 'https://tenant.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/job/7/apply/email';

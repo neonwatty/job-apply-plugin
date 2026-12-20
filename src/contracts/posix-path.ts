@@ -1,3 +1,4 @@
+import { PathLoopError, constructPosixPath } from './posix-path-syntax.js';
 import { lstat, readlink, realpath, stat } from "node:fs/promises";
 import { win32 } from "node:path";
 import { filesystemDecode, filesystemEncode } from "./posix-path-bytes.js";
@@ -11,25 +12,10 @@ export interface PosixPathIO {
   cwd(): string;
 }
 
-export class PathLoopError extends Error {
-  constructor() {
-    super("Symlink loop during path resolution");
-    this.name = "RuntimeError";
-  }
-}
-
 export function validatePathProfile(profile: PythonPathProfile): void {
   if (!["3.12", "3.13", "3.14"].includes(profile)) {
     throw new RangeError("Unsupported Python path profile");
   }
-}
-
-/** Python PurePosixPath construction, retaining parent components and // anchor. */
-export function constructPosixPath(base: string, child: string): string {
-  const raw = child.startsWith("/") || !base ? child : `${base}${base.endsWith("/") ? "" : "/"}${child}`;
-  const anchor = raw.startsWith("//") && !raw.startsWith("///") ? "//" : raw.startsWith("/") ? "/" : "";
-  const parts = raw.split("/").filter((part) => part !== "" && part !== ".");
-  return anchor + parts.join("/") || ".";
 }
 
 /** Native Store paths take their lexical rules from the host filesystem. */

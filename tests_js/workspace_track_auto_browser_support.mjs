@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
+import { stopOwnedTrackFixture } from './track_fixture_cleanup.mjs';
 import { initializeJobsFixture } from '../runtime/store/native-jobs.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { portalJournal, standaloneFictionalReview, verifyPortalRun } from './track_auto_portal_support.mjs';

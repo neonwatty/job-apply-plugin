@@ -4,7 +4,10 @@
     ".": {
       "entry": [
         "src/cli/{companion-submission-lab,native-attempt,native-final-action-policy,native-jobs-server,native-jobs,native-live-submission,native-qa-replay,native-store-migration,native-task}.ts!",
-        "src/native/macos/oracle-canary-session.ts!",
+        "src/native/macos/{oracle-canary-session,canary-authority}.ts!",
+        "src/contracts/raw-json/parser.ts!",
+        "src/store/{atomic-write-json,jsonl-history,point-persistence,validation}.ts!",
+        "src/workspace-core/email-only-account.ts!",
         "workspace/{app,lib/helpers-bridge}.js!",
         "qa/renderer/app.js!",
         "site/{automation-preview,plinko,provider-carousel,section-playback,store-preview}.js!",
@@ -20,6 +23,11 @@
       ],
       "project": [
         "src/**/*.ts!",
+        "!src/foundation.ts!",
+        "!src/contracts/{point-filesystem,python-object-legacy,stat-time}.ts!",
+        "!src/package/{artifact-paths,data-copy-io,data-copy,installed-artifacts,posix-timestamps}.ts!",
+        "!src/store/{managed-resume-native,managed-resume-observation,managed-resume-path,private-file-digest,read-file,read-json-object}.ts!",
+        "!src/workspace-ui/lib/automation-request.ts!",
         "workspace/**/*.js!",
         "site/**/*.js!",
         "qa/renderer/**/*.js!",
@@ -59,6 +67,7 @@
       "entry": [
         "command.mjs!",
         "launch.mjs!",
+        "supervise.mjs!",
         "package-standalone.mjs!",
         "{readiness-packet,resume-upload-guard,workday-decline-option}.mjs!",
         "design-preview/{inspect,sidebar-check,start}.mjs"

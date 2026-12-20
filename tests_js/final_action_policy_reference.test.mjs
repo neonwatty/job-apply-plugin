@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { oracle, rule, sensitive, authorization, capability, campaignInput, confirmation, reference } from './final_action_policy_support.mjs';
 
+import { parseCampaign } from '../runtime/final-action-policy/campaign-schema.js';
+
 const model = await import('../runtime/final-action-policy/model.js').catch(() => null);
 const cases = [
   { op: 'rule', value: rule }, { op: 'sensitive', value: sensitive },
@@ -110,7 +112,7 @@ test('every persisted document field is closed and malformed relationships fail 
   const receipt = stored.results.at(-1).ok;
   const applicationEntry = Object.entries(stored.tree.entries).find(([path]) => path.includes('/applications/') && path.endsWith('.json'));
   const application = JSON.parse(applicationEntry[1].bytes);
-  const groups = [['campaign', campaign, campaignModule.parseCampaign], ['application', application, repository.parseApplication], ['receipt', receipt, model.parseReceipt]];
+  const groups = [['campaign', campaign, parseCampaign], ['application', application, repository.parseApplication], ['receipt', receipt, model.parseReceipt]];
   for (const [op, valid, parse] of groups) {
     const values = [valid, { ...valid, schemaVersion: 0 }, { ...valid, schemaVersion: 2 }, { ...valid, raw: 'private-marker' }];
     for (const field of Object.keys(valid)) {
@@ -189,7 +191,6 @@ test('CPython 3.13 and 3.14 provide supplementary profile observations', t => {
 });
 
 test('opaque tokens reject trailing line terminators and enum arrays never coerce into authority', async () => {
-  const { parseCampaign } = await import('../runtime/final-action-policy/campaigns.js');
   const campaign = oracle([{ now, op: 'activate', value: campaignInput }]).results[0].ok;
   for (const suffix of ['\n', '\r', '\u2028', '\u2029']) {
     for (const field of ['applicationRef', 'ats', 'urlFingerprint', 'formRevision']) {

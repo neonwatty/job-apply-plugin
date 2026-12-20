@@ -1,4 +1,4 @@
-import { automationTransaction as runAutomationTransaction } from './native-automation.js';
+import { createAutomationRepository } from './native-automation.js';
 import { accountOperation, emptyAccountOperationJournal, validateAccountOperationJournal } from '../contracts/workspace/account-operation.js';
 import { NativeClaimJournal, claimOperationKinds, validateClaimJournal } from './native-claim-journal.js';
 import { NativeClaimHistory } from './native-claim-history.js';
@@ -365,10 +365,11 @@ export class NativeJobsRepository {
         });
     }
     async automationTransaction(operation) {
-        return this.transaction(async () => runAutomationTransaction({
+        const repository = createAutomationRepository(locked => this.transaction(async () => locked({
             read: name => name === 'automation-settings' || name === 'account-operation-journal' ? this.journal(name) : this.document(name),
             write: (name, document) => this.write(join(this.root, `${name}.json`), document, options),
-        }, operation));
+        })));
+        return repository.automationTransaction(operation);
     }
     async applicationAuthorityTransaction(operation) {
         return this.transaction(() => runApplicationAuthorityTransaction({ root: this.root, document: name => this.document(name),
@@ -447,4 +448,3 @@ export class NativeJobsRepository {
         return this.transaction(() => nativeResumeSummaries(() => this.document('resumes')));
     }
 }
-export { serialize };

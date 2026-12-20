@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 import { parse, serialize, object, get, set, text, copy, has } from '../runtime/contracts/workspace/values.js';
-import { veteranAnswerValues } from '../runtime/contracts/workspace/answers.js';
+// Independent expected labels for the four supported statuses.
+const veteranAnswerValues = {
+  not_a_veteran: 'I am not a veteran',
+  veteran_not_protected: 'I am a veteran, just not a protected veteran',
+  protected_veteran: 'I am a protected veteran',
+  decline_to_identify: 'I do not wish to self-identify',
+};
 
 const source = await readFile(new URL('../apps/companion/components/answer-model.ts', import.meta.url), 'utf8');
 const emitted = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText

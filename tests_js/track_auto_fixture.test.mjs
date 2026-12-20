@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import { companionLab } from '../runtime/qa-replay/companion-lab.js';
-import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
+import { stopOwnedTrackFixture } from './track_fixture_cleanup.mjs';
 import { cleanup, evaluate, prepare as prepareRun, transition } from '../runtime/qa-replay/coordinator.js';
 import { openTrackAutoStore } from '../runtime/qa-replay/track-auto-store.js';
 import { approveSubmissionBatch, executeSubmissionBatch, previewSubmissionBatch } from '../runtime/qa-replay/submission-batch.js';

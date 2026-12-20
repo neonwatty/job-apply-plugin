@@ -24,9 +24,9 @@ export interface Sensitive {
   answerRevision: Fingerprint;
 }
 export interface Authorization extends Rule { resumeRevision: Fingerprint; answerRevisions: Sensitive[] }
-export type CampaignStatus = 'active' | 'revoked' | 'killed' | 'expired';
-export type ApplicationStatus = 'lease_issued' | 'action_claimed' | 'retry_available' | 'confirmed_submitted' | 'uncertain_exhausted' | 'blocked';
-export type Outcome = 'confirmed_submitted' | 'uncertain' | 'blocked';
+type CampaignStatus = 'active' | 'revoked' | 'killed' | 'expired';
+type ApplicationStatus = 'lease_issued' | 'action_claimed' | 'retry_available' | 'confirmed_submitted' | 'uncertain_exhausted' | 'blocked';
+type Outcome = 'confirmed_submitted' | 'uncertain' | 'blocked';
 export interface Campaign {
   schemaVersion: 1;
   campaignId: OpaqueReference<'campaign'>;
@@ -93,7 +93,7 @@ export interface Claim {
   claimProof: string;
 }
 export const RULE_FIELDS = ['applicationRef', 'origin', 'urlFingerprint', 'ats', 'jobFingerprint', 'formRevision', 'finalControlRevision'];
-export const SENSITIVE_FIELDS = ['answerRef', 'questionRevision', 'answerRevision'];
+const SENSITIVE_FIELDS = ['answerRef', 'questionRevision', 'answerRevision'];
 export const MAX_DURATION = 14400000;
 export const LEASE_DURATION = 300000;
 export const OUTCOMES = ['confirmed_submitted', 'uncertain', 'blocked'];
@@ -183,7 +183,7 @@ export function parseTime(value: unknown): number {
     - BigInt(zone[2] === '-' ? -offsetMicros : offsetMicros);
   return Number(total) / 1000000 * 1000;
 }
-export function origin(value: unknown): string {
+function origin(value: unknown): string {
   check(typeof value === 'string', 'origin is invalid');
   // Preserve the exact spelling, as Python urlsplit does; canonicalizing it would broaden scope.
   const parsed = value.replace(/^[\x00-\x20]+/, '').replace(/[\t\r\n]/g, '');
@@ -242,7 +242,7 @@ export function parsePolicyJson(text: string): unknown {
   }
   return convert(parsePythonJson(text, serialization));
 }
-export const pythonValue = (value: unknown): PythonJson => parsePythonJson(JSON.stringify(value), serialization);
+const pythonValue = (value: unknown): PythonJson => parsePythonJson(JSON.stringify(value), serialization);
 export const canonical = (value: unknown): string => serializePythonScope(pythonValue(value));
 const ascii = (text: string): string => text.replace(/[\u007f-\uffff]/g, unit => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`);
 export function serializeDocument(value: unknown): string {

@@ -6,7 +6,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rename, stat, symlink, unlink
 import { tmpdir, userInfo } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { createNativeStoreBootstrap, NativeStoreBootstrap, nativeStorePaths } from '../runtime/store/native-store-bootstrap.js';
+import { createNativeStoreBootstrap, NativeStoreBootstrap } from '../runtime/store/native-store-bootstrap.js';
 import { nativeStoreBootstrapCommands, runNativeStoreBootstrapCommand } from '../runtime/cli/native-store-bootstrap.js';
 import { serialize } from '../runtime/contracts/workspace/values.js';
 
@@ -42,7 +42,7 @@ test('paths projects the exact Python envelope without creating the root', async
     accountOperationJournal: join(root, 'account-operation-journal.json'), trustedFill: join(root, 'trusted-fill.json'),
     autoSubmitPolicy: join(root, 'auto-submit'), legacyProfile: legacy,
   };
-  assert.deepEqual(Object.keys(nativeStorePaths(root, legacy)), keys);
+  assert.deepEqual(Object.keys(new NativeStoreBootstrap(root, legacy).layout), keys);
   const result = plain(await runNativeStoreBootstrapCommand('paths', new NativeStoreBootstrap(root, legacy)));
   assert.deepEqual(result, expected);
   assert.deepEqual(result, pythonCli(root, legacy, 'paths'));

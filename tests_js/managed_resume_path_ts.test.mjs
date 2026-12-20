@@ -6,7 +6,8 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { managedResumePath } from '../runtime/store/managed-resume-path.js';
-import { resolvePosixPath, constructPosixPath, posixParent } from '../runtime/contracts/posix-path.js';
+import { resolvePosixPath, posixParent } from '../runtime/contracts/posix-path.js';
+import { constructPosixPath } from '../runtime/contracts/posix-path-syntax.js';
 import { StoreValidationError } from '../runtime/store/validation.js';
 import { setup, snapshot, records, linkCases, faultCases } from './managed_resume_path_ts_support.mjs';
 

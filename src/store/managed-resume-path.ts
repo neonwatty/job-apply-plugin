@@ -1,4 +1,5 @@
-import { constructPosixPath, posixParent, resolvePosixPath, validatePathProfile } from "../contracts/posix-path.js";
+import { posixParent, resolvePosixPath, validatePathProfile } from "../contracts/posix-path.js";
+import { constructPosixPath } from "../contracts/posix-path-syntax.js";
 import type { PythonPathProfile } from "../contracts/posix-path.js";
 import type { PythonJson } from "../contracts/raw-json/value.js";
 import { StoreValidationError } from "./validation.js";

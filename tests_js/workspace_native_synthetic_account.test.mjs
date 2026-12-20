@@ -6,7 +6,8 @@ import { AccountsService } from '../runtime/workspace-core/accounts.js';
 import { AutomationService } from '../runtime/workspace-core/automation.js';
 import { SyntheticAccountService } from '../runtime/workspace-core/synthetic-account.js';
 import { jobsHttp } from '../runtime/workspace-core/jobs-http.js';
-import { fingerprint, operationFingerprint, syntheticProofs } from '../runtime/contracts/workspace/synthetic-account.js';
+import { fingerprint, operationFingerprint } from '../runtime/contracts/workspace/account-fingerprint.js';
+import { syntheticProofs } from './synthetic_account_fixture.mjs';
 import { fromJSON, serialize } from '../runtime/contracts/workspace/values.js';
 
 const portal = 'https://example.wd1.myworkdayjobs.com/en-US/careers/job/42';
