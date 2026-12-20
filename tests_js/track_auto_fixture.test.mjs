@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import { mkdtemp, open, readFile, realpath, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -259,6 +261,27 @@ test('a required answer cleared during Continue never enters Review or reaches t
   assert.equal((await portalJournal(f.root, run)).requests, 0);
   assert.equal((await f.load()).jobs[0].status, 'review_pending');
   assert.equal((await f.canonicalJobs())[first].status, 'saved');
+});
+
+test('ending a Track session closes unused browser preconnections', { timeout: 30000 }, async t => {
+  const f = await fixture(t);
+  const [run] = await f.begin([first]);
+  const url = new URL(run.url);
+  const socket = createConnection({ host: url.hostname, port: Number(url.port) });
+  try {
+    await once(socket, 'connect');
+    const closed = once(socket, 'close');
+    // A rejected shutdown must leave the replay and its pending connection alone.
+    const refused = await fetch(run.url + '/__qa/shutdown', { method: 'POST' });
+    assert.equal(refused.status, 404);
+    await refused.text();
+    assert.equal(socket.destroyed, false);
+    assert.deepEqual(await companionLab('end', {}), { ended: true });
+    await closed;
+    assert.equal((await companionLab('load', {})).session, null);
+  } finally {
+    socket.destroy();
+  }
 });
 
 for (const stage of ['unopened', 'reviewed']) {
