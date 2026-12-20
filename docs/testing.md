@@ -251,7 +251,9 @@ Maintain the two workspaces in `knip.json` when adding entry points.
 A trailing `!` includes a pattern in production.
 
 - Plugin maintainers own the nine CLI launchers and the packaged workspace
-  and QA renderer scripts. HTML and skill instructions launch these directly.
+  and QA renderer. Both HTML pages load their respective app.js scripts.
+  The renderer imports lab.js and dynamically loads track-auto.js. The
+  workspace also serves a helper bridge under a different URL (see below).
   The root TypeScript project's src/runtime mapping resolves emitted JS imports
   to their sources. Scan the sources once and run `npm run build:check` for
   generated parity. The separate site scripts are loaded from static HTML.

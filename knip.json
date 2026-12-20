@@ -5,7 +5,7 @@
       "entry": [
         "src/cli/{companion-submission-lab,native-attempt,native-final-action-policy,native-jobs-server,native-jobs,native-live-submission,native-qa-replay,native-store-migration,native-task}.ts!",
         "workspace/{app,lib/helpers-bridge}.js!",
-        "qa/renderer/{app,lab,track-auto}.js!",
+        "qa/renderer/app.js!",
         "site/{automation-preview,plinko,provider-carousel,section-playback,store-preview}.js!",
         "tests_js/*.test.mjs",
         "tests_js/normal_handoff_agent_mcp.mjs",
