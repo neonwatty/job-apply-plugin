@@ -1,0 +1,72 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/cli/{companion-submission-lab,native-attempt,native-final-action-policy,native-jobs-server,native-jobs,native-live-submission,native-qa-replay,native-store-migration,native-task}.ts!",
+        "workspace/{app,lib/helpers-bridge}.js!",
+        "qa/renderer/{app,lab,track-auto}.js!",
+        "site/{automation-preview,plinko,provider-carousel,section-playback,store-preview}.js!",
+        "tests_js/*.test.mjs",
+        "tests_js/normal_handoff_agent_mcp.mjs",
+        "scripts/smoke-plugin.mjs",
+        "scripts/smoke/{native_activation,source_bootstrap,windows-preview}.mjs",
+        "tools/{capture-python-contracts,check-native-macos,local-normal-handoff-proof,verify-contract-redaction}.mjs",
+        "tools/local-checks/{hook,install,links}.mjs",
+        "tools/ci/{classify,gate,no-python,promote-release,run-native-browser,run-suite}.mjs",
+        ".workflows/fixtures/job-apply.synthetic-application-automation-v1/{evaluate,portal,prepare}.mjs",
+        ".workflows/fixtures/job-apply.synthetic-automation-trash-v1/prepare.mjs"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "workspace/**/*.js!",
+        "site/**/*.js!",
+        "qa/renderer/**/*.js!",
+        "qa/**/*.{js,mjs}",
+        "tests_js/**/*.mjs",
+        "tools/**/*.mjs",
+        "scripts/**/*.mjs",
+        ".workflows/fixtures/**/*.mjs",
+        "*.mjs"
+      ],
+      "ignoreBinaries": [
+        "codex",
+        "icacls.exe",
+        "python3.12",
+        "python3.14",
+        "uv"
+      ],
+      "ignoreDependencies": [
+        "@neonwatty/agent-workflows"
+      ],
+      "paths": {
+        "/workspace/lib/helpers.js": [
+          "./workspace/lib/helpers.js"
+        ],
+        "/lib/helpers.js": [
+          "./workspace/lib/helpers-bridge.js"
+        ],
+        "/lib/helpers-original.js": [
+          "./workspace/lib/helpers.js"
+        ],
+        "./helpers-original.js": [
+          "./workspace/lib/helpers.js"
+        ]
+      }
+    },
+    "apps/companion": {
+      "entry": [
+        "command.mjs!",
+        "launch.mjs!",
+        "package-standalone.mjs!",
+        "{readiness-packet,resume-upload-guard,workday-decline-option}.mjs!",
+        "design-preview/{inspect,sidebar-check,start}.mjs"
+      ],
+      "project": [
+        "*.{ts,mjs}!",
+        "{app,components,server}/**/*.{ts,tsx}!",
+        "design-preview/**/*.mjs"
+      ]
+    }
+  }
+}
