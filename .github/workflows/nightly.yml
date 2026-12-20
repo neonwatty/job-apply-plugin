@@ -13,6 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        suite: [fast, node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse, node-native-lever]
+        include:
+          - os: macos-latest
+            suite: macos-native-typescript-adapter
+          - os: macos-latest
+            suite: macos-native-source
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,9 +29,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:full -- --receipt ci-receipts/full.json
+      - if: matrix.suite == 'fast'
+        run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json
+      - if: matrix.suite == 'node-native-browser'
+        run: node tools/ci/run-native-browser.mjs ci-receipts/full.json
+      - if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
+        run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: nightly-${{ matrix.os }}
+          name: nightly-${{ matrix.os }}-${{ matrix.suite }}
           path: ci-receipts/full.json
+          if-no-files-found: error
