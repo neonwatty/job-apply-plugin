@@ -1,8 +1,24 @@
 import { test } from "node:test";
+import { waitForRecorderControl } from "./recorder_startup.mjs";
 import {
   access, assert, commitCheckpoint, mkdir, mkdtemp, path, readFile, rename, rm,
   sanitizeObservedControl, tmpdir, validateCheckpointKind, writeFile,
 } from "./recorder_test_support.mjs";
+
+test("recorder readiness requires a complete control record from a running process", async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), "control-readiness-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "control.json");
+  const running = { exitCode: null, signalCode: null };
+  await writeFile(file, '{"port":');
+  await assert.rejects(waitForRecorderControl(directory, running, 100), /not ready within/);
+  await writeFile(file, JSON.stringify({ port: 1, token: "short" }));
+  await assert.rejects(waitForRecorderControl(directory, running), /invalid recorder control record/);
+  await writeFile(file, JSON.stringify({ port: 1, token: "a".repeat(32) }));
+  await assert.rejects(waitForRecorderControl(directory, { ...running, exitCode: 1 }), /exited before readiness/);
+  await assert.rejects(waitForRecorderControl(directory, { ...running, signalCode: "SIGTERM" }), /SIGTERM/);
+  await waitForRecorderControl(directory, running);
+});
 
 test("sanitizeObservedControl retains metadata and strips applicant values", () => {
   assert.deepEqual(

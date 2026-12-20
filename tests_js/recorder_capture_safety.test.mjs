@@ -1,7 +1,8 @@
+import { startCaptureRecorder } from "./recorder_startup.mjs";
 import { test } from "node:test";
 import {
-  access, assert, chromium, mkdir, mkdtemp, path, readFile, rm, root, runNode, spawn,
-  startIndependentChromium, startSyntheticSite, stopChild, tmpdir, waitForExit, waitForFile,
+  access, assert, chromium, mkdir, mkdtemp, path, readFile, rm, runNode,
+  startIndependentChromium, startSyntheticSite, tmpdir,
 } from "./recorder_test_support.mjs";
 
 test("record permits only the exact passive Lever hCaptcha browser shape", async (t) => {
@@ -90,26 +91,13 @@ test("record permits only the exact passive Lever hCaptcha browser shape", async
   await cdp.detach();
 
   const allowedSession = path.join(privateRoot, "qa-session-allowed");
-  const recorder = spawn(process.execPath, [
-    "qa/recorder.mjs", "record", "--cdp-url", cdpUrl, "--output", allowedSession,
-  ], { cwd: root });
-  let recorderStderr = "";
-  recorder.stderr.setEncoding("utf8");
-  recorder.stderr.on("data", (chunk) => { recorderStderr += chunk; });
-  t.after(() => stopChild(recorder));
-  try {
-    await waitForFile(path.join(allowedSession, "control.json"), 10000);
-  } catch (error) {
-    assert.fail(`${error.message}: ${recorderStderr}`);
-  }
+  const finishRecorder = await startCaptureRecorder(t, cdpUrl, allowedSession);
   const checkpoint = await runNode([
     "qa/recorder.mjs", "checkpoint", "--session", allowedSession,
     "--kind", "application-opened",
   ], 10000);
   assert.equal(checkpoint.code, 0, checkpoint.stderr);
-  recorder.kill("SIGTERM");
-  assert.deepEqual(await waitForExit(recorder, 5000), { code: 0, signal: null });
-  assert.equal(recorderStderr, "");
+  await finishRecorder();
   const persisted = (await Promise.all([
     "capture-receipt.json",
     "recording-summary.json",
@@ -155,17 +143,8 @@ test("recorder excludes inert source text but keeps ordinary sensitive text in s
     <label>Contact email<input type="email"></label>
   </main>`);
   const allowedSession = path.join(privateRoot, "qa-session-inert-source");
-  const allowed = spawn(process.execPath, [
-    "qa/recorder.mjs", "record", "--cdp-url", cdpUrl, "--output", allowedSession,
-  ], { cwd: root });
-  let allowedStderr = "";
-  allowed.stderr.setEncoding("utf8");
-  allowed.stderr.on("data", (chunk) => { allowedStderr += chunk; });
-  t.after(() => stopChild(allowed));
-  await waitForFile(path.join(allowedSession, "control.json"), 10000);
-  allowed.kill("SIGTERM");
-  assert.deepEqual(await waitForExit(allowed, 5000), { code: 0, signal: null });
-  assert.equal(allowedStderr, "");
+  const finishRecorder = await startCaptureRecorder(t, cdpUrl, allowedSession);
+  await finishRecorder();
 
   const refusedCases = [
     ["visible text", `<!doctype html><title>Application</title>

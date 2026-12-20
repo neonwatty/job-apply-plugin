@@ -1,8 +1,9 @@
+import { startCaptureRecorder } from "./recorder_startup.mjs";
 import { test } from "node:test";
 import {
   access, assert, captureFullPagePng, chromium, decodeCapturedPng, mkdir, mkdtemp, path,
-  readFile, readdir, rm, root, runNode, spawn, startIndependentChromium, startSyntheticSite,
-  stopChild, tmpdir, waitForExit, waitForFile,
+  readFile, readdir, rm, runNode, startIndependentChromium, startSyntheticSite,
+  tmpdir,
 } from "./recorder_test_support.mjs";
 
 test("checkpoint suspends responsive scripts for a complete mutation-free capture", async (t) => {
@@ -51,14 +52,7 @@ test("checkpoint suspends responsive scripts for a complete mutation-free captur
   const privateRoot = path.join(directory, ".qa-private");
   await mkdir(privateRoot, { mode: 0o700 });
   const session = path.join(privateRoot, "qa-session-responsive");
-  const recorder = spawn(process.execPath, [
-    "qa/recorder.mjs", "record", "--cdp-url", cdpUrl, "--output", session,
-  ], { cwd: root });
-  let recorderStderr = "";
-  recorder.stderr.setEncoding("utf8");
-  recorder.stderr.on("data", (chunk) => { recorderStderr += chunk; });
-  t.after(() => stopChild(recorder));
-  await waitForFile(path.join(session, "control.json"), 10000);
+  const finishRecorder = await startCaptureRecorder(t, cdpUrl, session);
   const checkpoint = await runNode([
     "qa/recorder.mjs", "checkpoint", "--session", session,
     "--kind", "application-opened",
@@ -71,9 +65,7 @@ test("checkpoint suspends responsive scripts for a complete mutation-free captur
     "checkpoints/0001-application-opened/page.png",
   );
   const screenshot = await readFile(screenshotPath);
-  recorder.kill("SIGTERM");
-  assert.deepEqual(await waitForExit(recorder, 5000), { code: 0, signal: null });
-  assert.equal(recorderStderr, "");
+  await finishRecorder();
   const imagePage = await attached.contexts()[0].newPage();
   const lowerPixel = await imagePage.evaluate(async (source) => {
     const image = new Image();
@@ -233,14 +225,7 @@ test("checkpoint rejects a forced mutation during bounded CDP capture", async (t
   const privateRoot = path.join(directory, ".qa-private");
   await mkdir(privateRoot, { mode: 0o700 });
   const session = path.join(privateRoot, "qa-session-mutating-cdp");
-  const recorder = spawn(process.execPath, [
-    "qa/recorder.mjs", "record", "--cdp-url", cdpUrl, "--output", session,
-  ], { cwd: root });
-  let recorderStderr = "";
-  recorder.stderr.setEncoding("utf8");
-  recorder.stderr.on("data", (chunk) => { recorderStderr += chunk; });
-  t.after(() => stopChild(recorder));
-  await waitForFile(path.join(session, "control.json"), 10000);
+  const finishRecorder = await startCaptureRecorder(t, cdpUrl, session);
 
   const checkpointPromise = runNode([
     "qa/recorder.mjs", "checkpoint", "--session", session,
@@ -264,9 +249,7 @@ test("checkpoint rejects a forced mutation during bounded CDP capture", async (t
   assert.equal(checkpoint.code, 1);
   assert.match(checkpoint.stderr, /checkpoint rejected/);
   assert.deepEqual(await readdir(path.join(session, "checkpoints")), []);
-  recorder.kill("SIGTERM");
-  assert.deepEqual(await waitForExit(recorder, 5000), { code: 0, signal: null });
-  assert.equal(recorderStderr, "");
+  await finishRecorder();
   await access(path.join(session, "capture-receipt.json"));
   assert.deepEqual(await readdir(path.join(session, "checkpoints")), []);
 });
