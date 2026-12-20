@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import { NativeLiveSubmissionLedger } from '../runtime/store/native-live-submission-ledger.js';
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { liveSubmissionJobKey } from '../runtime/workspace-core/live-submission.js';
@@ -11,6 +11,22 @@ import { greenhouseAnswerKey, greenhouseAnswers, seedGreenhouseAnswers } from '.
 import { fictionalFacts, fictionalResume } from './normal_handoff_portal_support.mjs';
 import { prepareReview } from './normal_handoff_review_support.mjs';
 import { installNormalPackage, normalHarness } from './normal_handoff_store_support.mjs';
+
+// Match the installed-package run. Share the plugin, never the Store, portal or browser.
+let plugin = process.env.JOB_WORKSPACE_TEST_ROOT;
+if (plugin === undefined) {
+  let packageRoot;
+  after(async () => {
+    if (packageRoot) await rm(packageRoot, { recursive: true, force: true });
+  });
+  // Allow the 30s locked install and 90s Companion build plus copying and cleanup.
+  before(async t => {
+    const started = performance.now();
+    packageRoot = await mkdtemp(join(await realpath(tmpdir()), 'greenhouse-package-'));
+    plugin = (await installNormalPackage(packageRoot, { assembledOnly: true })).plugin;
+    t.diagnostic(`Greenhouse package setup ${Math.round(performance.now() - started)}ms`);
+  }, { timeout: 150_000 });
+}
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const variant = Object.freeze({
@@ -29,10 +45,10 @@ async function approve({ browser, cli, file }, id, revision) {
 }
 
 test('the multistep fictional Greenhouse simulator exercises both installed approval paths', { timeout: 180_000 }, async t => {
+  const started = performance.now();
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'greenhouse-simulator-'));
   let fixture;
   try {
-    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
     const ids = Object.keys(variant);
     fixture = await normalHarness(directory, plugin, ids, { greenhouseVariant: variant });
     const { browser, cli, file, portal } = fixture;
@@ -157,14 +173,15 @@ test('the multistep fictional Greenhouse simulator exercises both installed appr
   } finally {
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });
+    t.diagnostic(`Greenhouse approval journeys ${Math.round(performance.now() - started)}ms`);
   }
 });
 
 test('the retained browser fixture binds the multistep review and accepted résumé', { timeout: 90_000 }, async t => {
+  const started = performance.now();
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'greenhouse-retained-review-'));
   let fixture;
   try {
-    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
     const id = 'retained', mode = 'onsite';
     fixture = await normalHarness(directory, plugin, [id], { loopbackHttp: true, existingTab: true, greenhouseVariant: { [id]: mode } });
     const setup = await fixture.seed([id]);
@@ -196,5 +213,6 @@ test('the retained browser fixture binds the multistep review and accepted résu
   } finally {
     if (fixture) await fixture.dispose();
     else await rm(directory, { recursive: true, force: true });
+    t.diagnostic(`Greenhouse retained browser ${Math.round(performance.now() - started)}ms`);
   }
 });
