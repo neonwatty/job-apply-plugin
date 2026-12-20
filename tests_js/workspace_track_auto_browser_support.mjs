@@ -44,6 +44,7 @@ async function boot(buildRoot, store, lab, lock, fault, preload) {
       const headers = { Authorization: `Bearer ${token}` };
       if (body) Object.assign(headers, { Origin: startup.origin, 'Content-Type': 'application/json' });
       const response = await fetch(startup.origin + path, {
+        signal: AbortSignal.timeout(35_000),
         headers, method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}),
       });
       const result = await response.json();
@@ -115,7 +116,7 @@ async function prepareManualBatch(page, workspace, lab, job) {
   const { manualSession } = await workspace.request(api);
   const [run] = manualSession.runs;
   const acceptance = join(lab, run.runId, 'synthetic-portal-acceptance.json');
-  await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }));
+  await assert.rejects(workspace.request(api + '/execute', { batchId: preview.batchId }), /synthetic batch approval is required/);
   await assert.rejects(lstat(acceptance), { code: 'ENOENT' });
   return { preview, run, acceptance };
 }
@@ -457,21 +458,24 @@ async function runScenario(buildRoot, browser, { fault, revokeScope = false, ear
 export async function trackAutoCompanionBrowser(buildRoot) {
   const browser = await chromium.launch({ headless: true });
   try {
-    await runScenario(buildRoot, browser);
-    await runScenario(buildRoot, browser, { fault: 'drop_reply' });
-    await runScenario(buildRoot, browser, { revokeScope: true });
-    await runScenario(buildRoot, browser, { manualFirst: true });
-    await runScenario(buildRoot, browser, { retainedUncertain: true });
-    await runScenario(buildRoot, browser, { standaloneBoundary: true });
-    await runScenario(buildRoot, browser, { scopeRace: true });
-    await runScenario(buildRoot, browser, { receiptFailure: true });
-    await runScenario(buildRoot, browser, { settingsRace: true });
-    await runScenario(buildRoot, browser, { cleanupOrder: true });
-    await runScenario(buildRoot, browser, { revokeManual: true });
-    await runScenario(buildRoot, browser, { manualDeadlines: true });
-    await runScenario(buildRoot, browser, { ticketAndReservation: true });
-    await assert.rejects(runScenario(buildRoot, browser, { fault: 'drop_reply', earlyFailure: true }),
-      /Intentional fixture test failure before End/);
+    const journeys = [
+      {}, { fault: 'drop_reply' }, { revokeScope: true }, { manualFirst: true },
+      { retainedUncertain: true }, { standaloneBoundary: true }, { scopeRace: true },
+      { receiptFailure: true }, { settingsRace: true }, { cleanupOrder: true },
+      { revokeManual: true }, { manualDeadlines: true }, { ticketAndReservation: true },
+      { fault: 'drop_reply', earlyFailure: true },
+    ];
+    for (const options of journeys) {
+      const name = options.earlyFailure ? 'earlyFailure' : options.fault ?? Object.keys(options)[0] ?? 'optIn';
+      const start = performance.now();
+      try {
+        const result = runScenario(buildRoot, browser, options);
+        if (options.earlyFailure) await assert.rejects(result, /Intentional fixture test failure before End/);
+        else await result;
+      } finally {
+        console.log('Track journey', name, Math.round(performance.now() - start), 'ms');
+      }
+    }
     return { waitingBeforeOptIn: 0, waitingAfterOptIn: 1, later: 1, approvals: 0,
       acceptedWithLostReply: 1, endPreservedAcceptedAttempt: true, nextWhileHeld: 0, originalAfterVerification: 1,
       nextAfterVerification: 1, finalRequestsAfterRevocation: 0, laterRequestsAfterRevocation: 0,
