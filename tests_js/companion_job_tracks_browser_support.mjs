@@ -83,28 +83,52 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   const zone = panel.getByLabel('Workspace time zone');
   const approvalMode = panel.getByLabel('Approval before scheduled preparation');
   const saveSettings = panel.getByRole('button', { name: 'Save workspace settings', exact: true });
-  const settingsSaved = () => saveSettings.and(page.locator('button:enabled')).waitFor();
+  const waitUntilIdle = () => saveSettings.and(page.locator('button:enabled')).waitFor();
+  async function expectRequest(method, path) {
+    // Match new requests so an earlier refresh cannot satisfy this save.
+    const request = await page.waitForRequest(item => item.method() === method
+      && new URL(item.url()).pathname === path, { timeout: 30_000 });
+    const response = await request.response();
+    assert.ok(response, `${method} ${path} failed before a response`);
+    assert.equal(response.status(), 200, `${method} ${path} returned ${response.status()}`);
+    assert.equal(await response.finished(), null);
+  }
+  async function saveWorkspaceSettings(whileSaving) {
+    // Companion gives requests 30s and stays busy through both refresh reads.
+    // It also clears busy on failure, so the button alone cannot prove success.
+    await Promise.all([
+      expectRequest('PATCH', '/api/job-tracks/settings'),
+      expectRequest('GET', '/api/job-tracks'),
+      expectRequest('GET', '/api/state'),
+      saveSettings.click().then(whileSaving),
+    ]);
+    await waitUntilIdle();
+    assert.deepEqual(await panel.locator(':scope > [role="alert"]').allTextContents(), []);
+  }
   const settingsResponse = await holdResponse(page, '**/api/job-tracks/settings');
   await zone.fill('America/Phoenix');
-  await saveSettings.click();
-  try {
-    assert.equal(await settingsResponse.held, 200);
-    await approvalMode.selectOption('automatic');
-    await zone.fill('UTC');
-  } finally {
-    settingsResponse.release();
-  }
-  await settingsSaved();
+  await saveWorkspaceSettings(async () => {
+    try {
+      assert.equal(await settingsResponse.held, 200);
+      assert.equal(await saveSettings.isDisabled(), true);
+      await approvalMode.selectOption('automatic');
+      await zone.fill('UTC');
+    } finally {
+      settingsResponse.release();
+    }
+  });
   assert.equal(await approvalMode.inputValue(), 'automatic');
   assert.equal(await zone.inputValue(), 'UTC');
-  assert.equal((await call('track-list')).settings.requireApproval, true);
-  await saveSettings.click();
-  await settingsSaved();
+  const savedSettings = (await call('track-list')).settings;
+  assert.equal(savedSettings.timeZone, 'America/Phoenix');
+  assert.equal(savedSettings.requireApproval, true);
+  await saveWorkspaceSettings();
   assert.equal((await call('track-list')).settings.requireApproval, false);
   await approvalMode.selectOption('required');
-  await saveSettings.click();
-  await settingsSaved();
-  assert.equal((await call('track-list')).settings.timeZone, 'UTC');
+  await saveWorkspaceSettings();
+  const restored = (await call('track-list')).settings;
+  assert.equal(restored.timeZone, 'UTC');
+  assert.equal(restored.requireApproval, true);
 
   await panel.getByText('Cover letter library', { exact: true }).click();
   const letterPicker = panel.getByLabel('Saved cover letter', { exact: true });
@@ -195,8 +219,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   assert.equal(consultingLetter.revision, initialConsultingLetter.revision + 1);
   assert.ok(consultingLetter.text === consultingLetterText, 'Renaming changed the letter text');
   await panel.getByLabel('Workspace default cover letter', { exact: true }).selectOption(aiLetter.id);
-  await saveSettings.click();
-  await settingsSaved();
+  await saveWorkspaceSettings();
   assert.equal((await call('track-list')).settings.defaultCoverLetterId, aiLetter.id);
   await panel.getByText('Cover letter library', { exact: true }).click();
 
@@ -243,7 +266,7 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
   try {
     assert.equal(await previousRefresh.held, 200);
     await createTrack('Consulting', 'Engineering Consultant', '09:00', false, consultingLetter.id);
-    await settingsSaved();
+    await waitUntilIdle();
   } finally {
     const delivered = page.waitForResponse(response => response.url().endsWith('/api/job-tracks') && response.request().method() === 'GET');
     previousRefresh.release();
