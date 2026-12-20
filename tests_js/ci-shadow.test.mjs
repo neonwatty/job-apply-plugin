@@ -9,6 +9,43 @@ import { qualitySuites } from '../tools/local-checks/quality.mjs';
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
 
+test('nightly runs each applicable full suite exactly once per platform', () => {
+  const { suites } = JSON.parse(read('config/test-matrix.json'));
+  const job = parse(read('.github/workflows/nightly.yml')).jobs['deterministic-full'];
+  assert.equal(job.if, undefined);
+  assert.equal(job['runs-on'], '${{ matrix.os }}');
+  assert.ok(!job['continue-on-error']);
+  assert.equal(job.strategy['fail-fast'], false);
+  const { matrix } = job.strategy;
+  const platforms = { 'ubuntu-latest': 'linux', 'macos-latest': 'darwin' };
+  assert.deepEqual(matrix.os, Object.keys(platforms));
+  assert.equal(matrix.exclude, undefined);
+  for (const { os, suite } of matrix.include) {
+    assert.ok(platforms[os] && !matrix.suite.includes(suite));
+  }
+  for (const [os, platform] of Object.entries(platforms)) {
+    const applicable = suites.filter(row => !row.platforms || row.platforms.includes(platform));
+    const ids = tier => applicable.filter(row => row.tiers.includes(tier)).map(row => row.id);
+    const jobs = [...matrix.suite, ...matrix.include.filter(row => row.os === os).map(row => row.suite)];
+    const assigned = jobs.flatMap(id => id === 'fast' ? ids('fast') : [id]);
+    assert.deepEqual(assigned.sort(), ids('full').sort(), platform);
+  }
+  const runs = job.steps.filter(step => step.run?.includes('ci-receipts/full.json'));
+  assert.deepEqual(runs, [
+    { if: "matrix.suite == 'fast'", run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
+    { if: "matrix.suite == 'node-native-browser'", run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
+    {
+      if: "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'",
+      run: 'node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json',
+    },
+  ]);
+  const upload = job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.equal(upload.if, 'always()');
+  assert.equal(upload.with.name, 'nightly-${{ matrix.os }}-${{ matrix.suite }}');
+  assert.equal(upload.with.path, 'ci-receipts/full.json');
+  assert.equal(upload.with['if-no-files-found'], 'error');
+});
+
 test('PR and push policy check history and run the same quality commands as pre-push', () => {
   for (const event of ['push', 'pull_request']) {
     assert.deepEqual(validation.on[event], { branches: ['main', 'staging'] });

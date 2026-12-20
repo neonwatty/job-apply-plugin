@@ -37,6 +37,12 @@ npm run test:release
   source and assembled-fixture installation, cache replacement, native
   CLI/browser journeys, critical-byte parity, and restart durability.
 
+Nightly Validation runs the full tier on Linux and macOS. Each platform runs
+the fast suites serially in one job and each remaining applicable suite on a
+separate runner. This keeps the native browser build and ATS simulators from
+competing for resources. Use the workflow's manual dispatch to reproduce a run
+and download the receipt for a specific platform and suite.
+
 The production Companion regressions exercise Jobs-to-Answers navigation, resume
 metadata refresh races, explicit fact conflict/discard handling, invalid numeric
 drafts, and exact numeric preservation through native Store writes. They use
