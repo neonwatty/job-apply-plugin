@@ -1,17 +1,9 @@
+import { PythonJsonError } from "./errors.js";
 import { PythonText } from "../python-text.js";
 import { parseNumericAtom } from "./numeric-atom.js";
 import { parsePointDocument } from "./point-parser-core.js";
 import { PointSyntaxError } from "./point-text-codec.js";
 import type { PythonJson } from "./value.js";
-
-export class PythonJsonError extends Error {
-  readonly reason = "syntax" as const;
-
-  constructor(readonly offset: number) {
-    super(`Invalid JSON at code-point offset ${offset}`);
-    this.name = "PythonJsonError";
-  }
-}
 
 /** Deliberate legacy UTF16 projection, never a general rich-value conversion. */
 function legacyText(points: readonly number[]): string {

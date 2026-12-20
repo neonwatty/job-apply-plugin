@@ -7,7 +7,8 @@ import { endianness } from 'node:os';
 import test from 'node:test';
 import { PythonText } from '../runtime/contracts/python-text.js';
 import { PythonObject } from '../runtime/contracts/python-object.js';
-import { parsePythonPointJson, parsePythonPointJsonBytes, PythonPointJsonDecodeError, PythonPointJsonValueError } from '../runtime/contracts/raw-json/point-parser.js';
+import { parsePythonPointJson, parsePythonPointJsonBytes } from '../runtime/contracts/raw-json/point-parser.js';
+import { PythonPointJsonDecodeError, PythonPointJsonValueError } from '../runtime/contracts/raw-json/errors.js';
 import { serializePythonPointScope } from '../runtime/contracts/raw-json/point-serializer.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');

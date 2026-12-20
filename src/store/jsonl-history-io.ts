@@ -8,7 +8,7 @@ import { withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 import { isFilesystemError } from "./private-filesystem.js";
 import { openWindowsStoreFile, requireWindowsPrivate } from "./windows-store.js";
 
-export interface JsonlHandle {
+interface JsonlHandle {
   stat(): Promise<{ size: bigint }>;
   write(bytes: Buffer): Promise<number>;
   read(length: bigint): Promise<Buffer>;

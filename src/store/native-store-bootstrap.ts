@@ -44,7 +44,7 @@ function child(root: string, name: string): string {
   if (process.platform === 'win32') return constructNativePath(root, name);
   return root === '/' || root === '//' ? root + name : `${root}/${name}`;
 }
-export function nativeStorePaths(root: string, legacyProfile: string): NativeStorePathEnvelope {
+function nativeStorePaths(root: string, legacyProfile: string): NativeStorePathEnvelope {
   root = pythonPath(root); legacyProfile = pythonPath(legacyProfile);
   return {
     schemaVersion, root, profile: child(root, 'profile.json'), factGroups: child(root, 'fact-groups.json'),

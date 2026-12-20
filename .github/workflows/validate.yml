@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run knip
+      - run: npm run knip:production
       - run: npm run check:size -- --base "$BASE_REF"
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}

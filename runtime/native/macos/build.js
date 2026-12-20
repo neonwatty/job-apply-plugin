@@ -1,3 +1,4 @@
+import { reviewedOracleSources } from './oracle-sources.js';
 import { spawn } from 'node:child_process';
 import { chmod, lstat, mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -5,13 +6,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JobsError } from '../../contracts/workspace/values.js';
 import { ReviewedMacOSHelperIdentity } from './identity.js';
-export const reviewedOracleSources = [
-    'job_apply_credential_helper.swift', 'job_apply_browser_bridge.swift',
-    'OracleExecutableIdentity.swift', 'NativeEmailOnlyBinding.swift', 'AccessibilityTree.swift',
-    'ReviewedAccountForm.swift', 'OracleBrowserIdentity.swift', 'MacOSAccessibilityAccountFlowHelper.swift',
-    'OracleAccountFlowFixtures.swift', 'job_apply_credential_helper_tests.swift',
-    'job_apply_credential_helper_main.swift',
-];
 async function compile(output, sources) {
     await new Promise((accept, reject) => {
         const child = spawn('/usr/bin/xcrun', ['swiftc', '-O', '-o', output, ...sources], {

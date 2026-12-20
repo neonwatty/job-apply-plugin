@@ -52,18 +52,6 @@ export function closeRequest(document, id, expected, status, now, failure = null
     touch(document, now);
     return current;
 }
-/** Called inside resume replacement recovery/commit, together with the new resume metadata. */
-export function staleOpenRequests(document, resumeId, now) {
-    let changed = false;
-    for (const [id, value] of records(document, 'requests').entries()) {
-        const record = object(value, 'request');
-        if (string(get(record, 'resumeId')) === resumeId && string(get(record, 'status')) === 'requested') {
-            closeRequest(document, string(id), int(get(record, 'revision')), 'stale', now);
-            changed = true;
-        }
-    }
-    return changed;
-}
 export function newRequest(context, resume, supersedes, scoped = false) {
     const now = context.now();
     const record = object(fromJSON({ requestId: context.id('request'), resumeId: string(get(resume, 'id')),

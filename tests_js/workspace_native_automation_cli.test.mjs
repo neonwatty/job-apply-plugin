@@ -4,7 +4,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from '../runtime/contracts/workspace/values.js';
 import { nativeAutomationCapability } from '../runtime/workspace-core/automation.js';
-import { fingerprint, operationFingerprint, syntheticProofs } from '../runtime/contracts/workspace/synthetic-account.js';
+import { fingerprint, operationFingerprint } from '../runtime/contracts/workspace/account-fingerprint.js';
+import { syntheticProofs } from './synthetic_account_fixture.mjs';
 import { nativeAutomationCommandNames, runNativeAutomationCommand } from '../runtime/cli/native-automation-commands.js';
 import { documents, fixture, normalized, plain, portal, python, pythonRaw } from './workspace_native_automation_cli_support.mjs';
 

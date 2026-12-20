@@ -2,7 +2,7 @@ type ResumeCounts = { assignedJobCount?: unknown; implicitJobCount?: unknown };
 type ExtractionRequest = { status?: unknown };
 type ProposalSummary = { status?: unknown; staleReasons?: { length?: unknown } | null };
 
-export type ExtractionView = {
+type ExtractionView = {
   label: string;
   action: "request" | "cancel" | "retry" | "fresh" | "review" | "facts";
   tone: "neutral" | "waiting" | "warning" | "review" | "complete";

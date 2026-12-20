@@ -1,6 +1,7 @@
 import { lstat, realpath } from "node:fs/promises";
 import { filesystemDecode, filesystemEncode, FilesystemEncodeError } from "../contracts/posix-path-bytes.js";
-import { constructPosixPath, PathLoopError, validatePathProfile } from "../contracts/posix-path.js";
+import { validatePathProfile } from "../contracts/posix-path.js";
+import { constructPosixPath, PathLoopError } from "../contracts/posix-path-syntax.js";
 import { withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 export class ArtifactVerificationError extends Error {
     constructor(message) {

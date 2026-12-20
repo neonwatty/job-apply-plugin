@@ -20,7 +20,7 @@ export function initialAutomationDocuments(now: string): Record<AutomationDocume
   };
 }
 /** No root adoption, implicit initialization, credentials, or recovery execution. */
-export async function automationTransaction<T>(access: AutomationDocumentAccess,
+async function automationTransaction<T>(access: AutomationDocumentAccess,
   operation: (transaction: AutomationTransaction) => Promise<T>): Promise<T> {
   return operation({
     loadSettings: () => access.read('automation-settings'),

@@ -59,7 +59,7 @@ export function object(value: unknown): value is RecordValue {
 object.parseJson = (raw: string): unknown => plain(parse(raw));
 object.stringifyJson = (value: unknown): string => serialize(point(value));
 export const textFields = ['url', 'role', 'company', 'location', 'workplaceType', 'employmentType', 'compensation', 'notes', 'description'] as const;
-export type TextField = typeof textFields[number];
+type TextField = typeof textFields[number];
 export type JobFields = Record<TextField, string> & {
     resumeId: string | null;
     priority: number;
@@ -91,7 +91,7 @@ export type WorkspaceState = {
     applicationRun: ApplicationRun | null;
     jobTracks?: { requireApproval: boolean; tracks: { id: string; name: string; searchDigest: string }[] };
 };
-export type ApplicationRun = {
+type ApplicationRun = {
     runId: string;
     revision: number;
     selection: { resumeId: string; factRevision: number };

@@ -4,9 +4,12 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { PythonText } from '../runtime/contracts/python-text.js';
 import { PythonObject } from '../runtime/contracts/python-object.js';
-import { decodePythonJsonBytes, detectPythonJsonEncoding, PythonUnicodeDecodeError } from '../runtime/contracts/python-json-bytes.js';
-import { parsePythonPointJson, parsePythonPointJsonBytes, PythonPointJsonDecodeError, PythonPointJsonValueError } from '../runtime/contracts/raw-json/point-parser.js';
-import { serializePythonPointScope, PythonPointJsonCircularError } from '../runtime/contracts/raw-json/point-serializer.js';
+import { decodePythonJsonBytes } from '../runtime/contracts/python-json-bytes.js';
+import { detectPythonJsonEncoding } from '../runtime/contracts/python-json-encoding.js';
+import { PythonUnicodeDecodeError } from '../runtime/contracts/python-byte-errors.js';
+import { parsePythonPointJson, parsePythonPointJsonBytes } from '../runtime/contracts/raw-json/point-parser.js';
+import { PythonPointJsonDecodeError, PythonPointJsonValueError, PythonPointJsonCircularError } from '../runtime/contracts/raw-json/errors.js';
+import { serializePythonPointScope } from '../runtime/contracts/raw-json/point-serializer.js';
 
 // Normative data was fixed independently before the implementation activation.
 const hashes = {

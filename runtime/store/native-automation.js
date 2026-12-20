@@ -11,7 +11,7 @@ export function initialAutomationDocuments(now) {
     };
 }
 /** No root adoption, implicit initialization, credentials, or recovery execution. */
-export async function automationTransaction(access, operation) {
+async function automationTransaction(access, operation) {
     return operation({
         loadSettings: () => access.read('automation-settings'),
         loadAccounts: () => access.read('employer-accounts'),

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PythonText } from '../runtime/contracts/python-text.js';
-import { decodePythonJsonBytes, detectPythonJsonEncoding, PythonUnicodeDecodeError } from '../runtime/contracts/python-json-bytes.js';
+import { decodePythonJsonBytes } from '../runtime/contracts/python-json-bytes.js';
+import { detectPythonJsonEncoding } from '../runtime/contracts/python-json-encoding.js';
+import { PythonUnicodeDecodeError } from '../runtime/contracts/python-byte-errors.js';
 import { expected, success, failures } from './python_json_bytes_ts_support.mjs';
 
 function observed(inputHex) {

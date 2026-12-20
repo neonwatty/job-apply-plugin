@@ -1,9 +1,8 @@
-import { lstat, open, readdir } from 'node:fs/promises';
+import { lstat, open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { withExclusiveFileLock } from '../store/exclusive-file-lock.js';
-import { ReplayError, runIdentifier } from './contracts.js';
-import { requireIsolatedPath, requirePrivateDirectory, submissionLockProvider } from './submission-boundary.js';
-const ownerStop = '.track-fixture-owner-stopping';
+import { ReplayError, trackOwnerStop } from './contracts.js';
+import { requirePrivateDirectory, submissionLockProvider } from './submission-boundary.js';
 const processes = ['replay', 'portal'];
 const lease = (root, process) => join(root, `.track-${process}-process.lock`);
 async function exists(path) {
@@ -23,7 +22,7 @@ async function withProcessLease(path, operation) {
     });
 }
 export async function withTrackProcess(runRoot, process, serve) {
-    const marker = join(dirname(runRoot), ownerStop);
+    const marker = join(dirname(runRoot), trackOwnerStop);
     await withProcessLease(lease(runRoot, process), async () => {
         await requirePrivateDirectory(runRoot);
         if (await exists(marker))
@@ -47,20 +46,4 @@ export async function awaitTrackProcesses(runRoot) {
         if (await exists(path))
             await withProcessLease(path, async () => { });
     }
-}
-/** Call after ending the disposable Companion owner, before removing its private lab directory. */
-export async function stopOwnedTrackFixture(lab) {
-    await requirePrivateDirectory(lab);
-    await requireIsolatedPath(lab);
-    const marker = join(lab, ownerStop);
-    await open(marker, 'wx', 0o600).then(handle => handle.close(), async (error) => {
-        if (error.code !== 'EEXIST' || !(await lstat(marker)).isFile())
-            throw error;
-    });
-    const runs = await readdir(lab, { withFileTypes: true });
-    await Promise.all(runs.filter(run => run.isDirectory() && runIdentifier.test(run.name)).map(async (run) => {
-        const runRoot = join(lab, run.name);
-        await requirePrivateDirectory(runRoot);
-        await awaitTrackProcesses(runRoot);
-    }));
 }

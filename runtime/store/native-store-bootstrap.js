@@ -36,7 +36,7 @@ function child(root, name) {
         return constructNativePath(root, name);
     return root === '/' || root === '//' ? root + name : `${root}/${name}`;
 }
-export function nativeStorePaths(root, legacyProfile) {
+function nativeStorePaths(root, legacyProfile) {
     root = pythonPath(root);
     legacyProfile = pythonPath(legacyProfile);
     return {

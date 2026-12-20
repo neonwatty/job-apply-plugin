@@ -4,7 +4,7 @@ import { encodeJsonlJson } from "../contracts/jsonl-json.js";
 import { constructNativePath } from "../contracts/posix-path.js";
 import { createNativeJsonlHistoryIO } from "./jsonl-history-io.js";
 import { StoreValidationError } from "./validation.js";
-export class HistoryAppendError extends StoreValidationError {
+class HistoryAppendError extends StoreValidationError {
     constructor() {
         super("history append was incomplete");
         this.name = "StoreError";

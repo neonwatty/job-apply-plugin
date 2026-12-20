@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { emailFlow } from './account-realm.js';
 import { exact } from './automation.js';
-import { fingerprint } from './synthetic-account.js';
+import { fingerprint } from './account-fingerprint.js';
 import { get, int, object, string, JobsError } from './values.js';
 import type { Document, Value } from './values.js';
 

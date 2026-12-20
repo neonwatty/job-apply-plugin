@@ -10,17 +10,17 @@ import { createNativeJsonlHistoryIO } from "./jsonl-history-io.js";
 import type { JsonlHistoryIO } from "./jsonl-history-io.js";
 import { StoreValidationError } from "./validation.js";
 
-export interface AppendHistoryOptions {
+interface AppendHistoryOptions {
   isIdempotent(event: PythonJson): Promise<boolean>;
   serialization: PersistedJsonOptions;
   io?: JsonlHistoryIO;
 }
-export interface RepairHistoryOptions {
+interface RepairHistoryOptions {
   pendingOperation(): Promise<unknown>;
   pathProfile: PythonPathProfile;
   io?: JsonlHistoryIO;
 }
-export class HistoryAppendError extends StoreValidationError {
+class HistoryAppendError extends StoreValidationError {
   constructor() {
     super("history append was incomplete");
     this.name = "StoreError";

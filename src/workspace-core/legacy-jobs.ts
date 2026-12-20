@@ -4,7 +4,7 @@ import { get, set, object, string, fromJSON, JobsError } from '../contracts/work
 import type { Document, Value } from '../contracts/workspace/values.js';
 import { planLegacyJobs } from './legacy-job-plan.js';
 
-export interface LegacyJobsTransaction {
+interface LegacyJobsTransaction {
   snapshot(): Promise<{document: Document; snapshot: Value}>;
   save(document: Document): Promise<void>;
 }

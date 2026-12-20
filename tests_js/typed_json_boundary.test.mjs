@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { NumericAtomError } from "../runtime/contracts/raw-json/numeric-atom.js";
-import { parsePythonJson, PythonJsonError } from "../runtime/contracts/raw-json/parser.js";
+import { parsePythonJson } from "../runtime/contracts/raw-json/parser.js";
+import { PythonJsonError } from "../runtime/contracts/raw-json/errors.js";
 import { serializePythonScope } from "../runtime/contracts/raw-json/serializer.js";
 
 const options = { intMaxStrDigits: 4300 };

@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import { filesystemDecode } from "../contracts/posix-path-bytes.js";
-import { constructPosixPath } from "../contracts/posix-path.js";
+import { constructPosixPath } from "../contracts/posix-path-syntax.js";
 import { withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 import { artifactBytes, artifactIsSymlink, artifactOSError, artifactRoot, ArtifactVerificationError, checkedArtifactPath, regularArtifactFile } from "./artifact-paths.js";
 const FIXED_CRITICAL_FILES = [

@@ -234,16 +234,8 @@ failures. Keep exceptions specific to the behavior they protect.
 
 Run `npm run knip` and `npm run knip:production` from the root after
 `npm ci`. Append `-- --reporter json` for individual locations. Both commands
-return Knip's exit status. CI requires zero standard findings. Production
-mode remains diagnostic until its cleanup lands. The initial Knip 6.57.0
-inventory found
-
-| Mode | Unused files | Exports | Types |
-| --- | ---: | ---: | ---: |
-| Standard | 2 | 126 | 32 |
-| Production | 24 | 99 | 47 |
-
-These counts describe the first scan. They are never an allowance. Review
+return Knip's exit status. The CI policy requires both scans to exit zero
+on pull requests and main. Review
 unused files for lost call sites, exports for external or indirect consumers
 and types for public contracts. Production drops test consumers and can also
 report an entire file in place of individual unused exports.
@@ -258,21 +250,41 @@ A trailing `!` includes a pattern in production.
   The root TypeScript project's src/runtime mapping resolves emitted JS imports
   to their sources. Scan the sources once and run `npm run build:check` for
   generated parity. The separate site scripts are loaded from static HTML.
+- Store maintainers retain the independently imported
+  [validation](wave-one-foundation-receipt.md),
+  [atomic write](migration/persistence-and-artifacts-port.md),
+  [JSONL history](migration/jsonl-port.md) and
+  [point persistence](migration/python-point-persistence-port.md) interfaces.
+  These modules include compatibility operations outside the ordinary CLI
+  graph. The runtime build test checks their exact named exports so adding
+  an entry cannot silently expose more functions.
 - Native adapter maintainers own the private macOS
-  [Oracle session factory](native-automation-fixture.md). It is an explicit
-  production entry because the authorized process composes it separately
-  from the public CLI and server. Scanning it never starts a session.
+  [Oracle session factory, authority and service](native-automation-fixture.md).
+  These process-local interfaces remain separate from public server and CLI
+  routes. The service module retains both the provider-injected synthetic
+  contract and the separately guarded native implementation. The build test
+  verifies their export lists without opening a session.
 - Companion maintainers own the Next routes discovered by Knip, the command
   and launch scripts, and the readiness, resume and Workday helper commands
-  invoked from skill references. Keep `package-standalone.mjs!` even when
-  standard mode suggests removing it. Standard finds the root npm script,
-  while production needs the explicit entry because `ensure-standalone.mjs`
-  runs `companion:build` during source installation.
+  invoked from skill references. Keep the supervisor and standalone packager
+  as production entries even when standard mode finds their npm scripts.
+  The supervisor is launched directly by `companion:start` and also imported
+  by the launcher. The build test covers its exports. Source installation
+  runs `companion:build` from `ensure-standalone.mjs`.
 - Test and tooling maintainers own the standard-only roots. These include
   Node tests, the handoff server, smoke subprocesses, workflow fixture commands,
   CI and hook scripts, developer tools and Companion design previews.
   Package scripts supply additional roots. Historical tests are scanned
   statically and stay outside required execution where the matrix says so.
+- The exact negative project patterns ending in `!` remove development-only
+  roots from the production scan. The standard scan still checks them.
+  Build maintainers own the foundation sentinel. Release maintainers own
+  artifact comparison, copy and timestamp utilities used by the package
+  harness and reference tests. Store maintainers own the legacy object,
+  path, stat, resume observation, digest and read adapters exercised by
+  migration tests. The workspace helper tests own the old automation request
+  builder. Review these paths when changing callers. They remain subject to
+  TypeScript checks and generated runtime parity.
 - Workspace browser tests serve the original helpers under
   `/workspace/lib/helpers.js` and the hybrid bridge under `/lib/helpers.js`.
   The hybrid server maps both the relative and absolute helpers-original.js

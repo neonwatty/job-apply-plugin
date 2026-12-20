@@ -1,7 +1,7 @@
 import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import { filesystemDecode } from "../contracts/posix-path-bytes.js";
-import { constructPosixPath } from "../contracts/posix-path.js";
+import { constructPosixPath } from "../contracts/posix-path-syntax.js";
 import type { PythonPathProfile } from "../contracts/posix-path.js";
 import { withPythonFilesystemErrors } from "../contracts/filesystem-error.js";
 import { artifactBytes, artifactIsSymlink, artifactOSError, artifactRoot,

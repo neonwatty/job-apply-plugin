@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeJobsFixture, NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { loadPosixFlockProvider } from '../runtime/store/posix-flock.js';
 import { resolvePackagedNativeLock } from '../runtime/package/native-lock-artifact.js';
-import { stopOwnedTrackFixture } from '../runtime/qa-replay/track-auto-lifetime.js';
+import { stopOwnedTrackFixture } from './track_fixture_cleanup.mjs';
 import { fromJSON, get, object, set } from '../runtime/contracts/workspace/values.js';
 import { copyCritical, installedCodex } from '../scripts/smoke/artifacts.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';

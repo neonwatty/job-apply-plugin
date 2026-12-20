@@ -39,7 +39,7 @@ export function selectVeteranStatus(draft: Document, status: string): Document {
   set(result, 'value', text(value));
   return result;
 }
-export function answerPatch(base: Document, draft: Document): Document {
+function answerPatch(base: Document, draft: Document): Document {
   const result = new PythonObject<Value>();
   for (const key of keys(draft)) if (!has(base, key) || serialize(get(base, key)) !== serialize(get(draft, key))) set(result, key, get(draft, key));
   return result;
@@ -56,7 +56,6 @@ export function answerMutation(base: Document, draft: Document, remember: boolea
   set(result, 'rememberSensitive', remember);
   return serialize(result);
 }
-export const cloneAnswer = (record: Document): Document => copy(record);
 
 export function newAnswerDraft(consentOnly = false): Document {
   return object(parse(consentOnly

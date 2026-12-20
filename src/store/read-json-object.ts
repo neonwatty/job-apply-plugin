@@ -1,4 +1,5 @@
-import { parsePythonJson, PythonJsonError } from "../contracts/raw-json/parser.js";
+import { parsePythonJson } from "../contracts/raw-json/parser.js";
+import { PythonJsonError } from "../contracts/raw-json/errors.js";
 import type { PythonJson } from "../contracts/raw-json/value.js";
 import { readFileText } from "./read-file.js";
 import { requireObject, StoreValidationError } from "./validation.js";
