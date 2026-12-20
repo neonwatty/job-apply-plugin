@@ -17,8 +17,8 @@ function parseNameStatus(buffer) {
   return paths.filter(Boolean).map(normalizePath);
 }
 
-async function git(root, args, allowFailure = false) {
-  const result = await runCapture("git", args, { cwd: root });
+async function git(root, args, allowFailure = false, env) {
+  const result = await runCapture("git", args, { cwd: root, env });
   if (result.code !== 0 && !allowFailure) {
     throw new Error(result.stderr.trim() || `git ${args[0]} failed`);
   }
@@ -31,7 +31,7 @@ export async function resolveRevision(root, revision) {
 }
 
 async function defaultBase(root) {
-  for (const candidate of ["origin/staging", "HEAD~1", "HEAD"]) {
+  for (const candidate of ["origin/main", "HEAD~1", "HEAD"]) {
     if (await resolveRevision(root, candidate)) return candidate;
   }
   return "HEAD";
@@ -62,8 +62,8 @@ export async function collectChanges(root, requestedBase) {
   };
 }
 
-export async function trackedPaths(root) {
-  const result = await git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);
+export async function trackedPaths(root, env) {
+  const result = await git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], false, env);
   const candidates = result.stdout.split("\0").filter(Boolean).map(normalizePath);
   const present = await Promise.all(candidates.map(async (item) => {
     try {

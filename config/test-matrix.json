@@ -1325,6 +1325,7 @@
       "kind": "node-test",
       "include": [
         "tests_js/build-runtime.test.mjs",
+        "tests_js/native_hooks.test.mjs",
         "tests_js/ci-shadow.test.mjs",
         "tests_js/release-promotion.test.mjs",
         "tests_js/test-runner-execution.test.mjs",

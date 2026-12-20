@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { cleanEnvironment, indexSnapshot } from '../tools/local-checks/git.mjs';
+
+const source = fileURLToPath(new URL('../', import.meta.url));
+const localPath = '.agents/skills/autonomous-work/placeholder.txt';
+const good = "import { value } from './with space.mjs';\nconsole.log(value);\n";
+const broken = good + 'debugger;\n';
+
+async function fixture(t) {
+  const temp = await mkdtemp(join(tmpdir(), 'native hook test '));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = join(temp, 'checkout'), remote = join(temp, 'remote.git'), sibling = join(temp, 'sibling');
+  await mkdir(root);
+  const env = { ...cleanEnvironment(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'empty-config') };
+  // Never inherit a runner's test context into a nested Git or npm process.
+  delete env.NODE_TEST_CONTEXT;
+  function run(program, args, failure) {
+    const result = spawnSync(program, args, { cwd: root, env, encoding: 'utf8', timeout: 60000 });
+    const output = result.stdout + result.stderr;
+    assert.ifError(result.error);
+    if (failure) {
+      assert.notEqual(result.status, 0, output);
+      assert.match(output, failure);
+    } else assert.equal(result.status, 0, output);
+    return output.trim();
+  }
+  const git = (...args) => run('git', args);
+  const put = async (file, text) => {
+    await mkdir(dirname(join(root, file)), { recursive: true });
+    await writeFile(join(root, file), text);
+  };
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  git('init', '-q', '--bare', '-b', 'main', remote);
+  git('remote', 'add', 'origin', remote);
+  for (const path of ['.githooks', '.gitignore', 'eslint.config.mjs', 'tools/lint.mjs', 'tools/local-checks', 'tools/test-runner', 'docs/migration/evidence/p03/retry2/reference-consumers.json']) {
+    await cp(join(source, path), join(root, path), { recursive: true });
+  }
+  await symlink(await realpath(join(source, 'node_modules')), join(root, 'node_modules'),
+    process.platform === 'win32' ? 'junction' : 'dir');
+  const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'));
+  const scripts = Object.fromEntries(['lint', 'knip', 'knip:production', 'verify:deep', 'hooks:install']
+    .map(key => [key, pkg.scripts[key]]));
+  const devDependencies = Object.fromEntries(['eslint', '@eslint/js', 'eslint-plugin-react-hooks', 'globals',
+    'typescript', 'typescript-eslint', 'knip'].map(key => [key, pkg.devDependencies[key]]));
+  await put('package.json', JSON.stringify({ name: 'hook-fixture', private: true, type: 'module', scripts, devDependencies }));
+  await put('package-lock.json', '{}\n');
+  await put('tsconfig.json', '{"compilerOptions":{}}');
+  await put('knip.json', JSON.stringify({ entry: ['main.mjs!', 'tests/*.test.mjs'], project: ['*.mjs!', 'tests/*.mjs'] }));
+  const indexChange = "if (require('node:fs').existsSync('switch-index')) " +
+    "require('node:child_process').execFileSync('git', ['-C', " + JSON.stringify(root) + ", 'add', 'late.txt']);";
+  const suite = (id, tiers) => ({ id, tiers, kind: 'command', command: ['node', '-e',
+    indexChange + "if (require('node:fs').existsSync('fail-" + id + "')) throw Error('fixture " + id + " failure')"] });
+  await put('config/test-matrix.json', JSON.stringify({
+    schemaVersion: 1, runtime: 'typescript', globalPaths: ['broad.txt'],
+    ownership: [{ paths: ['**'], suites: ['fast'] }],
+    suites: [suite('fast', ['fast', 'full']), suite('affected', ['full'])],
+  }));
+  await put('main.mjs', good);
+  await put('with space.mjs', 'export const value = 1;\n');
+  await put('tests/use.test.mjs', 'import "../main.mjs";\n');
+  git('add', '.');
+  git('commit', '-qm', 'fixture');
+  git('push', '-q', 'origin', 'main');
+  git('worktree', 'add', '-q', '--detach', sibling);
+  git('checkout', '-qb', 'topic');
+  for (let i = 0; i < 2; i++) run('npm', ['run', 'hooks:install']);
+  assert.equal(git('config', '--worktree', '--get', 'core.hooksPath'), await realpath(join(root, '.githooks')));
+  assert.equal(git('-C', sibling, 'config', '--get-regexp', '^core[.]hooks[Pp]ath$|^core[.]bare$'), 'core.bare false');
+  const refs = () => git('ls-remote', '--heads', 'origin');
+  const rejectPush = (pattern, ...specs) => {
+    const before = refs();
+    run('git', ['push', 'origin', ...specs], pattern);
+    assert.equal(refs(), before);
+  };
+  return { root, git, run, put, refs, rejectPush };
+}
+
+test('native commit validates only staged bytes, including renames, deletion and policy changes', async t => {
+  const { root, git, run, put } = await fixture(t);
+  await put('main.mjs', broken);
+  git('add', 'main.mjs');
+  await put('main.mjs', good);
+  run('git', ['commit', '-m', 'staged warning'], /no-debugger/);
+  assert.equal(git('show', ':main.mjs'), broken.trim());
+  git('add', 'main.mjs');
+  git('mv', 'with space.mjs', 'new [space].mjs');
+  await put('main.mjs', good.replace('with space', 'new [space]'));
+  git('add', 'main.mjs');
+  await put('main.mjs', broken);
+  assert.match(git('commit', '-m', 'staged rename'), /Checked 2 tracked/);
+  assert.equal(await readFile(join(root, 'main.mjs'), 'utf8'), broken);
+  git('rm', 'new [space].mjs');
+  assert.match(git('commit', '-m', 'deletion'), /No staged JavaScript/);
+  await put('tsconfig.json', '{}\n');
+  git('add', 'tsconfig.json');
+  assert.match(git('commit', '-m', 'config'), /Checked [1-9]\d+ tracked/);
+  await put('switch-index', 'change index during validation');
+  await put('late.txt', 'late change');
+  git('add', 'switch-index');
+  run('git', ['commit', '-m', 'changed index'], /Index changed during validation/);
+  git('rm', '-fq', 'switch-index', 'late.txt');
+  await put('note', 'trailing space \n');
+  git('add', 'note');
+  run('git', ['commit', '-m', 'whitespace'], /trailing whitespace|git diff failed/);
+});
+
+test('native push checks the exact refs, full lint, both Knip modes, fast tests and local-only history', async t => {
+  const { root, git, run, put, refs, rejectPush } = await fixture(t);
+  await put('main.mjs', good + '// clean change\n');
+  git('add', 'main.mjs');
+  git('commit', '-qm', 'clean change');
+  const clean = git('rev-parse', 'HEAD');
+  const first = git('push', 'origin', 'topic');
+  for (const name of ['quality-lint', 'quality-knip', 'quality-knip-production']) assert.match(first, new RegExp(name));
+  assert.ok(refs().includes(clean));
+  await put('main.mjs', broken);
+  git('add', 'main.mjs');
+  const bad = indexSnapshot(root).commit;
+  await put('main.mjs', good);
+  git('add', 'main.mjs');
+  rejectPush(/no-debugger/, 'HEAD:refs/heads/first', bad + ':refs/heads/second');
+  await put('orphan.mjs', 'export const unused = 1;\n');
+  git('add', 'orphan.mjs');
+  rejectPush(/orphan.mjs/, indexSnapshot(root).commit + ':refs/heads/orphan');
+  await put('tests/use.test.mjs', "import { unused } from '../orphan.mjs';\nconsole.log(unused);\n");
+  git('add', 'tests/use.test.mjs');
+  rejectPush(/\[quality-knip-production\].*orphan.mjs/, indexSnapshot(root).commit + ':refs/heads/test-only');
+  git('rm', '-fq', 'orphan.mjs');
+  git('restore', '--source=HEAD', '--staged', '--worktree', 'tests/use.test.mjs');
+  await put('fail-fast', 'fail');
+  git('add', 'fail-fast');
+  rejectPush(/fixture fast failure/, indexSnapshot(root).commit + ':refs/heads/fast');
+  git('rm', '-fq', 'fail-fast');
+  await put(localPath, 'inert placeholder\n');
+  git('add', '-f', localPath);
+  run('git', ['commit', '-m', 'blocked'], /local-only skill is staged/);
+  const privateCommit = indexSnapshot(root).commit;
+  rejectPush(/Local-only skill in commit history/, privateCommit + ':refs/heads/blocked');
+  const removed = git('commit-tree', 'HEAD^{tree}', '-p', privateCommit, '-m', 'removed');
+  rejectPush(/Local-only skill in commit history/, removed + ':refs/heads/removed');
+  git('push', '-q', 'origin', 'topic:refs/heads/first', 'topic:refs/heads/second');
+  assert.equal(refs().split('\n').filter(ref => ref.startsWith(clean)).length, 3);
+  git('push', '-q', 'origin', '--delete', 'topic');
+  assert.ok(!refs().includes('refs/heads/topic'));
+});
+
+test('native push accepts a matching deep receipt and rejects stale or incomplete results', async t => {
+  const { root, git, run, put, rejectPush } = await fixture(t);
+  await put('broad.txt', 'changed\n');
+  git('add', 'broad.txt');
+  git('commit', '-qm', 'needs deep checks');
+  rejectPush(/Broader validation required/, 'topic');
+  const deep = ['run', 'verify:deep', '--', '--head', git('rev-parse', 'HEAD'), '--base', git('rev-parse', 'origin/main')];
+  run('npm', deep);
+  const dir = join(root, '.git/local-checks');
+  const receipts = await Promise.all((await readdir(dir)).filter(f => f.endsWith('.json')).map(async name => {
+    const path = join(dir, name);
+    return { path, data: JSON.parse(await readFile(path, 'utf8')) };
+  }));
+  const { path, data } = receipts.find(item => item.data.mode === 'deep');
+  assert.ok(data.results.some(item => item.id === 'affected' && item.status === 'passed'));
+  await writeFile(path, JSON.stringify({ ...data, expiresAt: 0 }));
+  rejectPush(/Broader validation required/, 'topic');
+  const omit = rows => rows.filter(row => row.id !== 'quality-knip-production');
+  await writeFile(path, JSON.stringify({ ...data, suites: omit(data.suites), results: omit(data.results) }));
+  rejectPush(/Broader validation required/, 'topic');
+  await writeFile(path, JSON.stringify({ ...data, commit: data.base }));
+  rejectPush(/Broader validation required/, 'topic');
+  await writeFile(path, JSON.stringify(data));
+  assert.match(git('push', 'origin', 'topic'), /Reusing verified local checks/);
+});

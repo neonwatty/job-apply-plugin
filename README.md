@@ -662,7 +662,7 @@ Run the deterministic checks, then prepare a supervised advisory replay through 
 ```bash
 npm ci
 npx playwright install --with-deps chromium
-npm run test:affected -- --base origin/staging
+npm run test:affected -- --base origin/main
 npm run test:release
 git diff --check
 node runtime/cli/native-qa-replay.js prepare --fixture linkedin-easy-apply-screening-2026-08-v1 --scenario linkedin-screening
@@ -805,7 +805,7 @@ Before opening a PR, use the [TypeScript testing tiers](docs/testing.md):
 ```bash
 npm ci
 npx playwright install chromium
-npm run test:affected -- --base origin/staging
+npm run test:affected -- --base origin/main
 npm run test:release
 git diff --check
 ```

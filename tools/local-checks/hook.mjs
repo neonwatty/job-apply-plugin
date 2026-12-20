@@ -1,15 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { changedPaths, git, indexSnapshot, indexTree, pushTargets, resolveCommit } from './git.mjs';
+import { checkHistory, checkIndexTree } from './private-path.mjs';
+import { normalizeLauncher } from './quality.mjs';
 import { runTarget } from './run.mjs';
 import { interruptLocalChecks } from './process.mjs';
 
 export async function main(args = process.argv.slice(2)) {
   const root = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
+  normalizeLauncher(root);
   const [mode, ...rest] = args;
   if (mode === 'pre-commit' || mode === 'commit') {
     if (rest.length) throw new Error('Commit checks take no arguments.');
     const target = indexSnapshot(root);
+    checkIndexTree(root, target.tree);
     git(root, ['diff', '--cached', '--check'], { hookIndex: true });
     await runTarget(root, target, { mode: 'commit', paths: [] });
     if (indexTree(root) !== target.tree) {
@@ -18,7 +22,7 @@ export async function main(args = process.argv.slice(2)) {
     return;
   }
   let targets;
-  const baseRef = git(root, ['config', '--get', 'localChecks.baseRef'], { allowFailure: true }).trim() || 'origin/staging';
+  const baseRef = git(root, ['config', '--get', 'localChecks.baseRef'], { allowFailure: true }).trim() || 'origin/main';
   if (mode === 'pre-push') {
     if (rest.length !== 2) throw new Error('Expected Git pre-push remote arguments.');
     targets = pushTargets(root, readFileSync(0, 'utf8'), baseRef);
@@ -36,6 +40,7 @@ export async function main(args = process.argv.slice(2)) {
     targets = [{ commit, base: base ? resolveCommit(root, base)
       : git(root, ['merge-base', resolveCommit(root, baseRef), commit]).trim(), tag }];
   } else throw new Error('Unknown local validation tier.');
+  for (const { commit } of targets) checkHistory(root, commit);
   for (const target of targets) {
     await runTarget(root, target, { mode: mode === 'deep' ? 'deep' : 'push',
       paths: changedPaths(root, target.base, target.commit) });

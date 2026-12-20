@@ -15,7 +15,7 @@ Run `npm ci` at the repository root. Install Chromium for browser checks with
 
 ```text
 npm run test:fast
-npm run test:affected -- --base origin/staging
+npm run test:affected -- --base origin/main
 npm run test:full
 npm run test:platform
 npm run test:release
@@ -191,10 +191,45 @@ Validation also checks installed packages on Linux and macOS. Nightly runs the
 same native full tier. Repository rulesets must separately require PR gate;
 a workflow's existence alone does not enforce merge protection.
 
-Install local hooks with `npm run hooks:install`. Hooks use the native required
-matrix and Node environment identity; Python is not a local prerequisite.
-Historical consumer-graph evidence remains available for reference maintenance,
-but it cannot add Python tests to the required plan.
+## Native Git hooks
+
+Use a full-history checkout. For an existing shallow clone run
+`git fetch --unshallow origin`. Fetch the intended base before checking
+a new branch. After installing dependencies, run these in each worktree.
+
+```sh
+npm run hooks:install
+git config --show-origin --get core.hooksPath
+npm run verify:commit
+```
+
+The installer sets a worktree-specific path to the two executable hooks in
+`.githooks/`. Repeating it is safe. It stops if another hook directory or
+active default hooks are present. Preserve those hooks and integrate the
+two scripts with your existing setup. Reinstall if you move the checkout.
+
+Pre-commit checks whitespace and runs lint and the fast suites against a
+temporary checkout of the Git index. Lint covers staged source files and
+runs in full for configuration or dependency changes. Check
+`git diff --cached` for partially staged repairs. The hook never stages edits.
+If the index changes during validation, review it and retry.
+
+Pre-push checks each nondeleted ref at its actual commit, using the old
+remote commit or, on first push, the merge base with `origin/main`.
+For an intentional staging target, run
+`git config --worktree localChecks.baseRef origin/staging`. Restore the
+default with `git config --worktree --unset localChecks.baseRef`.
+Run `npm run test:affected -- --base origin/staging` for that target.
+
+Every push needs full lint, both Knip scans, fast checks and affected
+coverage. Run `npm run verify:push` to preview checks for a new branch.
+If the hook requests broader checks, run the printed `npm run verify:deep`
+command with the exact head and base, including `--release` when shown.
+Retry the push from the same worktree and environment. A matching passing
+receipt lasts up to 24 hours. Changes to commits, base, dependencies, policy,
+selected checks or environment require fresh evidence. Fetch missing remote
+objects and run `npm ci` in a checkout matching the target lockfile.
+Historical consumer analysis cannot add Python suites to required checks.
 
 Production code lives under `src/`, checked-in output under `runtime/`, and the
 React app under `apps/companion/`. Python trees are historical reference code.
