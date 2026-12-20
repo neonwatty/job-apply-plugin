@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -70,6 +71,13 @@ export async function serve(fixture: Fixture, expectedFilename: string, shutdown
   let trackAuto: ReturnType<typeof trackAutoPortal> | undefined;
   let submission: ReturnType<typeof createApprovedSubmission> | undefined;
   const requests = new Set<Promise<void>>();
+  // A browser can preconnect without ever sending headers. server.close()
+  // drains HTTP requests but can wait indefinitely on these unused sockets.
+  const awaitingFirstRequest = new Set<Socket>();
+  function shutdown() {
+    server.close();
+    for (const socket of awaitingFirstRequest) socket.destroy();
+  }
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
     const port = (server.address() as { port: number }).port, path = new URL(request.url ?? '/', `http://127.0.0.1:${port}`).pathname;
     try {
@@ -94,7 +102,7 @@ export async function serve(fixture: Fixture, expectedFilename: string, shutdown
       if (request.method !== 'POST') return json(response, 405, { error: 'method not allowed' });
       if (path === '/__qa/shutdown') {
         if (!local(request, port) || !capability(request, shutdownToken)) return json(response, 404, { error: 'not found' });
-        send(response, 204); setImmediate(() => server.close()); return;
+        send(response, 204); setImmediate(shutdown); return;
       }
       if (path === '/__qa/track-auto/verify') {
         if (!trackAuto || !local(request, port) || request.headers.origin !== undefined || !capability(request, shutdownToken))
@@ -143,10 +151,15 @@ export async function serve(fixture: Fixture, expectedFilename: string, shutdown
     } catch { return json(response, 400, { error: 'invalid request body' }); }
   };
   const server = createServer((request, response) => {
+    awaitingFirstRequest.delete(request.socket);
     const operation = handle(request, response);
     requests.add(operation);
     const settled = () => { requests.delete(operation); };
     void operation.then(settled, settled);
+  });
+  server.on('connection', socket => {
+    awaitingFirstRequest.add(socket);
+    socket.once('close', () => awaitingFirstRequest.delete(socket));
   });
   return new Promise((resolvePromise, reject) => {
     const stop = () => { server.close(); server.closeAllConnections(); };
