@@ -305,8 +305,9 @@ With no tracked changes, the doctor also previews receipt reuse for HEAD on a
 first push. For an existing remote branch pass its previous commit with
 `npm run hooks:doctor -- --base <commit>`. Add `--release` for a tag.
 Fetch the intended base first. A missing or outdated receipt is advisory
-and prints the deep command when needed. With tracked changes the doctor
-skips that preview. Pre-push always checks the actual outgoing commit and
+and prints the deep command when needed. The doctor skips the preview with
+tracked changes or index flags that can hide them, including skip-worktree
+and assume-unchanged. Pre-push always checks the actual outgoing commit and
 base, and rejects missing, expired or incomplete evidence when required.
 
 Pre-commit checks whitespace and runs lint and the fast suites against a

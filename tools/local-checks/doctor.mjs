@@ -119,8 +119,11 @@ async function main(args) {
 
   const target = { commit, base: comparison, tag };
   console.log('HEAD ' + commit + ' compared with ' + comparison);
-  if (git(root, ['--no-optional-locks', 'diff', '--no-ext-diff', '--name-only', '-z', 'HEAD'])) {
-    console.log('Receipt preview unavailable with tracked changes. Pre-push checks the committed snapshot.');
+  // Only ordinary cached files (H) are safe to compare with git diff. Index
+  // flags such as skip-worktree and assume-unchanged can conceal edited bytes.
+  const flagged = git(root, ['ls-files', '-v', '-z']).split('\0').some(row => row && !row.startsWith('H '));
+  if (flagged || git(root, ['--no-optional-locks', 'diff', '--no-ext-diff', '--name-only', '-z', 'HEAD'])) {
+    console.log('Receipt preview unavailable with tracked changes or index flags. Pre-push checks the committed snapshot.');
     return;
   }
   await check('receipt preview', async () => {

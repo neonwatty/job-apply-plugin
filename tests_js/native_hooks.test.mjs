@@ -238,6 +238,16 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
   await put('broad.txt', 'changed\n');
   git('add', 'broad.txt');
   git('commit', '-qm', 'needs deep checks');
+  const matrixPath = 'config/test-matrix.json';
+  const original = await readFile(join(root, matrixPath), 'utf8');
+  for (const flag of ['skip-worktree', 'assume-unchanged']) {
+    git('update-index', '--' + flag, matrixPath);
+    await put(matrixPath, JSON.stringify({ ...JSON.parse(original), globalPaths: [] }));
+    assert.equal(git('diff', 'HEAD', '--', matrixPath), '');
+    assert.match(run('npm', ['run', 'hooks:doctor']), /Receipt preview unavailable/);
+    await put(matrixPath, original);
+    git('update-index', '--no-' + flag, matrixPath);
+  }
   rejectPush(/Broader validation required/, 'topic');
   const deep = ['run', 'verify:deep', '--', '--head', git('rev-parse', 'HEAD'), '--base', git('rev-parse', 'origin/main')];
   run('npm', deep);
