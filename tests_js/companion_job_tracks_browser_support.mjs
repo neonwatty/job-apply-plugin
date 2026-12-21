@@ -5,16 +5,17 @@ import { coverLetterReplay } from './cover_letter_browser_support.mjs';
 const aiLetterText = 'Dear Hiring Team,\n\nI build reliable AI tools for fictional research teams.\n\nRegards,\nFictional Applicant';
 const consultingLetterText = 'Dear Hiring Team,\n\nI help fictional teams plan and deliver small software projects.\n\nRegards,\nFictional Applicant';
 
-async function holdResponse(page, url) {
+async function holdResponse(page, url, { keepUntilRemoved = false } = {}) {
   const { promise: held, resolve: responseHeld } = Promise.withResolvers();
   const { promise: resume, resolve: release } = Promise.withResolvers();
-  await page.route(url, async route => {
+  const handler = async route => {
     const response = await route.fetch();
     responseHeld(response.status());
     await resume;
     await route.fulfill({ response });
-  }, { times: 1 });
-  return { held, release };
+  };
+  await page.route(url, handler, keepUntilRemoved ? {} : { times: 1 });
+  return { held, release, remove: () => page.unroute(url, handler) };
 }
 
 async function prepareApprovedJob(page, installed, job, resumeId, letter) {
@@ -94,29 +95,34 @@ export async function companionJobTracksBrowser(page, cli, { resumeId, defaultRe
     assert.equal(await response.finished(), null);
   }
   async function saveWorkspaceSettings(whileSaving) {
-    // Companion gives requests 30s and stays busy through both refresh reads.
-    // It also clears busy on failure, so the button alone cannot prove success.
+    // Busy covers tracks and state, but the cover-letter read runs independently.
+    // Wait for all three to finish before changing interception or starting another save.
     await Promise.all([
       expectRequest('PATCH', '/api/job-tracks/settings'),
       expectRequest('GET', '/api/job-tracks'),
       expectRequest('GET', '/api/state'),
+      expectRequest('GET', '/api/cover-letters'),
       saveSettings.click().then(whileSaving),
     ]);
     await waitUntilIdle();
     assert.deepEqual(await panel.locator(':scope > [role="alert"]').allTextContents(), []);
   }
-  const settingsResponse = await holdResponse(page, '**/api/job-tracks/settings');
   await zone.fill('America/Phoenix');
-  await saveWorkspaceSettings(async () => {
-    try {
+  // A one-shot route disables Chromium interception just as the PATCH starts
+  // its refresh requests. Keep the route active until those requests finish.
+  const settingsResponse = await holdResponse(page, '**/api/job-tracks/settings', { keepUntilRemoved: true });
+  try {
+    await saveWorkspaceSettings(async () => {
       assert.equal(await settingsResponse.held, 200);
       assert.equal(await saveSettings.isDisabled(), true);
       await approvalMode.selectOption('automatic');
       await zone.fill('UTC');
-    } finally {
       settingsResponse.release();
-    }
-  });
+    });
+  } finally {
+    settingsResponse.release();
+    await settingsResponse.remove();
+  }
   assert.equal(await approvalMode.inputValue(), 'automatic');
   assert.equal(await zone.inputValue(), 'UTC');
   const savedSettings = (await call('track-list')).settings;
