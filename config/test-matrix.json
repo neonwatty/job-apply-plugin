@@ -1466,6 +1466,8 @@
       "kind": "node-test",
       "include": [
         "tests_js/required_companion.test.mjs",
+        "tests_js/form_review.test.mjs",
+        "tests_js/form_review_corrections.test.mjs",
         "tests_js/required_track_auto_companion.test.mjs",
         "tests_js/workspace_normal_handoff.test.mjs",
         "tests_js/workspace_native_job_tracks.test.mjs",
