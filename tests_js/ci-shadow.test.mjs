@@ -1,13 +1,47 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
 import { evaluateGate } from '../tools/ci/gate.mjs';
+import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
+import { buildReceipt } from '../tools/test-runner/receipt.mjs';
 import { qualitySuites } from '../tools/local-checks/quality.mjs';
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
+
+test('a required hosted suite needs exactly one matching pass', () => {
+  const pass = { id: 'required', status: 'passed', durationMs: 1 };
+  const skipped = { ...pass, status: 'skipped' };
+  for (const results of [
+    [], [pass, pass], [{ ...pass, id: 'other' }], [skipped],
+    [{ ...pass, status: 'failed' }], [{ ...pass, status: 'unknown' }],
+  ]) {
+    const receipt = requiredSuiteReceipt(pass.id, results);
+    assert.equal(receipt.status, 'failed');
+    assert.deepEqual(receipt.timings, results);
+  }
+  assert.equal(requiredSuiteReceipt(pass.id, [pass]).status, 'passed');
+  // Local multi-platform tiers intentionally include inapplicable suites.
+  assert.equal(buildReceipt({ suiteIds: [pass.id] }, [skipped]).status, 'passed');
+});
+
+test('a misassigned CI job fails the CLI and retains its skipped timing', t => {
+  const id = process.platform === 'win32' ? 'macos-native-source' : 'windows-native-lock';
+  const dir = fs.mkdtempSync(join(tmpdir(), 'ci-misassigned-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'receipt.json');
+  const result = spawnSync(process.execPath, ['tools/ci/run-suite.mjs', id, path], { encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes(id + ': skipped'), result.stderr);
+  const receipt = JSON.parse(fs.readFileSync(path, 'utf8'));
+  assert.equal(receipt.status, 'failed');
+  assert.deepEqual(receipt.selectedSuites, [id]);
+  assert.deepEqual(receipt.timings, [{ id, status: 'skipped', durationMs: 0 }]);
+});
 
 test('nightly runs each applicable full suite exactly once per platform', () => {
   const { suites } = JSON.parse(read('config/test-matrix.json'));

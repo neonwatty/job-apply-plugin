@@ -11,6 +11,14 @@ import { buildReceipt, writeReceipt } from "../test-runner/receipt.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+export function requiredSuiteReceipt(suiteId, results) {
+  const receipt = buildReceipt({ suiteIds: [suiteId] }, results);
+  if (results.length !== 1 || results[0].id !== suiteId || results[0].status !== "passed") {
+    receipt.status = "failed";
+  }
+  return receipt;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const [suiteId, receiptPath] = argv;
   if (!suiteId || argv.length > 2) throw new Error("usage: run-suite.mjs <suite-id> [receipt-path]");
@@ -23,8 +31,12 @@ export async function main(argv = process.argv.slice(2)) {
   let results;
   try { results = await executeSuites(ROOT, [suite], tracked, { concurrency: 1, environment: host.environment }); }
   finally { await host.cleanup(); }
-  const receipt = buildReceipt({ suiteIds: [suiteId], fallbackReason: null }, results);
+  const receipt = requiredSuiteReceipt(suiteId, results);
   if (receiptPath) await writeReceipt(ROOT, receiptPath, receipt);
+  if (receipt.status === "failed") {
+    const observed = results.map(result => `${result.id}: ${result.status}`).join(", ");
+    console.error(`Expected one passing result for ${suiteId} on ${process.platform}, got ${observed || "none"}`);
+  }
   return receipt.status === "passed" ? 0 : 1;
 }
 
