@@ -30,9 +30,53 @@ test('installation enables executable hooks in worktree scope and is repeatable'
   const root = await fixture(t);
   assert.equal(run(root).status, 0);
   assert.equal(run(root).status, 0);
-  assert.equal(config(root, '--worktree', '--get', 'core.hooksPath').stdout.trim(), join(await realpath(root), '.githooks'));
+  assert.equal(config(root, '--worktree', '--get', 'core.hooksPath').stdout.trim(), '.githooks');
   assert.equal(config(root, '--local', '--get', 'core.hooksPath').status, 1);
   if (process.platform !== 'win32') assert.ok((await stat(join(root, '.githooks/pre-commit'))).mode & 0o100);
+});
+
+async function linkedFixture(t) {
+  const root = await realpath(await fixture(t));
+  assert.equal(run(root).status, 0);
+  git(root, ['add', '.githooks']);
+  git(root, ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'hook fixture']);
+  const legacy = join(root, '.githooks');
+  assert.equal(config(root, '--worktree', 'core.hooksPath', legacy).status, 0);
+  const linked = join(root, 'linked checkout');
+  git(root, ['worktree', 'add', '--detach', linked]);
+  // Exercise the copied configuration even on versions that don't inherit it.
+  assert.equal(config(linked, '--worktree', 'core.hooksPath', legacy).status, 0);
+  return { root, linked, legacy };
+}
+
+test('a linked worktree repairs a copied path and runs its own hook', async t => {
+  const { root, linked, legacy } = await linkedFixture(t);
+  assert.equal(config(linked, '--worktree', 'localChecks.baseRef', 'origin/staging').status, 0);
+  const installed = run(linked);
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.equal(run(linked).status, 0);
+  assert.equal(config(linked, '--get', 'core.hooksPath').stdout.trim(), '.githooks');
+  assert.equal(config(linked, '--get', 'localChecks.baseRef').stdout.trim(), 'origin/staging');
+  assert.equal(config(root, '--get', 'core.hooksPath').stdout.trim(), legacy);
+  const hook = join(linked, '.githooks', 'pre-commit');
+  await writeFile(hook, '#!/bin/sh\necho linked-hook >&2\n');
+  const result = spawnSync('git', ['hook', 'run', 'pre-commit'], {
+    cwd: linked, env: cleanEnvironment(), encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /linked-hook/);
+  assert.equal(await readFile(join(legacy, 'pre-commit'), 'utf8'), '#!/bin/sh\nexit 0\n');
+});
+
+test('the installer preserves custom sibling and unrelated absolute hook directories', async t => {
+  const { linked, legacy } = await linkedFixture(t);
+  await writeFile(join(legacy, 'pre-push'), '#!/bin/sh\nexit 17\n');
+  for (const path of [legacy, join(await realpath(await fixture(t)), '.githooks')]) {
+    assert.equal(config(linked, '--worktree', 'core.hooksPath', path).status, 0);
+    assert.match(run(linked).stderr, /existing hooksPath/);
+    assert.equal(config(linked, '--get', 'core.hooksPath').stdout.trim(), path);
+  }
 });
 
 test('installation refuses to disable an existing default hook of any kind', async (t) => {

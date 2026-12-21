@@ -1,22 +1,46 @@
 import { spawnSync } from 'node:child_process';
 import { access, chmod, readdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { cleanEnvironment, git } from './git.mjs';
 
 const root = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
 const hooks = resolve(root, '.githooks');
+const names = ['pre-commit', 'pre-push'];
 function config(args, optional = false) {
   const result = spawnSync('git', ['config', ...args], { cwd: root,
     env: cleanEnvironment(), encoding: 'utf8', timeout: 3000 });
   if (result.error || (result.status !== 0 && !(optional && result.status === 1))) {
     throw new Error('Unable to configure worktree hooks.');
   }
-  return result.stdout.trim();
+  return result.stdout.replace(/\n$/, '');
 }
+
+// Git can copy config.worktree when creating a linked checkout. Only migrate
+// the old absolute setting when it points to unmodified hooks in this repo.
+async function copiedHooks(current) {
+  if (!isAbsolute(current) || config(['--bool', '--get', 'extensions.worktreeConfig'], true) !== 'true'
+    || config(['--worktree', '--get', 'core.hooksPath'], true) !== current) return false;
+  const other = dirname(current);
+  if (resolve(other, '.githooks') !== current) return false;
+  const registered = git(root, ['worktree', 'list', '--porcelain', '-z']).split('\0');
+  if (!registered.includes('worktree ' + other)) return false;
+  const common = cwd => resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']).trim());
+  if (common(other) !== common(root)) return false;
+  const entries = await readdir(current, { withFileTypes: true });
+  if (entries.length !== names.length || !entries.every(entry => entry.isFile() && names.includes(entry.name))) {
+    return false;
+  }
+  const paths = names.map(name => '.githooks/' + name);
+  const tracked = git(root, ['ls-tree', 'HEAD', '--', ...paths]);
+  return tracked.trim().split('\n').length === names.length
+    && tracked === git(other, ['ls-tree', 'HEAD', '--', ...paths])
+    && !git(other, ['diff', '--no-ext-diff', '--name-only', 'HEAD', '--', ...paths]);
+}
+
 try {
   if (process.argv.length !== 2) throw new Error('hooks:install takes no arguments.');
   const current = config(['--get', 'core.hooksPath'], true);
-  if (current && resolve(root, current) !== hooks) {
+  if (current && resolve(root, current) !== hooks && !await copiedHooks(current)) {
     throw new Error('An existing hooksPath is configured; integrate these hooks without replacing it.');
   }
   if (!current) {
@@ -28,18 +52,18 @@ try {
       throw new Error('Existing default Git hooks found; integrate without disabling them.');
     }
   }
-  for (const name of ['pre-commit', 'pre-push']) {
+  for (const name of names) {
     await access(resolve(hooks, name));
     await chmod(resolve(hooks, name), 0o755);
   }
   // Worktree-specific path avoids pointing sibling checkouts at this checkout.
-  if (config(['--get', 'extensions.worktreeConfig'], true) !== 'true') {
+  if (config(['--bool', '--get', 'extensions.worktreeConfig'], true) !== 'true') {
     if (config(['--local', '--get', 'core.worktree'], true)
       || config(['--local', '--get', 'core.bare'], true) === 'true') {
       throw new Error('Custom worktree/bare configuration needs explicit hook installation.');
     }
     config(['--local', 'extensions.worktreeConfig', 'true']);
   }
-  config(['--worktree', 'core.hooksPath', hooks]);
+  config(['--worktree', 'core.hooksPath', '.githooks']);
   console.log('Installed pre-commit/pre-push hooks for this worktree only.');
 } catch (error) { console.error(error.message); process.exitCode = 1; }

@@ -233,10 +233,13 @@ git config --show-origin --get core.hooksPath
 npm run verify:commit
 ```
 
-The installer sets a worktree-specific path to the two executable hooks in
-`.githooks/`. Repeating it is safe. It stops if another hook directory or
-active default hooks are present. Preserve those hooks and integrate the
-two scripts with your existing setup. After moving a checkout, inspect
+The installer sets `core.hooksPath` to `.githooks` in worktree config. Git
+resolves it from the current checkout, including after a move. Repeating the
+install is safe. If Git copied a previous absolute setting from another
+registered worktree, the installer can repair it when the two tracked hooks
+match and the original hooks are unmodified. It stops for custom hook
+directories or active default hooks. Preserve those hooks and integrate
+the two scripts with your existing setup. For older moved checkouts, inspect
 `git config --worktree --get core.hooksPath`. Only if it still names this
 checkout's previous absolute `.githooks` directory, remove the stale setting
 with `git config --worktree --unset core.hooksPath` and repeat installation.
