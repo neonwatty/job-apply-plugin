@@ -226,6 +226,7 @@ export async function runAttemptBroker(root, service, provider, options = {}, ap
         process.on('SIGTERM', stop);
         process.on('SIGINT', stop);
         idle = setTimeout(stop, options.idleMilliseconds ?? attemptIdleMilliseconds);
+        options.onReady?.();
         await stoppedPromise;
     }
     finally {

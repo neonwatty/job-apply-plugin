@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { open, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -67,6 +67,15 @@ await withWindowsStore(root, artifact, async provider => {
   await initializeJobsFixture(root);
   const repository = new NativeJobsRepository(root, provider);
   const jobs = new JobsService(repository, now), claims = new ClaimsService(repository, now);
+  const pidPath = join(root, '.job-apply-attempt.pid');
+  async function startBroker() {
+    // Opening the stale PID to poll for replacement can block that very rename on Windows.
+    const ready = Promise.withResolvers();
+    const done = runAttemptBroker(root, claims, provider, { idleMilliseconds: 5000, onReady: ready.resolve });
+    await Promise.race([ready.promise, done.then(() => { throw new Error('broker stopped before readiness'); })]);
+    assert.equal(await readFile(pidPath, 'utf8'), `${process.pid}\n`);
+    return { done };
+  }
   for (const id of ['job', 'other']) {
     await jobs.create(fromJSON({ id, url: `https://example.invalid/${id}`, role: 'Engineer', company: 'Synthetic', ats: 'greenhouse' }));
   }
@@ -84,14 +93,12 @@ await withWindowsStore(root, artifact, async provider => {
   await assert.rejects(requestAttempt(root, fromJSON({ command: 'heartbeat' })), /attempt unavailable/);
 
   await claims.select('job', 1n, true);
-  const running = runAttemptBroker(root, claims, provider, { idleMilliseconds: 5000 });
-  await eventually(async () => !!(await stat(join(root, '.job-apply-attempt.pid')).catch(() => null)));
+  const { done: running } = await startBroker();
   const key = await readAttemptKey(root), path = attemptPipePath(root, key);
   assert.equal(key.length, 32);
   for (const name of ['.job-apply-attempt.key', '.job-apply-attempt.lock', '.job-apply-attempt.pid']) {
     requireWindowsPrivate(join(root, name), false);
   }
-  assert.match(await readFile(join(root, '.job-apply-attempt.pid'), 'utf8'), /^\d+\n$/);
 
   // A second broker cannot take the lock or rotate the key while the first one runs.
   await assert.rejects(runAttemptBroker(root, claims, provider), /attempt already running/);
@@ -153,10 +160,26 @@ await withWindowsStore(root, artifact, async provider => {
   const coordinator = join(root, 'coordinator.json');
   const stale = await readAttemptKey(root), before = await readFile(coordinator);
   await assert.rejects(requestAttempt(root, fromJSON({ command: 'heartbeat' })), /attempt unavailable/);
-  const recovered = runAttemptBroker(root, claims, provider, { idleMilliseconds: 5000 });
-  // The new PID is published after the new pipe is listening and the key is complete.
-  await eventually(async () => await readFile(join(root, '.job-apply-attempt.pid'), 'utf8') === `${process.pid}\n`);
-  assert.notDeepEqual(await readAttemptKey(root), stale);
+  // Hold the old reader across publication to exercise the former polling race deterministically.
+  const reader = await open(pidPath, 'r');
+  let notified = false;
+  try {
+    await assert.rejects(runAttemptBroker(root, claims, provider, {
+      idleMilliseconds: 5000, onReady: () => { notified = true; },
+    }), error => error.syscall === 'rename' && error.dest === pidPath
+      && ['EPERM', 'EACCES', 'EBUSY'].includes(error.code));
+    assert.equal(notified, false);
+    assert.equal(await readFile(pidPath, 'utf8'), `${pid}\n`);
+    await assert.rejects(stat(pidPath + '.pending'), { code: 'ENOENT' });
+    assert.deepEqual(await readFile(coordinator), before);
+  } finally {
+    await reader.close();
+  }
+  const failedStartupKey = await readAttemptKey(root);
+  const { done: recovered } = await startBroker();
+  const recoveredKey = await readAttemptKey(root);
+  assert.notDeepEqual(recoveredKey, stale);
+  assert.notDeepEqual(recoveredKey, failedStartupKey);
   assert.deepEqual(await ask({ command: 'start', id: 'other', owner: 'owner', expectedRevision: 2 }), rejected);
   await recovered;
   assert.deepEqual(await readFile(coordinator), before);
