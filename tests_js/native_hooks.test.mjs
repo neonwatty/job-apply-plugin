@@ -216,6 +216,7 @@ test('hook doctor checks the worktree without repairing broken configuration or 
   assert.equal(git('worktree', 'list', '--porcelain'), before);
   assert.equal(git('status', '--porcelain'), '');
   git('config', '--worktree', 'localChecks.baseRef', 'private-missing-ref');
+  assert.match(run('npm', [...doctor, '--', '--base', git('rev-parse', 'HEAD')]), /No deep receipt required/);
   git('config', '--worktree', 'core.hooksPath', 'private-hook-directory');
   const output = run('npm', doctor, /FAIL worktree hooks path/);
   assert.match(output, /FAIL comparison base/);

@@ -298,6 +298,7 @@ with `git config --worktree --unset core.hooksPath` and repeat installation.
 changing Git configuration or running suites. It checks Node, the effective
 worktree hook path, executable hook files against HEAD, history, comparison
 base, installed package versions and lint, Knip and TypeScript executables.
+It loads Knip to check that the platform parser and resolver are available.
 Setup problems return a nonzero exit code.
 
 With no tracked changes, the doctor also previews receipt reuse for HEAD on a

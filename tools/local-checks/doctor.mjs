@@ -54,7 +54,11 @@ function dependencies() {
   for (const file of ['eslint', 'knip', 'tsc']) {
     accessSync(join(root, 'node_modules', '.bin', file + (process.platform === 'win32' ? '.cmd' : '')), constants.X_OK);
   }
-  return true;
+  // --version exits before Knip loads the platform parser and resolver.
+  const probe = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('knip')"], {
+    cwd: root, env: cleanEnvironment(), stdio: 'ignore', timeout: 15_000,
+  });
+  return probe.status === 0;
 }
 
 async function check(label, action, advice) {
@@ -80,7 +84,10 @@ async function main(args) {
       return;
     }
   }
-  await check('Node version', () => Number(process.versions.node.split('.')[0]) >= 22, 'Use Node.js 22 or newer.');
+  await check('Node version', () => {
+    const [major, minor] = process.versions.node.split('.').map(Number);
+    return (major === 22 && minor >= 18) || major >= 24;
+  }, 'Use Node.js 22.18 or a newer supported Node 22 release.');
   await check('worktree hooks path', () => {
     const [scope, value] = config('core.hooksPath');
     return scope === 'worktree' && value === '.githooks';
@@ -96,14 +103,18 @@ async function main(args) {
   }, 'Fetch full history and check for local-only files before pushing.');
   let comparison;
   await check('comparison base', () => {
+    if (base) {
+      comparison = resolveCommit(root, base);
+      return Boolean(comparison);
+    }
     const ref = config('localChecks.baseRef', true)?.[1] ?? 'origin/main';
     if (!ref || ref.startsWith('-')) return false;
     console.log('Configured target ' + (['origin/main', 'origin/staging'].includes(ref) ? ref : '(custom ref)'));
-    const ancestor = git(root, ['merge-base', resolveCommit(root, ref), commit]).trim();
-    comparison = base ? resolveCommit(root, base) : ancestor;
+    comparison = git(root, ['merge-base', resolveCommit(root, ref), commit]).trim();
     return Boolean(comparison);
   }, 'Fetch the target and verify localChecks.baseRef and any explicit --base.');
-  await check('locked dependencies and check executables', dependencies, 'Check package manifests and run npm ci.');
+  await check('locked dependencies and check executables', dependencies,
+    'Check package manifests and run npm ci with optional dependencies for Knip.');
   if (process.exitCode) return;
 
   const target = { commit, base: comparison, tag };
