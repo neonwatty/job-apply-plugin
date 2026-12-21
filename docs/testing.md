@@ -8,8 +8,11 @@ checks do not discover, install, or execute CPython. Supported packaged targets
 are macOS arm64 and Linux x64; Windows reference tests do not establish native
 Windows support. The shipped C/Swift adapters retain their platform checks.
 
-Run `npm ci` at the repository root. Install Chromium for browser checks with
-`npx playwright install chromium`. Linux CI also installs system dependencies.
+Run `npm ci` at the repository root. Install Chromium with
+`npx playwright install chromium` for unit, browser, Greenhouse, Lever and
+installed-package checks. The unit suite launches Chromium for workspace
+helpers. Linux CI also installs system dependencies for these jobs. Fast,
+native CLI, macOS adapter and macOS source checks run without a browser.
 
 ## Required tiers
 
