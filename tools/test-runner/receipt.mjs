@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { suiteTiming } from "./browser-timing.mjs";
 
 export function buildReceipt(selection, results) {
   return {
@@ -10,9 +11,22 @@ export function buildReceipt(selection, results) {
     changedPaths: selection.changedPaths ?? [],
     selectedSuites: selection.suiteIds,
     fallbackReason: selection.fallbackReason ?? null,
-    timings: results.map(({ id, durationMs, status }) => ({ id, durationMs, status })),
+    timings: results.map(suiteTiming),
     status: results.some((result) => result.status === "failed") ? "failed" : "passed",
   };
+}
+
+export function timingSummary(receipt) {
+  const lines = ["### Test timings", "", "| Suite or browser test | Result | ms |",
+    "| --- | --- | ---: |"];
+  for (const suite of receipt.timings) {
+    const result = suite.failure ?? suite.status;
+    lines.push(`| ${suite.id} | ${result} | ${suite.durationMs} |`);
+    for (const test of suite.browserTests ?? []) {
+      lines.push(`| ${test.file}:${test.line} | ${test.failure ?? test.status} | ${test.durationMs} |`);
+    }
+  }
+  return lines.join("\n") + "\n";
 }
 
 export async function writeReceipt(root, destination, receipt) {
@@ -28,6 +42,9 @@ export async function writeReceipt(root, destination, receipt) {
     await handle.close();
     handle = null;
     await fs.rename(temporary, absolute);
+    if (process.env.GITHUB_STEP_SUMMARY && destination.startsWith("ci-receipts/") && receipt.timings) {
+      await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, timingSummary(receipt));
+    }
   } finally {
     await handle?.close();
     await fs.rm(temporary, { force: true });

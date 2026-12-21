@@ -30,7 +30,8 @@ try {
   process.exitCode = code;
 } catch (error) {
   console.error(`[${suite}]`, error);
-  const failure = { id: suite, status: 'failed', durationMs: Math.round(performance.now() - started) };
+  const failure = { id: suite, status: 'failed', durationMs: Math.round(performance.now() - started),
+    setupFailed: !companion };
   await writeReceipt(root, receiptPath, buildReceipt({ suiteIds: [suite] }, [failure]));
   process.exitCode = 1;
 } finally {

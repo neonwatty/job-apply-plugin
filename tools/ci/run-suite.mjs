@@ -29,7 +29,11 @@ export async function main(argv = process.argv.slice(2)) {
   if (!suite) throw new Error(`unknown suite: ${suiteId}`);
   const host = await requiredEnvironment();
   let results;
-  try { results = await executeSuites(ROOT, [suite], tracked, { concurrency: 1, environment: host.environment }); }
+  try {
+    results = await executeSuites(ROOT, [suite], tracked, {
+      concurrency: 1, environment: host.environment, browserTimings: Boolean(receiptPath),
+    });
+  }
   finally { await host.cleanup(); }
   const receipt = requiredSuiteReceipt(suiteId, results);
   if (receiptPath) await writeReceipt(ROOT, receiptPath, receipt);

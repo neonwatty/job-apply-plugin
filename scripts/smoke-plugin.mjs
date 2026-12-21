@@ -9,6 +9,7 @@ import { installSourceCheckouts } from './smoke/source_marketplaces.mjs';
 import { smokeGitMarketplaces } from './smoke/git_marketplaces.mjs';
 import { copyCritical, installedCodex, preparePrior, verifyArtifact } from './smoke/artifacts.mjs';
 import { packagedTitleDiscoveryJourney } from '../tests_js/workspace_title_discovery_packaged_support.mjs';
+import { browserReporterArgs } from '../tools/test-runner/browser-timing.mjs';
 
 const execute = promisify(execFile);
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
@@ -54,7 +55,9 @@ try {
     'tests_js/workspace_lever_simulator.test.mjs',
   ]) {
     console.log(`Running installed browser test ${test}`);
-    await run(process.execPath, ['--test', '--test-concurrency=1', test], installedEnvironment, false, packagedBrowserTimeout);
+    const reporters = browserReporterArgs(process.env.JOB_BROWSER_TIMING_DIR, test);
+    await run(process.execPath, ['--test', '--test-concurrency=1', ...reporters, test],
+      installedEnvironment, false, packagedBrowserTimeout);
   }
   const marketplace = join(fixture, '.claude-plugin/marketplace.json');
   const manifest = JSON.parse(await readFile(marketplace, 'utf8')); manifest.plugins[0].source = './';

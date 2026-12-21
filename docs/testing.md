@@ -50,6 +50,23 @@ separate runner. This keeps the native browser build and ATS simulators from
 competing for resources. Use the workflow's manual dispatch to reproduce a run
 and download the receipt for a specific platform and suite.
 
+### Reading browser failures
+
+Open the job summary for suite and browser test timings in milliseconds.
+Download the native, nightly or package JSON receipt to inspect
+`timings[].browserTests`. Each completed test has a file identifier, source
+line, status and duration. Use the identifier with the `.test.mjs` suffix
+under `tests_js/` at the tested commit. A failed test can distinguish a
+timeout, assertion, Job Tracks state request with no response, or other test
+error. A killed process may leave only earlier completed tests. Check the
+suite result for setup failures, output limits and process timeouts.
+
+The reporter omits test titles, exception text, request details and page
+contents. Only the JSON receipt is uploaded for these jobs. No screenshots,
+traces or browser profiles are collected. For a local run with the same
+reporting, pass a receipt path, for example
+`node tools/ci/run-native-browser.mjs /tmp/native.json`.
+
 The production Companion regressions exercise Jobs-to-Answers navigation, resume
 metadata refresh races, explicit fact conflict/discard handling, invalid numeric
 drafts, and exact numeric preservation through native Store writes. They use

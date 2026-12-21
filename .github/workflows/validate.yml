@@ -91,6 +91,7 @@ jobs:
         with:
           name: native-${{ matrix.os }}-${{ matrix.suite }}
           path: ci-receipts/native.json
+          if-no-files-found: error
   package-contract:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -125,6 +126,7 @@ jobs:
         with:
           name: package-${{ matrix.os }}
           path: ci-receipts/release.json
+          if-no-files-found: error
   windows-native:
     runs-on: windows-2025
     timeout-minutes: 10

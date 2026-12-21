@@ -1,6 +1,7 @@
 import os from "node:os";
 import { runStreaming } from "./process.mjs";
 import { suiteFiles } from "./matrix.mjs";
+import { runWithBrowserTimings } from "./browser-timing.mjs";
 
 export function pythonExecutable(platform = process.platform) {
   return platform === "win32" ? "python" : "python3";
@@ -16,7 +17,8 @@ export function suiteCommand(suite, tracked, platform = process.platform) {
 
 export async function executeSuites(root, suites, tracked, options = {}) {
   const concurrency = Math.max(1, Math.min(options.concurrency ?? Math.min(4, os.cpus().length), suites.length || 1));
-  const run = options.run ?? runStreaming;
+  const runner = options.run ?? runStreaming;
+  const run = options.browserTimings ? runWithBrowserTimings.bind(null, runner) : runner;
   const results = new Array(suites.length);
   let cursor = 0;
   async function worker() {

@@ -65,3 +65,4 @@ jobs:
         with:
           name: release-${{ matrix.os }}
           path: ci-receipts/release.json
+          if-no-files-found: error
