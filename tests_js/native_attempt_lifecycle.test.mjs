@@ -185,13 +185,24 @@ test('killing the launcher process group leaves its detached broker usable',{tim
 
 test('failed PID bootstrap releases endpoint ownership and preserves foreign metadata',async()=>{
   const {mkdir,rmdir}=await import('node:fs/promises');
+  const { readFileSync } = await import('node:fs');
   const fixture=await nativeFixture();
   try {
     const state=await setup(fixture,'bad-pid'),path=join(state.root,'.job-apply-attempt.pid');
+    let notifications = 0;
+    const options = { idleMilliseconds: 20, onReady: () => {
+      notifications++;
+      assert.equal(readFileSync(path, 'utf8'), `${process.pid}\n`);
+    } };
     await mkdir(path);
-    await assert.rejects(runAttemptBroker(state.root,state.claims,state.provider,{idleMilliseconds:20}));
-    assert.equal((await stat(path)).isDirectory(),true);await rmdir(path);
-    await runAttemptBroker(state.root,state.claims,state.provider,{idleMilliseconds:20});
+    await assert.rejects(runAttemptBroker(state.root, state.claims, state.provider, options));
+    assert.equal(notifications, 0);
+    assert.equal((await stat(path)).isDirectory(),true);
+    await rmdir(path);
+    await writeFile(path, '999999999\n', { mode: 0o600 });
+    await runAttemptBroker(state.root, state.claims, state.provider, options);
+    assert.equal(notifications, 1);
+    await assert.rejects(stat(path), { code: 'ENOENT' });
   } finally {await fixture.cleanup();}
 });
 

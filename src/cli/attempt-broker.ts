@@ -81,7 +81,13 @@ async function publishPid(root: string, processPath: string): Promise<void> {
     }
   }
 }
-interface BrokerOptions { idleMilliseconds?: number; heartbeatMilliseconds?: number; normalReview?: NormalHandoffReview }
+interface BrokerOptions {
+  idleMilliseconds?: number;
+  heartbeatMilliseconds?: number;
+  normalReview?: NormalHandoffReview;
+  /** Notify the local caller once the endpoint is listening and its PID has been published. */
+  onReady?: () => void;
+}
 export async function runAttemptBroker(root: string, service: ClaimsService, provider: PosixFlockProvider,
   options: BrokerOptions = {}, application?: ApplicationAuthorityService): Promise<void> {
   const processPath = join(root, nativeAttemptPidName);
@@ -176,6 +182,7 @@ export async function runAttemptBroker(root: string, service: ClaimsService, pro
     begin();
     process.on('SIGTERM', stop); process.on('SIGINT', stop);
     idle = setTimeout(stop, options.idleMilliseconds ?? attemptIdleMilliseconds);
+    options.onReady?.();
     await stoppedPromise;
   } finally {
     stopped = true; clearTimeout(idle); begin();
