@@ -38,8 +38,10 @@ npm run test:release
   CLI/browser journeys, critical-byte parity, and restart durability.
 
 PR and release package jobs install exact Codex and Claude Code versions and
-verify both commands on PATH. To update the pins, edit
-`tools/ci/install-validation-clis.mjs` and check the version output and
+verify both commands on PATH. Update the pins together in
+`.github/workflows/validate.yml` and `.github/workflows/release.yml`.
+Keep installation independent of the selected release checkout so older
+commits can still be validated. Check the version output and
 installed-package tests on both Linux and macOS before merging.
 
 Nightly Validation runs the full tier on Linux and macOS. Each platform runs

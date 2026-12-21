@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
 import { evaluateGate } from '../tools/ci/gate.mjs';
-import { installValidationClis } from '../tools/ci/install-validation-clis.mjs';
 import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
 import { buildReceipt } from '../tools/test-runner/receipt.mjs';
 import { qualitySuites } from '../tools/local-checks/quality.mjs';
@@ -16,33 +15,27 @@ const validation = parse(read('.github/workflows/validate.yml'));
 
 test('both package jobs install and verify exact CLI versions before release tests', () => {
   const release = parse(read('.github/workflows/release.yml'));
-  for (const job of [validation.jobs['package-contract'], release.jobs['installed-package']]) {
+  const installers = [validation.jobs['package-contract'], release.jobs['installed-package']].map(job => {
     assert.deepEqual(job.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
     const index = job.steps.findIndex(step => step.run?.startsWith('npm run test:release '));
-    assert.deepEqual(job.steps[index - 1], { run: 'node tools/ci/install-validation-clis.mjs' });
-  }
-  const runInstall = mismatch => {
-    const versions = {};
-    const commands = [];
-    installValidationClis((command, args) => {
-      commands.push(command);
-      if (command === 'npm') {
-        assert.deepEqual(args.slice(0, 2), ['install', '--global']);
-        assert.equal(args.length, 4);
-        const exact = /@(\d+\.\d+\.\d+)$/;
-        assert.match(args[2], /^@openai\/codex@/);
-        assert.match(args[3], /^@anthropic-ai\/claude-code@/);
-        versions.codex = 'codex-cli ' + args[2].match(exact)[1];
-        versions.claude = args[3].match(exact)[1] + ' (Claude Code)';
-        return;
-      }
-      assert.deepEqual(args, ['--version']);
-      return command === mismatch ? 'unexpected version' : versions[command];
-    });
-    assert.deepEqual(commands, ['npm', 'codex', 'claude']);
-  };
-  runInstall();
-  for (const command of ['codex', 'claude']) assert.throws(() => runInstall(command), /unexpected version/);
+    return job.steps[index - 1];
+  });
+  assert.deepEqual(installers[0], installers[1]);
+  const step = installers[0];
+  assert.equal(step.shell, 'bash');
+  assert.equal(step.if, undefined);
+  assert.ok(!step['continue-on-error']);
+  for (const key of ['CODEX_PIN', 'CLAUDE_PIN']) assert.match(step.env[key], /^\d+\.\d+\.\d+$/);
+  // Keep the install self-contained even for a checkout_sha older than these pins.
+  assert.deepEqual(step.run.trim().split('\n'), [
+    'npm install --global "@openai/codex@$CODEX_PIN" "@anthropic-ai/claude-code@$CLAUDE_PIN"',
+    'codex_version=$(codex --version)',
+    'claude_version=$(claude --version)',
+    'echo "$codex_version"',
+    'echo "$claude_version"',
+    'test "$codex_version" = "codex-cli $CODEX_PIN"',
+    'test "$claude_version" = "$CLAUDE_PIN (Claude Code)"',
+  ]);
 });
 
 test('a required hosted suite needs exactly one matching pass', () => {
