@@ -1,5 +1,7 @@
 import { BrokerError } from './broker-session.mjs';
 
+export const BROKER_STARTUP_DEADLINE_MS = 12_000;
+
 const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 const KEYS = {
   mkdir: ['path'],

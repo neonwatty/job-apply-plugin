@@ -3,9 +3,9 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { BROKER_STARTUP_DEADLINE_MS } from "./broker-protocol.mjs";
 import { RecorderError } from "./errors.mjs";
 
-const BROKER_STARTUP_DEADLINE_MS = 12_000;
 const BROKER_REQUEST_DEADLINE_MS = 1000;
 const BROKER_EOF_GRACE_MS = 250;
 const BROKER_TERMINATE_GRACE_MS = 1500;
@@ -81,6 +81,7 @@ export class BrokerClient {
       }), BROKER_STARTUP_DEADLINE_MS);
     } catch (error) {
       lines.close();
+      child.stdin.destroy();
       child.kill("SIGTERM");
       throw error;
     }
