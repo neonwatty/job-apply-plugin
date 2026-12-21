@@ -73,7 +73,7 @@ async function fixture(t, { install = true } = {}) {
   git('worktree', 'add', '-q', '--detach', sibling);
   git('checkout', '-qb', 'topic');
   for (let i = 0; i < 2; i++) run('npm', ['run', 'hooks:install']);
-  assert.equal(git('config', '--worktree', '--get', 'core.hooksPath'), await realpath(join(root, '.githooks')));
+  assert.equal(git('config', '--worktree', '--get', 'core.hooksPath'), '.githooks');
   assert.equal(git('-C', sibling, 'config', '--get-regexp', '^core[.]hooks[Pp]ath$|^core[.]bare$'), 'core.bare false');
   const refs = () => git('ls-remote', '--heads', 'origin');
   const rejectPush = (pattern, ...specs) => {
