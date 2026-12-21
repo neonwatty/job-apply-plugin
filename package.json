@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "hooks:install": "node tools/local-checks/install.mjs",
+    "hooks:doctor": "node tools/local-checks/doctor.mjs",
     "verify:commit": "node tools/local-checks/hook.mjs commit",
     "verify:push": "node tools/local-checks/hook.mjs push",
     "verify:deep": "node tools/local-checks/hook.mjs deep",

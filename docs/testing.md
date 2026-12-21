@@ -279,6 +279,7 @@ a new branch. After installing dependencies, run these in each worktree.
 ```sh
 npm run hooks:install
 git config --show-origin --get core.hooksPath
+npm run hooks:doctor
 npm run verify:commit
 ```
 
@@ -292,6 +293,20 @@ the two scripts with your existing setup. For older moved checkouts, inspect
 `git config --worktree --get core.hooksPath`. Only if it still names this
 checkout's previous absolute `.githooks` directory, remove the stale setting
 with `git config --worktree --unset core.hooksPath` and repeat installation.
+
+`npm run hooks:doctor` checks the current worktree without installing hooks,
+changing Git configuration or running suites. It checks Node, the effective
+worktree hook path, executable hook files against HEAD, history, comparison
+base, installed package versions and lint, Knip and TypeScript executables.
+Setup problems return a nonzero exit code.
+
+With no tracked changes, the doctor also previews receipt reuse for HEAD on a
+first push. For an existing remote branch pass its previous commit with
+`npm run hooks:doctor -- --base <commit>`. Add `--release` for a tag.
+Fetch the intended base first. A missing or outdated receipt is advisory
+and prints the deep command when needed. With tracked changes the doctor
+skips that preview. Pre-push always checks the actual outgoing commit and
+base, and rejects missing, expired or incomplete evidence when required.
 
 Pre-commit checks whitespace and runs lint and the fast suites against a
 temporary checkout of the Git index. Lint covers staged source files and
