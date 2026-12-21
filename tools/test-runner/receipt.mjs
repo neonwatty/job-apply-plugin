@@ -17,13 +17,14 @@ export function buildReceipt(selection, results) {
 }
 
 export function timingSummary(receipt) {
+  if (!receipt.timings?.length) return "";
   const lines = ["### Test timings", "", "| Suite or browser test | Result | ms |",
     "| --- | --- | ---: |"];
+  const result = row => row.failure ? `${row.status} (${row.failure})` : row.status;
   for (const suite of receipt.timings) {
-    const result = suite.failure ?? suite.status;
-    lines.push(`| ${suite.id} | ${result} | ${suite.durationMs} |`);
+    lines.push(`| ${suite.id} | ${result(suite)} | ${suite.durationMs} |`);
     for (const test of suite.browserTests ?? []) {
-      lines.push(`| ${test.file}:${test.line} | ${test.failure ?? test.status} | ${test.durationMs} |`);
+      lines.push(`| ${test.file}:${test.line} | ${result(test)} | ${test.durationMs} |`);
     }
   }
   return lines.join("\n") + "\n";
@@ -42,7 +43,7 @@ export async function writeReceipt(root, destination, receipt) {
     await handle.close();
     handle = null;
     await fs.rename(temporary, absolute);
-    if (process.env.GITHUB_STEP_SUMMARY && destination.startsWith("ci-receipts/") && receipt.timings) {
+    if (process.env.GITHUB_STEP_SUMMARY && destination.startsWith("ci-receipts/") && receipt.timings?.length) {
       await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, timingSummary(receipt));
     }
   } finally {

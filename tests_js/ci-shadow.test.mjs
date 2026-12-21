@@ -81,7 +81,8 @@ test('failing native and packaged browser tests retain safe timings and fail the
   await writeReceipt(root, 'report.json', receipt);
   const saved = fs.readFileSync(join(root, 'report.json'), 'utf8');
   const summary = timingSummary(receipt);
-  assert.match(summary, /job-tracks-state-no-response/);
+  assert.ok(summary.includes('failed (job-tracks-state-no-response)'));
+  assert.equal(timingSummary({ timings: [] }), '');
   assert.doesNotMatch(saved + summary, /private|api\/state|stack|Error:|\.mjs/);
   assert.deepEqual(JSON.parse(saved).timings.map(row => row.browserTests.length), [4, 4]);
 });
