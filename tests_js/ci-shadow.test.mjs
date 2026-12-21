@@ -7,11 +7,96 @@ import test from 'node:test';
 import { parse } from 'yaml';
 import { evaluateGate } from '../tools/ci/gate.mjs';
 import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
-import { buildReceipt } from '../tools/test-runner/receipt.mjs';
+import { buildReceipt, timingSummary, writeReceipt } from '../tools/test-runner/receipt.mjs';
+import { executeSuites } from '../tools/test-runner/execute.mjs';
 import { qualitySuites } from '../tools/local-checks/quality.mjs';
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
+
+test('browser jobs always upload only the expected JSON receipt', () => {
+  const release = parse(read('.github/workflows/release.yml'));
+  const nightly = parse(read('.github/workflows/nightly.yml'));
+  for (const [job, file] of [
+    [validation.jobs['native-shards'], 'native'], [validation.jobs['package-contract'], 'release'],
+    [release.jobs['installed-package'], 'release'], [nightly.jobs['deterministic-full'], 'full'],
+  ]) {
+    const uploads = job.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'));
+    assert.equal(uploads.length, 1);
+    const [upload] = uploads;
+    assert.equal(upload.if, 'always()');
+    assert.ok(!upload['continue-on-error']);
+    assert.equal(upload.with.path, 'ci-receipts/' + file + '.json');
+    assert.equal(upload.with['if-no-files-found'], 'error');
+  }
+});
+
+test('failing native and packaged browser tests retain safe timings and fail the suite', async t => {
+  const root = fs.mkdtempSync(join(tmpdir(), 'private-browser-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = 'required_companion.test.mjs';
+  fs.writeFileSync(join(root, 'companion_job_tracks_browser_support.mjs'), `
+    import assert from 'node:assert/strict';
+    export const check = () => assert.ok(null, 'GET /api/state failed before a response');
+  `);
+  fs.writeFileSync(join(root, file), `
+    import test from 'node:test';
+    import { check } from './companion_job_tracks_browser_support.mjs';
+    test('private name', () => console.log('private output'));
+    test('private error', () => { throw new Error('private body'); });
+    test('private state', check);
+    test('private timeout', { timeout: 10 }, () => new Promise(resolve => setTimeout(resolve, 120)));
+  `);
+  const reporter = new URL('../tools/test-runner/browser-timing.mjs', import.meta.url).href;
+  const installed = `
+    import { spawnSync } from 'node:child_process';
+    import { browserReporterArgs } from ${JSON.stringify(reporter)};
+    const file = '${file}';
+    const args = browserReporterArgs(process.env.JOB_BROWSER_TIMING_DIR, file);
+    process.exitCode = spawnSync(process.execPath, ['--test', ...args, file]).status ?? 1;
+  `;
+  const suites = [
+    { id: 'node-native-browser', kind: 'node-test', include: [file] },
+    { id: 'release-package', kind: 'command', command: [process.execPath, '--input-type=module', '-e', installed] },
+  ];
+  const environment = { ...process.env };
+  delete environment.NODE_TEST_CONTEXT;
+  const results = await executeSuites(root, suites, [file], {
+    environment, concurrency: 1, browserTimings: true, stdout: () => {},
+  });
+  for (const result of results) {
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.status, 'failed');
+    assert.deepEqual(result.browserTests.map(row => row.failure ?? row.status),
+      ['passed', 'test-error', 'job-tracks-state-no-response', 'timeout']);
+    for (const row of result.browserTests) {
+      assert.equal(row.file, 'required_companion');
+      assert.ok(row.line > 0 && Number.isSafeInteger(row.durationMs));
+      row.message = 'private exception';
+    }
+    result.browserTests.push({ file: 'private', line: 7, durationMs: 1, status: 'passed' });
+  }
+  const receipt = buildReceipt({ suiteIds: suites.map(suite => suite.id) }, results);
+  assert.equal(receipt.status, 'failed');
+  await writeReceipt(root, 'report.json', receipt);
+  const saved = fs.readFileSync(join(root, 'report.json'), 'utf8');
+  const summary = timingSummary(receipt);
+  assert.ok(summary.includes('failed (job-tracks-state-no-response)'));
+  assert.equal(timingSummary({ timings: [] }), '');
+  assert.doesNotMatch(saved + summary, /private|api\/state|stack|Error:|\.mjs/);
+  assert.deepEqual(JSON.parse(saved).timings.map(row => row.browserTests.length), [4, 4]);
+});
+
+test('suite-level browser failures remain visible even without a completed test', () => {
+  for (const [fields, expected] of [
+    [{ setupFailed: true }, 'browser-setup'], [{ signal: 'timeout' }, 'timeout'],
+    [{ signal: 'output-limit' }, 'output-limit'], [{ signal: 'private' }, 'process'],
+  ]) {
+    const id = 'node-native-browser';
+    const receipt = requiredSuiteReceipt(id, [{ id, status: 'failed', durationMs: 50, ...fields }]);
+    assert.deepEqual(receipt.timings, [{ id, durationMs: 50, status: 'failed', failure: expected }]);
+  }
+});
 
 test('both package jobs install and verify exact CLI versions before release tests', () => {
   const release = parse(read('.github/workflows/release.yml'));
