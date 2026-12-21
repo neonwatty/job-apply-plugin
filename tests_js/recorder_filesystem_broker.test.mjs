@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { access, chmod, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { BrokerClient } from '../qa/recorder/broker-client.mjs';
 import { buildBrokerDirectory, loadBrokerDirectory } from '../qa/recorder/broker-build.mjs';
@@ -126,21 +127,69 @@ test('broker protocol rejects excess bytes and closed-schema violations with val
   for (const [body, id, code] of rejected) assert.deepEqual(responseFor(broker, body), { id, ok: false, code });
 });
 
+function launchBroker(t, session, env = process.env) {
+  const child = spawn(process.execPath, ['qa/recorder/broker-server.mjs', '--root', session], {
+    cwd: new URL('../', import.meta.url), detached: true, stdio: ['pipe', 'pipe', 'pipe'], env,
+  });
+  const closed = once(child, 'close');
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', text => { stderr += text; });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await closed;
+  });
+  return { child, closed, lines, stderr: () => stderr };
+}
+
+test('cold guardian can acknowledge after two seconds within the shared startup budget', { timeout: 20_000 }, async t => {
+  const { directory, session } = await workspace(t);
+  const preload = join(directory, 'delay.mjs');
+  const marker = join(directory, 'guardian-started');
+  await writeFile(preload, `
+    import { writeFile } from 'node:fs/promises';
+    if (process.argv[1]?.endsWith('/broker-guardian.mjs')) {
+      await new Promise(resolve => setTimeout(resolve, 2250));
+      await writeFile(new URL('guardian-started', import.meta.url), '');
+    }
+  `);
+  const { child, closed, lines, stderr } = launchBroker(t, session, {
+    ...process.env,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--import=' + pathToFileURL(preload).href].filter(Boolean).join(' '),
+  });
+  assert.deepEqual(JSON.parse((await lines.next()).value), { ready: true });
+  await access(marker);
+  child.stdin.end();
+  assert.deepEqual(await closed, [0, null]);
+  assert.equal(stderr(), '');
+});
+
+test('canceling broker startup interrupts compilation and removes the build directory', { timeout: 20_000 }, async t => {
+  const { directory, session } = await workspace(t);
+  const builds = join(directory, 'builds');
+  await mkdir(builds);
+  await writeFile(join(directory, 'cc'), '#!/bin/sh\ntouch "$TMPDIR/started"\nexec sleep 30\n', { mode: 0o700 });
+  const { child, closed, lines, stderr } = launchBroker(t, session, {
+    ...process.env, TMPDIR: builds, PATH: directory + ':' + process.env.PATH,
+  });
+  while (!(await readdir(builds)).includes('started')) {
+    assert.equal(child.exitCode, null);
+    assert.equal(child.signalCode, null);
+    await pause(20);
+  }
+  child.kill('SIGTERM');
+  assert.deepEqual(await closed, [1, null]);
+  assert.equal((await lines.next()).done, true);
+  assert.equal(stderr(), 'filesystem broker failed\n');
+  assert.deepEqual(await readdir(builds), ['started']);
+  await assert.rejects(access(session), { code: 'ENOENT' });
+});
+
 test('recorder removes control state on EOF, terminal signals, and broker or guardian loss', { timeout: 25_000 }, async t => {
   for (const signal of [null, 'SIGINT', 'SIGTERM', 'SIGHUP', 'SIGKILL', 'guardian loss']) await t.test(signal ?? 'EOF', async t => {
     const { session } = await workspace(t);
-    const child = spawn(process.execPath, ['qa/recorder/broker-server.mjs', '--root', session], {
-      cwd: new URL('../', import.meta.url), detached: true, stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    const closed = once(child, 'close');
-    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    let stderr = '';
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', text => { stderr += text; });
-    t.after(async () => {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-      await closed;
-    });
+    const { child, closed, lines, stderr } = launchBroker(t, session);
     assert.deepEqual(JSON.parse((await lines.next()).value), { ready: true });
     const control = join(session, 'control.json');
     child.stdin.write(JSON.stringify({ id: 1, command: 'write-exclusive', path: 'control.json', data: 'c3ludGhldGlj' }) + '\n');
@@ -163,6 +212,6 @@ test('recorder removes control state on EOF, terminal signals, and broker or gua
       await pause(20);
     }
     await assert.rejects(access(control), { code: 'ENOENT' });
-    assert.equal(stderr, expectedExit ? 'filesystem broker failed\n' : '');
+    assert.equal(stderr(), expectedExit ? 'filesystem broker failed\n' : '');
   });
 });
