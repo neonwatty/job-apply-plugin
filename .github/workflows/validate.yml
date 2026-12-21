@@ -72,10 +72,14 @@ jobs:
             suite: macos-native-typescript-adapter
           - os: macos-latest
             suite: macos-native-source
+          - os: macos-latest
+            suite: fast
     env:
       NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-browser","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ matrix.suite == 'fast' && '0' || '1' }}
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -89,12 +93,15 @@ jobs:
         if: env.NEEDS_CHROMIUM == 'true'
         timeout-minutes: 2
         run: npx playwright install chromium
+      - name: Run macOS fast checks
+        if: matrix.suite == 'fast'
+        run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/native.json
       - name: Run native browser suite with an isolated Companion build
         if: matrix.suite == 'node-native-browser'
         timeout-minutes: 17
         run: node tools/ci/run-native-browser.mjs ci-receipts/native.json
       - name: Run native suite
-        if: matrix.suite != 'node-native-browser'
+        if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
       - uses: actions/upload-artifact@v7
         if: always()

@@ -223,9 +223,11 @@ browser. Live-browser/native account observations retain separate explicit opt-i
 
 ## CI and local hooks
 
-Validate Plugin runs policy, classification, native unit/CLI/browser shards,
-macOS source/adapter checks, and installed-package checks for both supported
-platform targets. PR gate requires all selected jobs to succeed. Release
+Validate Plugin runs the full tier on Linux and macOS. The Linux policy job
+and a separate macOS job each run the fast checks. Native jobs cover the
+remaining suites, with Windows running its own lock and lifecycle checks.
+The fast tier compares workflow assignments and commands with the test matrix,
+including both installed-package jobs. PR gate requires all selected jobs to succeed. Release
 Validation also checks installed packages on Linux and macOS. Nightly runs the
 same native full tier. Repository rulesets must separately require PR gate;
 a workflow's existence alone does not enforce merge protection.
