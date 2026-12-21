@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { BrokerClient } from '../qa/recorder/broker-client.mjs';
 import { buildBrokerDirectory, loadBrokerDirectory } from '../qa/recorder/broker-build.mjs';
-import { boundedLines, responseFor } from '../qa/recorder/broker-protocol.mjs';
+import { BROKER_STARTUP_DEADLINE_MS, boundedLines, responseFor } from '../qa/recorder/broker-protocol.mjs';
 import { SessionBroker } from '../qa/recorder/broker-session.mjs';
 
 async function workspace(t) {
@@ -170,6 +170,7 @@ test('canceling broker startup interrupts compilation and removes the build dire
   const builds = join(directory, 'builds');
   await mkdir(builds);
   await writeFile(join(directory, 'cc'), '#!/bin/sh\ntouch "$TMPDIR/started"\nexec sleep 30\n', { mode: 0o700 });
+  const started = performance.now();
   const { child, closed, lines, stderr } = launchBroker(t, session, {
     ...process.env, TMPDIR: builds, PATH: directory + ':' + process.env.PATH,
   });
@@ -180,6 +181,8 @@ test('canceling broker startup interrupts compilation and removes the build dire
   }
   child.kill('SIGTERM');
   assert.deepEqual(await closed, [1, null]);
+  assert.ok(performance.now() - started < BROKER_STARTUP_DEADLINE_MS,
+    'SIGTERM must interrupt compilation before the independent startup deadline');
   assert.equal((await lines.next()).done, true);
   assert.equal(stderr(), 'filesystem broker failed\n');
   assert.deepEqual(await readdir(builds), ['started']);
