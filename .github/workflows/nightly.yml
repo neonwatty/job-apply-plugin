@@ -19,6 +19,8 @@ jobs:
             suite: macos-native-typescript-adapter
           - os: macos-latest
             suite: macos-native-source
+    env:
+      NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-browser","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,10 +31,11 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install Chromium system dependencies
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'
         timeout-minutes: 9
         run: npx playwright install-deps chromium
       - name: Download Chromium
+        if: env.NEEDS_CHROMIUM == 'true'
         timeout-minutes: 2
         run: npx playwright install chromium
       - if: matrix.suite == 'fast'

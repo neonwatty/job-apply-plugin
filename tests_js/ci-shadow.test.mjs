@@ -14,6 +14,30 @@ import { qualitySuites } from '../tools/local-checks/quality.mjs';
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
 
+test('validation and nightly install Chromium only for suites that launch it', () => {
+  const nightly = parse(read('.github/workflows/nightly.yml'));
+  // workspace_helpers_browser_ts launches a real browser in the unit suite.
+  const browser = ['node-native-unit', 'node-native-browser', 'node-native-greenhouse', 'node-native-lever'];
+  const without = ['node-native-cli', 'macos-native-typescript-adapter', 'macos-native-source'];
+  for (const job of [validation.jobs['native-shards'], nightly.jobs['deterministic-full']]) {
+    const { suite, include } = job.strategy.matrix;
+    const expected = [...browser, ...without];
+    if (job === nightly.jobs['deterministic-full']) expected.push('fast');
+    assert.deepEqual([...suite, ...include.map(row => row.suite)].sort(), expected.sort());
+    assert.equal(job.env.NEEDS_CHROMIUM,
+      "${{ contains(fromJSON('" + JSON.stringify(browser) + "'), matrix.suite) }}");
+    const installs = job.steps.filter(step => step.run?.includes('playwright install'));
+    assert.deepEqual(installs.map(step => step.if), [
+      "runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'",
+      "env.NEEDS_CHROMIUM == 'true'",
+    ]);
+  }
+  const release = parse(read('.github/workflows/release.yml'));
+  for (const job of [validation.jobs['package-contract'], release.jobs['installed-package']]) {
+    assert.ok(job.steps.some(step => step.run === 'npx playwright install --with-deps chromium' && !step.if));
+  }
+});
+
 test('native browser jobs budget for slow Linux setup, bounded tests and finalization', () => {
   const nightly = parse(read('.github/workflows/nightly.yml'));
   const native = validation.jobs['native-shards'];
