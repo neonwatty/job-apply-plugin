@@ -39,12 +39,21 @@ jobs:
         timeout-minutes: 2
         run: npx playwright install chromium
       - if: matrix.suite == 'fast'
+        id: fast
         run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json
       - if: matrix.suite == 'node-native-browser'
         timeout-minutes: 17
+        id: browser
         run: node tools/ci/run-native-browser.mjs ci-receipts/full.json
       - if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
+        id: native
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ matrix.suite == 'fast' && steps.fast.outcome || matrix.suite == 'node-native-browser' && steps.browser.outcome || steps.native.outcome }}
+        run: node tools/ci/verify-receipt.mjs full ${{ matrix.suite }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

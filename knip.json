@@ -17,7 +17,7 @@
         "scripts/smoke/{native_activation,source_bootstrap,windows-preview}.mjs",
         "tools/{capture-python-contracts,check-native-macos,local-normal-handoff-proof,verify-contract-redaction}.mjs",
         "tools/local-checks/{hook,install,links}.mjs",
-        "tools/ci/{classify,gate,no-python,promote-release,run-native-browser,run-suite}.mjs",
+        "tools/ci/{classify,gate,no-python,promote-release,run-native-browser,run-suite,verify-receipt}.mjs",
         ".workflows/fixtures/job-apply.synthetic-application-automation-v1/{evaluate,portal,prepare}.mjs",
         ".workflows/fixtures/job-apply.synthetic-automation-trash-v1/prepare.mjs"
       ],

@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { prepareRequiredCompanion } from '../../tests_js/workspace_next_browser_support.mjs';
 import { buildReceipt, writeReceipt } from '../test-runner/receipt.mjs';
+import { resolveRevision } from '../test-runner/git.mjs';
 import { requiredEnvironment } from './required-environment.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -12,6 +13,7 @@ if (!receiptPath || process.argv.length !== 3) {
   throw new Error('usage: run-native-browser.mjs <receipt-path>');
 }
 
+const headSha = await resolveRevision(root, 'HEAD');
 const host = await requiredEnvironment();
 const started = performance.now();
 let companion;
@@ -32,7 +34,7 @@ try {
   console.error(`[${suite}]`, error);
   const failure = { id: suite, status: 'failed', durationMs: Math.round(performance.now() - started),
     setupFailed: !companion };
-  await writeReceipt(root, receiptPath, buildReceipt({ suiteIds: [suite] }, [failure]));
+  await writeReceipt(root, receiptPath, buildReceipt({ suiteIds: [suite], headSha }, [failure]));
   process.exitCode = 1;
 } finally {
   try { await companion?.cleanup(); }

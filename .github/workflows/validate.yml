@@ -20,11 +20,20 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: node tools/ci/classify.mjs --base "$BASE_REF" --receipt ci-receipts/selection.json
+      - id: checks
+        run: node tools/ci/classify.mjs --base "$BASE_REF" --receipt ci-receipts/selection.json
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ steps.checks.outcome }}
+        run: node tools/ci/verify-receipt.mjs selection selection
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
+          if-no-files-found: error
           name: selection
           path: ci-receipts/selection.json
   policy:
@@ -51,10 +60,18 @@ jobs:
         run: |
           set -o pipefail
           npm --silent run check:migration 2>&1 | tee "$RUNNER_TEMP/migration-inventory.log"
-      - run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/fast.json
+      - id: checks
+        run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/fast.json
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ steps.checks.outcome }}
+        run: node tools/ci/verify-receipt.mjs fast fast
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          if-no-files-found: error
           name: policy
           path: |
             ci-receipts/fast.json
@@ -95,14 +112,23 @@ jobs:
         run: npx playwright install chromium
       - name: Run macOS fast checks
         if: matrix.suite == 'fast'
+        id: fast
         run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/native.json
       - name: Run native browser suite with an isolated Companion build
         if: matrix.suite == 'node-native-browser'
         timeout-minutes: 17
+        id: browser
         run: node tools/ci/run-native-browser.mjs ci-receipts/native.json
       - name: Run native suite
         if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
+        id: native
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ matrix.suite == 'fast' && steps.fast.outcome || matrix.suite == 'node-native-browser' && steps.browser.outcome || steps.native.outcome }}
+        run: node tools/ci/verify-receipt.mjs native ${{ matrix.suite }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -137,7 +163,14 @@ jobs:
           echo "$claude_version"
           test "$codex_version" = "codex-cli $CODEX_PIN"
           test "$claude_version" = "$CLAUDE_PIN (Claude Code)"
-      - run: npm run test:release -- --receipt ci-receipts/release.json
+      - id: checks
+        run: npm run test:release -- --receipt ci-receipts/release.json
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ steps.checks.outcome }}
+        run: node tools/ci/verify-receipt.mjs release release
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -157,10 +190,18 @@ jobs:
         with:
           arch: x64
       - run: npm exec --yes --package=node-gyp@11.5.0 -- node-gyp install --ensure
-      - run: node tools/ci/run-suite.mjs windows-native-lock ci-receipts/native.json
+      - id: checks
+        run: node tools/ci/run-suite.mjs windows-native-lock ci-receipts/native.json
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          CHECK_OUTCOME: ${{ steps.checks.outcome }}
+        run: node tools/ci/verify-receipt.mjs native windows-native-lock
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          if-no-files-found: error
           name: native-windows-x64
           path: ci-receipts/native.json
   pr-gate:

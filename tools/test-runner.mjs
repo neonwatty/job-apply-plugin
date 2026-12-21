@@ -4,7 +4,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { executeSuites } from "./test-runner/execute.mjs";
-import { collectChanges, trackedPaths } from "./test-runner/git.mjs";
+import { collectChanges, resolveRevision, trackedPaths } from "./test-runner/git.mjs";
 import { loadMatrix, selectAffected, tierSuites, validateMatrix } from "./test-runner/matrix.mjs";
 import { buildReceipt, writeReceipt } from "./test-runner/receipt.mjs";
 import { requiredEnvironment } from "./ci/required-environment.mjs";
@@ -53,7 +53,8 @@ export async function main(argv = process.argv.slice(2)) {
     process.stderr.write(`${errors.join("\n")}\n`);
     return 2;
   }
-  let selection = { suiteIds: tierSuites(matrix, options.tier), fallbackReason: null };
+  let selection = { suiteIds: tierSuites(matrix, options.tier), fallbackReason: null,
+    headSha: await resolveRevision(ROOT, "HEAD") };
   if (options.tier === "affected") {
     const changes = await collectChanges(ROOT, options.base);
     selection = { ...changes, ...selectAffected(matrix, tracked, changes.changedPaths) };

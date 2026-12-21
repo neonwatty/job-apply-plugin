@@ -59,7 +59,23 @@ jobs:
           echo "$claude_version"
           test "$codex_version" = "codex-cli $CODEX_PIN"
           test "$claude_version" = "$CLAUDE_PIN (Claude Code)"
-      - run: npm run test:release -- --receipt ci-receipts/release.json
+      - id: checks
+        run: npm run test:release -- --receipt ci-receipts/release.json
+      - name: Load the workflow verifier for a selected release commit
+        if: always() && inputs.checkout_sha != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .receipt-tools
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Verify the checkout and receipt
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ inputs.checkout_sha || github.sha }}
+          CHECK_OUTCOME: ${{ steps.checks.outcome }}
+          HISTORICAL_CHECKOUT: ${{ inputs.checkout_sha != '' }}
+        run: node ${{ inputs.checkout_sha && '.receipt-tools/' || '' }}tools/ci/verify-receipt.mjs release release
       - uses: actions/upload-artifact@v7
         if: always()
         with:

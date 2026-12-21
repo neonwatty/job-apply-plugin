@@ -219,11 +219,11 @@ test('nightly runs each applicable full suite exactly once per platform', () => 
   }
   const runs = job.steps.filter(step => step.run?.includes('ci-receipts/full.json'));
   assert.deepEqual(runs, [
-    { if: "matrix.suite == 'fast'", run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
-    { if: "matrix.suite == 'node-native-browser'", 'timeout-minutes': 17,
+    { id: 'fast', if: "matrix.suite == 'fast'", run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
+    { id: 'browser', if: "matrix.suite == 'node-native-browser'", 'timeout-minutes': 17,
       run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
     {
-      if: "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'",
+      id: 'native', if: "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'",
       run: 'node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json',
     },
   ]);
