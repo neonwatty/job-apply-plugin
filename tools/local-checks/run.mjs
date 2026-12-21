@@ -37,7 +37,53 @@ export function reusableReceipt(receipt, key, now = Date.now()) {
   return receipt?.schemaVersion === 1 && receipt.key === key && receipt.status === 'passed-local'
     && receipt.mode === 'deep' && Array.isArray(receipt.results) && Array.isArray(receipt.suites)
     && successfulLocalResults(receipt.results, receipt.suites)
-    && receipt.completedAt <= now && receipt.expiresAt > now;
+    && Number.isSafeInteger(receipt.completedAt) && Number.isSafeInteger(receipt.expiresAt)
+    && receipt.completedAt <= now && receipt.expiresAt > now
+    && receipt.expiresAt - receipt.completedAt <= 24 * 60 * 60 * 1000;
+}
+
+// Nearby receipts explain a miss. Only the exact key can authorize reuse.
+async function explainMissing(receipts, identity) {
+  const missing = 'no matching deep run for this commit and base';
+  let recent;
+  try {
+    for (const entry of await readdir(receipts, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^[a-f0-9]{64}\.json$/.test(entry.name)) continue;
+      let row;
+      try { row = JSON.parse(await readFile(join(receipts, entry.name), 'utf8')); }
+      catch { continue; }
+      if (row?.mode !== 'deep' || row.commit !== identity.commit || !Number.isSafeInteger(row.completedAt)) continue;
+      if (!recent || recent.completedAt < row.completedAt) recent = row;
+    }
+  } catch { return missing; }
+  if (!recent) return missing;
+  if (recent.base !== identity.base || recent.tag !== identity.tag) return 'base or release mode changed';
+  const differences = [];
+  const old = recent.environment ?? {};
+  const changed = key => old[key] !== identity.environment[key];
+  if (changed('lock') || changed('installedLock')) differences.push('dependencies');
+  if (changed('policy') || recent.matrix !== identity.matrix) differences.push('check policy');
+  if (['node', 'arch', 'platform', 'inheritedEnvironmentHash'].some(changed)) differences.push('runtime or environment');
+  return differences.length ? 'changed since last run: ' + differences.join(', ') : 'no matching receipt for this check plan';
+}
+
+export async function inspectReceipt({ identity, key, receiptPath, receipts }) {
+  let prior;
+  try { prior = JSON.parse(await readFile(receiptPath, 'utf8')); }
+  catch (error) {
+    return { reason: error.code === 'ENOENT' ? await explainMissing(receipts, identity) : 'unreadable receipt' };
+  }
+  if (prior?.mode !== 'deep' || prior.status !== 'passed-local') return { reason: 'no passing deep result' };
+  if (Object.keys(identity).some(field => JSON.stringify(identity[field]) !== JSON.stringify(prior[field]))) {
+    return { reason: 'recorded target or check plan differs' };
+  }
+  const now = Date.now();
+  if (prior.expiresAt <= now) return { reason: 'deep receipt expired' };
+  if (!Array.isArray(prior.results) || prior.results.some(row => !row)
+      || !reusableReceipt(prior, key, now) || !successfulLocalResults(prior.results, identity.suites)) {
+    return { reason: 'invalid receipt or incomplete results' };
+  }
+  return { prior };
 }
 
 async function environmentIdentity(root) {
@@ -54,60 +100,63 @@ export function localSuiteTimeout(mode, suite, nativeSuites) {
   return mode === 'deep' || native ? (suite.timeoutMs ?? 900_000) : 120_000;
 }
 
+export async function describeTarget(root, snapshot, tracked, target, mode, paths) {
+  const matrix = await loadMatrix(snapshot);
+  const errors = validateMatrix(matrix, tracked);
+  if (errors.length) throw new Error(errors.join('\n'));
+  const graph = await discoverConsumerGraph(snapshot, tracked);
+  const closure = evaluateFocusedClosure(graph, paths);
+  const plan = selectLocalPlan(matrix, tracked, paths, { tag: target.tag, closure, mode });
+  const quality = qualitySuites(mode, target);
+  for (const { id } of quality) {
+    if (matrix.suites.some(suite => suite.id === id)) throw new Error('reserved local suite id: ' + id);
+  }
+  plan.light.unshift(...quality);
+  for (const suite of plan.native) {
+    for (const path of suite.include) {
+      let metadata;
+      try { metadata = await lstat(join(snapshot, path)); } catch { /* Missing fails below. */ }
+      if (!tracked.includes(path) || !metadata?.isFile() || metadata.isSymbolicLink()
+        || !suiteFiles(suite, tracked).includes(path)) {
+        throw new Error(`Mandatory native root unavailable: ${path}`);
+      }
+    }
+  }
+
+  const portable = [...plan.light, ...plan.heavy].filter((suite) => {
+    if (suite.kind === 'command' || suiteFiles(suite, tracked).length) return true;
+    const original = suiteFiles({ ...suite, exclude: (suite.exclude ?? []).filter((path) => !closure.nativeTests.includes(path)) }, tracked);
+    return !original.length || !original.every((path) => closure.nativeTests.includes(path));
+  });
+  for (const suite of [...portable, ...plan.native]) {
+    if (suite.kind !== 'command' && suiteFiles(suite, tracked).length === 0) {
+      throw new Error(`Selected suite ${suite.id} has no tests; update local coverage rules.`);
+    }
+  }
+  const identity = { commit: target.commit, tree: git(root, ['rev-parse', `${target.commit}^{tree}`]).trim(),
+    base: target.base, tag: Boolean(target.tag), environment: await environmentIdentity(root),
+    matrix: hash(JSON.stringify(matrix)), graph: graph.fingerprint, closure: closure.fingerprint,
+    suites: [...portable, ...plan.native] };
+  const key = hash(JSON.stringify(identity));
+  const receipts = resolve(root, git(root, ['rev-parse', '--git-path', 'local-checks']).trim());
+  return { plan, portable, identity, key, receipts, receiptPath: join(receipts, `${key}.json`) };
+}
+
 export async function runTarget(root, target, { mode, paths }) {
   return withSnapshot(root, target.commit, async (snapshot) => {
-    const matrix = await loadMatrix(snapshot);
     const tracked = await trackedPaths(snapshot, cleanEnvironment());
-    const errors = validateMatrix(matrix, tracked);
-    if (errors.length) throw new Error(errors.join('\n'));
-    const graph = await discoverConsumerGraph(snapshot, tracked);
-    const closure = evaluateFocusedClosure(graph, paths);
-    const plan = selectLocalPlan(matrix, tracked, paths, { tag: target.tag, closure, mode });
-    const quality = qualitySuites(mode, target);
-    for (const { id } of quality) {
-      if (matrix.suites.some(suite => suite.id === id)) throw new Error('reserved local suite id: ' + id);
-    }
-    plan.light.unshift(...quality);
-    for (const suite of plan.native) {
-      for (const path of suite.include) {
-        let metadata;
-        try { metadata = await lstat(join(snapshot, path)); } catch { /* Missing fails below. */ }
-        if (!tracked.includes(path) || !metadata?.isFile() || metadata.isSymbolicLink()
-          || !suiteFiles(suite, tracked).includes(path)) {
-          throw new Error(`Mandatory native root unavailable: ${path}`);
-        }
-      }
-    }
-
-    const portable = [...plan.light, ...plan.heavy].filter((suite) => {
-      if (suite.kind === 'command' || suiteFiles(suite, tracked).length) return true;
-      const original = suiteFiles({ ...suite, exclude: (suite.exclude ?? []).filter((path) => !closure.nativeTests.includes(path)) }, tracked);
-      return !original.length || !original.every((path) => closure.nativeTests.includes(path));
-    });
-    for (const suite of [...portable, ...plan.native]) {
-      if (suite.kind !== 'command' && suiteFiles(suite, tracked).length === 0) {
-        throw new Error(`Selected suite ${suite.id} has no tests; update local coverage rules.`);
-      }
-    }
-    const identity = { commit: target.commit, tree: git(root, ['rev-parse', `${target.commit}^{tree}`]).trim(),
-      base: target.base, tag: Boolean(target.tag), environment: await environmentIdentity(root),
-      matrix: hash(JSON.stringify(matrix)), graph: graph.fingerprint, closure: closure.fingerprint,
-      suites: [...portable, ...plan.native] };
-    const key = hash(JSON.stringify(identity));
-    const receipts = resolve(root, git(root, ['rev-parse', '--git-path', 'local-checks']).trim());
+    const { plan, portable, identity, key, receipts, receiptPath } =
+      await describeTarget(root, snapshot, tracked, target, mode, paths);
     await mkdir(receipts, { recursive: true });
-    const receiptPath = join(receipts, `${key}.json`);
     let reused;
     if (mode === 'push' && plan.heavy.length) {
-      let prior;
-      try { prior = JSON.parse(await readFile(receiptPath, 'utf8')); } catch { /* No usable receipt. */ }
-      if (reusableReceipt(prior, key)
-        && Object.keys(identity).every(field => JSON.stringify(identity[field]) === JSON.stringify(prior[field]))
-        && successfulLocalResults(prior.results, identity.suites)) {
+      const { prior, reason } = await inspectReceipt({ identity, key, receiptPath, receipts });
+      if (!reason) {
         console.log(`Reusing verified local checks for ${target.commit.slice(0, 12)}.`);
         if (!plan.native.length) return prior;
         reused = prior;
       } else throw new Error(`Broader validation required (${plan.heavy.map((s) => s.id).join(', ')}).\n`
+        + `Receipt: ${reason}.\n`
         + `Run: npm run verify:deep -- --head ${target.commit} --base ${target.base}${target.tag ? ' --release' : ''}\n`
         + 'This hook did not start browser/package suites. No passing receipt is inferred.');
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -46,12 +46,16 @@ async function fixture(t, { install = true } = {}) {
   await symlink(await realpath(join(source, 'node_modules')), join(root, 'node_modules'),
     process.platform === 'win32' ? 'junction' : 'dir');
   const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'));
-  const scripts = Object.fromEntries(['lint', 'knip', 'knip:production', 'verify:deep', 'hooks:install']
+  const scripts = Object.fromEntries(['lint', 'knip', 'knip:production', 'verify:deep', 'hooks:install', 'hooks:doctor']
     .map(key => [key, pkg.scripts[key]]));
   const devDependencies = Object.fromEntries(['eslint', '@eslint/js', 'eslint-plugin-react-hooks', 'globals',
     'typescript', 'typescript-eslint', 'knip'].map(key => [key, pkg.devDependencies[key]]));
   await put('package.json', JSON.stringify({ name: 'hook-fixture', private: true, type: 'module', scripts, devDependencies }));
-  await put('package-lock.json', '{}\n');
+  const { packages } = JSON.parse(await readFile(join(source, 'package-lock.json'), 'utf8'));
+  const locked = Object.keys(devDependencies).map(name => 'node_modules/' + name);
+  await put('package-lock.json', JSON.stringify({ packages: {
+    '': { devDependencies }, ...Object.fromEntries(locked.map(path => [path, packages[path]])),
+  } }));
   await put('tsconfig.json', '{"compilerOptions":{}}');
   await put('knip.json', JSON.stringify({ entry: ['main.mjs!', 'tests/*.test.mjs'], project: ['*.mjs!', 'tests/*.mjs'] }));
   const indexChange = "if (require('node:fs').existsSync('switch-index')) " +
@@ -204,11 +208,46 @@ test('native push checks the exact refs, full lint, both Knip modes, fast tests 
   assert.ok(!refs().includes('refs/heads/topic'));
 });
 
+test('hook doctor checks the worktree without repairing broken configuration or dependencies', async t => {
+  const { root, git, run, put } = await fixture(t);
+  const doctor = ['run', 'hooks:doctor'];
+  const before = git('worktree', 'list', '--porcelain');
+  assert.match(run('npm', doctor), /No deep receipt required/);
+  assert.equal(git('worktree', 'list', '--porcelain'), before);
+  assert.equal(git('status', '--porcelain'), '');
+  git('config', '--worktree', 'localChecks.baseRef', 'private-missing-ref');
+  assert.match(run('npm', [...doctor, '--', '--base', git('rev-parse', 'HEAD')]), /No deep receipt required/);
+  git('config', '--worktree', 'core.hooksPath', 'private-hook-directory');
+  const output = run('npm', doctor, /FAIL worktree hooks path/);
+  assert.match(output, /FAIL comparison base/);
+  assert.doesNotMatch(output, /private-missing-ref|private-hook-directory/);
+  assert.equal(git('config', '--get', 'core.hooksPath'), 'private-hook-directory');
+  git('config', '--worktree', 'localChecks.baseRef', 'origin/main');
+  git('config', '--worktree', 'core.hooksPath', '.githooks');
+  if (process.platform !== 'win32') await chmod(join(root, '.githooks/pre-push'), 0o644);
+  await put('.githooks/pre-commit', '#!/bin/sh\nexit 0\n');
+  await put('package-lock.json', 'broken');
+  const broken = run('npm', doctor, /FAIL pre-commit/);
+  if (process.platform !== 'win32') assert.match(broken, /FAIL pre-push/);
+  assert.match(broken, /FAIL locked dependencies/);
+  assert.equal(await readFile(join(root, 'package-lock.json'), 'utf8'), 'broken');
+});
+
 test('native push accepts a matching deep receipt and rejects stale or incomplete results', async t => {
   const { root, git, run, put, rejectPush } = await fixture(t);
   await put('broad.txt', 'changed\n');
   git('add', 'broad.txt');
   git('commit', '-qm', 'needs deep checks');
+  const matrixPath = 'config/test-matrix.json';
+  const original = await readFile(join(root, matrixPath), 'utf8');
+  for (const flag of ['skip-worktree', 'assume-unchanged']) {
+    git('update-index', '--' + flag, matrixPath);
+    await put(matrixPath, JSON.stringify({ ...JSON.parse(original), globalPaths: [] }));
+    assert.equal(git('diff', 'HEAD', '--', matrixPath), '');
+    assert.match(run('npm', ['run', 'hooks:doctor']), /Receipt preview unavailable/);
+    await put(matrixPath, original);
+    git('update-index', '--no-' + flag, matrixPath);
+  }
   rejectPush(/Broader validation required/, 'topic');
   const deep = ['run', 'verify:deep', '--', '--head', git('rev-parse', 'HEAD'), '--base', git('rev-parse', 'origin/main')];
   run('npm', deep);
@@ -218,14 +257,22 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
     return { path, data: JSON.parse(await readFile(path, 'utf8')) };
   }));
   const { path, data } = receipts.find(item => item.data.mode === 'deep');
+  const doctor = () => run('npm', ['run', 'hooks:doctor']);
+  assert.match(doctor(), /Matching deep receipt/);
+  assert.match(run('npm', ['run', 'hooks:doctor', '--', '--release']), /base or release mode changed/);
+  await writeFile(path, JSON.stringify({ ...data, expiresAt: data.completedAt + 48 * 60 * 60 * 1000 }));
+  rejectPush(/invalid receipt/, 'topic');
   assert.ok(data.results.some(item => item.id === 'affected' && item.status === 'passed'));
   await writeFile(path, JSON.stringify({ ...data, expiresAt: 0 }));
-  rejectPush(/Broader validation required/, 'topic');
+  assert.match(doctor(), /deep receipt expired/);
+  rejectPush(/deep receipt expired/, 'topic');
   const omit = rows => rows.filter(row => row.id !== 'quality-knip-production');
   await writeFile(path, JSON.stringify({ ...data, suites: omit(data.suites), results: omit(data.results) }));
   rejectPush(/Broader validation required/, 'topic');
   await writeFile(path, JSON.stringify({ ...data, commit: data.base }));
   rejectPush(/Broader validation required/, 'topic');
+  await writeFile(path, 'not-json');
+  rejectPush(/unreadable receipt/, 'topic');
   await writeFile(path, JSON.stringify(data));
   assert.match(git('push', 'origin', 'topic'), /Reusing verified local checks/);
 });
