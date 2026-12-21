@@ -69,6 +69,15 @@ test('a linked worktree repairs a copied path and runs its own hook', async t =>
   assert.equal(await readFile(join(legacy, 'pre-commit'), 'utf8'), '#!/bin/sh\nexit 0\n');
 });
 
+test('a custom sibling hook hidden by the index still blocks migration', async t => {
+  const { root, linked, legacy } = await linkedFixture(t);
+  git(root, ['update-index', '--skip-worktree', '.githooks/pre-push']);
+  await writeFile(join(legacy, 'pre-push'), '#!/bin/sh\nexit 17\n');
+  assert.equal(git(root, ['diff', 'HEAD', '--', '.githooks/pre-push']), '');
+  assert.match(run(linked).stderr, /existing hooksPath/);
+  assert.equal(config(linked, '--get', 'core.hooksPath').stdout.trim(), legacy);
+});
+
 test('the installer preserves custom sibling and unrelated absolute hook directories', async t => {
   const { linked, legacy } = await linkedFixture(t);
   await writeFile(join(legacy, 'pre-push'), '#!/bin/sh\nexit 17\n');

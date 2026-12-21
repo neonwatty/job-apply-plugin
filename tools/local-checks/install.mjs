@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { access, chmod, readdir } from 'node:fs/promises';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { cleanEnvironment, git } from './git.mjs';
 
 const root = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
@@ -20,10 +20,11 @@ function config(args, optional = false) {
 async function copiedHooks(current) {
   if (!isAbsolute(current) || config(['--bool', '--get', 'extensions.worktreeConfig'], true) !== 'true'
     || config(['--worktree', '--get', 'core.hooksPath'], true) !== current) return false;
-  const other = dirname(current);
-  if (resolve(other, '.githooks') !== current) return false;
+  const nativePath = current.replaceAll('/', sep);
+  const other = dirname(nativePath);
+  if (resolve(other, '.githooks') !== nativePath) return false;
   const registered = git(root, ['worktree', 'list', '--porcelain', '-z']).split('\0');
-  if (!registered.includes('worktree ' + other)) return false;
+  if (!registered.some(entry => entry.replaceAll('/', sep) === 'worktree ' + other)) return false;
   const common = cwd => resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']).trim());
   if (common(other) !== common(root)) return false;
   const entries = await readdir(current, { withFileTypes: true });
@@ -32,9 +33,11 @@ async function copiedHooks(current) {
   }
   const paths = names.map(name => '.githooks/' + name);
   const tracked = git(root, ['ls-tree', 'HEAD', '--', ...paths]);
-  return tracked.trim().split('\n').length === names.length
-    && tracked === git(other, ['ls-tree', 'HEAD', '--', ...paths])
-    && !git(other, ['diff', '--no-ext-diff', '--name-only', 'HEAD', '--', ...paths]);
+  if (tracked.trim().split('\n').length !== names.length
+    || tracked !== git(other, ['ls-tree', 'HEAD', '--', ...paths])) return false;
+  // Index flags can hide local edits from git diff. Compare the actual bytes.
+  return paths.every(path => git(other, ['hash-object', '--no-filters', path])
+    === git(root, ['rev-parse', 'HEAD:' + path]));
 }
 
 try {
