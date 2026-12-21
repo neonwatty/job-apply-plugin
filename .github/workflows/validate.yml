@@ -61,7 +61,7 @@ jobs:
             ${{ runner.temp }}/migration-inventory.log
   native-shards:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.suite == 'node-native-browser' && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,9 +79,16 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium system dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 9
+        run: npx playwright install-deps chromium
+      - name: Download Chromium
+        timeout-minutes: 2
+        run: npx playwright install chromium
       - name: Run native browser suite with an isolated Companion build
         if: matrix.suite == 'node-native-browser'
+        timeout-minutes: 17
         run: node tools/ci/run-native-browser.mjs ci-receipts/native.json
       - name: Run native suite
         if: matrix.suite != 'node-native-browser'

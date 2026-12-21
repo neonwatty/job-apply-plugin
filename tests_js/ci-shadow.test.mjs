@@ -14,6 +14,26 @@ import { qualitySuites } from '../tools/local-checks/quality.mjs';
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
 
+test('native browser jobs budget for slow Linux setup, bounded tests and finalization', () => {
+  const nightly = parse(read('.github/workflows/nightly.yml'));
+  const native = validation.jobs['native-shards'];
+  assert.equal(native['timeout-minutes'], "${{ matrix.suite == 'node-native-browser' && 30 || 20 }}");
+  assert.equal(nightly.jobs['deterministic-full']['timeout-minutes'], 30);
+  for (const job of [native, nightly.jobs['deterministic-full']]) {
+    const steps = job.steps.filter(step => step.run?.match(/playwright install|run-native-browser\.mjs/));
+    assert.equal(steps.length, 3);
+    const [dependencies, chromium, suite] = steps;
+    assert.equal(dependencies.run, 'npx playwright install-deps chromium');
+    assert.match(dependencies.if, /runner\.os == 'Linux'/);
+    assert.equal(chromium.run, 'npx playwright install chromium');
+    assert.equal(suite.if, "matrix.suite == 'node-native-browser'");
+    // Run 50815747982 spent 463s installing system dependencies and 710s in the browser step.
+    const budgets = steps.map(step => step['timeout-minutes']);
+    assert.ok(budgets[0] * 60 > 463 && budgets[1] >= 1 && budgets[2] > 15);
+    assert.ok(budgets.reduce((total, minutes) => total + minutes, 0) <= 28);
+  }
+});
+
 test('browser jobs always upload only the expected JSON receipt', () => {
   const release = parse(read('.github/workflows/release.yml'));
   const nightly = parse(read('.github/workflows/nightly.yml'));
@@ -177,7 +197,8 @@ test('nightly runs each applicable full suite exactly once per platform', () => 
   const runs = job.steps.filter(step => step.run?.includes('ci-receipts/full.json'));
   assert.deepEqual(runs, [
     { if: "matrix.suite == 'fast'", run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
-    { if: "matrix.suite == 'node-native-browser'", run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
+    { if: "matrix.suite == 'node-native-browser'", 'timeout-minutes': 17,
+      run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
     {
       if: "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'",
       run: 'node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json',
