@@ -53,6 +53,20 @@ separate runner. This keeps the native browser build and ATS simulators from
 competing for resources. Use the workflow's manual dispatch to reproduce a run
 and download the receipt for a specific platform and suite.
 
+### CI receipts
+
+Each validation, nightly and release test job verifies its receipt before
+upload. Compare `headSha` with the checkout GitHub tested. For pull requests
+this is usually the synthetic merge commit. Release Validation can check out
+an explicit candidate instead. When a historical release predates the verifier,
+the workflow fills a null SHA from the verified checkout.
+
+Missing evidence fails the job. The Linux policy job also requires a nonempty
+migration log. If setup or execution stops before writing a receipt, the
+verifier records a failure category and the checkout SHA when it can still run.
+If the runner itself stops, inspect the Actions steps for the last completed
+operation. Failed tests keep their suite timings.
+
 ### Reading browser failures
 
 Native browser jobs have 30 minutes in validation and nightly runs. Check the

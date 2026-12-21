@@ -4,15 +4,15 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { executeSuites } from "../test-runner/execute.mjs";
-import { trackedPaths } from "../test-runner/git.mjs";
+import { resolveRevision, trackedPaths } from "../test-runner/git.mjs";
 import { loadMatrix, validateMatrix } from "../test-runner/matrix.mjs";
 import { requiredEnvironment } from "./required-environment.mjs";
 import { buildReceipt, writeReceipt } from "../test-runner/receipt.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-export function requiredSuiteReceipt(suiteId, results) {
-  const receipt = buildReceipt({ suiteIds: [suiteId] }, results);
+export function requiredSuiteReceipt(suiteId, results, headSha) {
+  const receipt = buildReceipt({ suiteIds: [suiteId], headSha }, results);
   if (results.length !== 1 || results[0].id !== suiteId || results[0].status !== "passed") {
     receipt.status = "failed";
   }
@@ -27,6 +27,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (errors.length) throw new Error(errors.join("\n"));
   const suite = matrix.suites.find((item) => item.id === suiteId);
   if (!suite) throw new Error(`unknown suite: ${suiteId}`);
+  const headSha = await resolveRevision(ROOT, "HEAD");
   const host = await requiredEnvironment();
   let results;
   try {
@@ -35,7 +36,7 @@ export async function main(argv = process.argv.slice(2)) {
     });
   }
   finally { await host.cleanup(); }
-  const receipt = requiredSuiteReceipt(suiteId, results);
+  const receipt = requiredSuiteReceipt(suiteId, results, headSha);
   if (receiptPath) await writeReceipt(ROOT, receiptPath, receipt);
   if (receipt.status === "failed") {
     const observed = results.map(result => `${result.id}: ${result.status}`).join(", ");
