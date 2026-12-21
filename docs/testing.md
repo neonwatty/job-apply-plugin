@@ -37,6 +37,13 @@ npm run test:release
   source and assembled-fixture installation, cache replacement, native
   CLI/browser journeys, critical-byte parity, and restart durability.
 
+PR and release package jobs install exact Codex and Claude Code versions and
+verify both commands on PATH. Update the pins together in
+`.github/workflows/validate.yml` and `.github/workflows/release.yml`.
+Keep installation independent of the selected release checkout so older
+commits can still be validated. Check the version output and
+installed-package tests on both Linux and macOS before merging.
+
 Nightly Validation runs the full tier on Linux and macOS. Each platform runs
 the fast suites serially in one job and each remaining applicable suite on a
 separate runner. This keeps the native browser build and ATS simulators from

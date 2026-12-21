@@ -106,7 +106,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - name: Install validation CLIs
+        shell: bash
+        env:
+          CODEX_PIN: '0.160.0'
+          CLAUDE_PIN: '2.1.220'
+        run: |
+          npm install --global "@openai/codex@$CODEX_PIN" "@anthropic-ai/claude-code@$CLAUDE_PIN"
+          codex_version=$(codex --version)
+          claude_version=$(claude --version)
+          echo "$codex_version"
+          echo "$claude_version"
+          test "$codex_version" = "codex-cli $CODEX_PIN"
+          test "$claude_version" = "$CLAUDE_PIN (Claude Code)"
       - run: npm run test:release -- --receipt ci-receipts/release.json
       - uses: actions/upload-artifact@v7
         if: always()

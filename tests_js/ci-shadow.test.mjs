@@ -13,6 +13,31 @@ import { qualitySuites } from '../tools/local-checks/quality.mjs';
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
 
+test('both package jobs install and verify exact CLI versions before release tests', () => {
+  const release = parse(read('.github/workflows/release.yml'));
+  const installers = [validation.jobs['package-contract'], release.jobs['installed-package']].map(job => {
+    assert.deepEqual(job.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
+    const index = job.steps.findIndex(step => step.run?.startsWith('npm run test:release '));
+    return job.steps[index - 1];
+  });
+  assert.deepEqual(installers[0], installers[1]);
+  const step = installers[0];
+  assert.equal(step.shell, 'bash');
+  assert.equal(step.if, undefined);
+  assert.ok(!step['continue-on-error']);
+  for (const key of ['CODEX_PIN', 'CLAUDE_PIN']) assert.match(step.env[key], /^\d+\.\d+\.\d+$/);
+  // Keep the install self-contained even for a checkout_sha older than these pins.
+  assert.deepEqual(step.run.trim().split('\n'), [
+    'npm install --global "@openai/codex@$CODEX_PIN" "@anthropic-ai/claude-code@$CLAUDE_PIN"',
+    'codex_version=$(codex --version)',
+    'claude_version=$(claude --version)',
+    'echo "$codex_version"',
+    'echo "$claude_version"',
+    'test "$codex_version" = "codex-cli $CODEX_PIN"',
+    'test "$claude_version" = "$CLAUDE_PIN (Claude Code)"',
+  ]);
+});
+
 test('a required hosted suite needs exactly one matching pass', () => {
   const pass = { id: 'required', status: 'passed', durationMs: 1 };
   const skipped = { ...pass, status: 'skipped' };
