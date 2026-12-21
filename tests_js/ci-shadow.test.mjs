@@ -18,11 +18,10 @@ test('validation and nightly install Chromium only for suites that launch it', (
   const nightly = parse(read('.github/workflows/nightly.yml'));
   // workspace_helpers_browser_ts launches a real browser in the unit suite.
   const browser = ['node-native-unit', 'node-native-browser', 'node-native-greenhouse', 'node-native-lever'];
-  const without = ['node-native-cli', 'macos-native-typescript-adapter', 'macos-native-source'];
+  const without = ['fast', 'node-native-cli', 'macos-native-typescript-adapter', 'macos-native-source'];
   for (const job of [validation.jobs['native-shards'], nightly.jobs['deterministic-full']]) {
     const { suite, include } = job.strategy.matrix;
     const expected = [...browser, ...without];
-    if (job === nightly.jobs['deterministic-full']) expected.push('fast');
     assert.deepEqual([...suite, ...include.map(row => row.suite)].sort(), expected.sort());
     assert.equal(job.env.NEEDS_CHROMIUM,
       "${{ contains(fromJSON('" + JSON.stringify(browser) + "'), matrix.suite) }}");
