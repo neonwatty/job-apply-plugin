@@ -9,7 +9,7 @@ are macOS arm64 and Linux x64; Windows reference tests do not establish native
 Windows support. The shipped C/Swift adapters retain their platform checks.
 
 Run `npm ci` at the repository root. Install Chromium for browser checks with
-`npx playwright install chromium` (CI uses `--with-deps`).
+`npx playwright install chromium`. Linux CI also installs system dependencies.
 
 ## Required tiers
 
@@ -51,6 +51,12 @@ competing for resources. Use the workflow's manual dispatch to reproduce a run
 and download the receipt for a specific platform and suite.
 
 ### Reading browser failures
+
+Native browser jobs have 30 minutes in validation and nightly runs. Check the
+Linux system dependency installation (9 minutes), Chromium download (2 minutes)
+and Companion build plus browser run (17 minutes) separately in Actions.
+These step limits leave two minutes for checkout, Node setup, npm ci, receipt
+upload and cleanup. The test process still has a 15-minute limit.
 
 Open the job summary for suite and browser test timings in milliseconds.
 Download the native, nightly or package JSON receipt to inspect
