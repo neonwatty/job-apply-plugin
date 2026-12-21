@@ -106,7 +106,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - run: node tools/ci/install-validation-clis.mjs
       - run: npm run test:release -- --receipt ci-receipts/release.json
       - uses: actions/upload-artifact@v7
         if: always()

@@ -6,12 +6,44 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
 import { evaluateGate } from '../tools/ci/gate.mjs';
+import { installValidationClis } from '../tools/ci/install-validation-clis.mjs';
 import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
 import { buildReceipt } from '../tools/test-runner/receipt.mjs';
 import { qualitySuites } from '../tools/local-checks/quality.mjs';
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const validation = parse(read('.github/workflows/validate.yml'));
+
+test('both package jobs install and verify exact CLI versions before release tests', () => {
+  const release = parse(read('.github/workflows/release.yml'));
+  for (const job of [validation.jobs['package-contract'], release.jobs['installed-package']]) {
+    assert.deepEqual(job.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
+    const index = job.steps.findIndex(step => step.run?.startsWith('npm run test:release '));
+    assert.deepEqual(job.steps[index - 1], { run: 'node tools/ci/install-validation-clis.mjs' });
+  }
+  const runInstall = mismatch => {
+    const versions = {};
+    const commands = [];
+    installValidationClis((command, args) => {
+      commands.push(command);
+      if (command === 'npm') {
+        assert.deepEqual(args.slice(0, 2), ['install', '--global']);
+        assert.equal(args.length, 4);
+        const exact = /@(\d+\.\d+\.\d+)$/;
+        assert.match(args[2], /^@openai\/codex@/);
+        assert.match(args[3], /^@anthropic-ai\/claude-code@/);
+        versions.codex = 'codex-cli ' + args[2].match(exact)[1];
+        versions.claude = args[3].match(exact)[1] + ' (Claude Code)';
+        return;
+      }
+      assert.deepEqual(args, ['--version']);
+      return command === mismatch ? 'unexpected version' : versions[command];
+    });
+    assert.deepEqual(commands, ['npm', 'codex', 'claude']);
+  };
+  runInstall();
+  for (const command of ['codex', 'claude']) assert.throws(() => runInstall(command), /unexpected version/);
+});
 
 test('a required hosted suite needs exactly one matching pass', () => {
   const pass = { id: 'required', status: 'passed', durationMs: 1 };
