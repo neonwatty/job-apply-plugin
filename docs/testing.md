@@ -11,8 +11,12 @@ Windows support. The shipped C/Swift adapters retain their platform checks.
 Run `npm ci` at the repository root. Install Chromium with
 `npx playwright install chromium` for unit, browser, Greenhouse, Lever and
 installed-package checks. The unit suite launches Chromium for workspace
-helpers. Linux CI also installs system dependencies for these jobs. Fast,
-native CLI, macOS adapter and macOS source checks run without a browser.
+helpers. Linux CI launches the downloaded headless browser and checks that
+it paints text. Missing libraries or a blank text probe trigger one Playwright
+system dependency install and a mandatory second probe. Other errors fail
+immediately. Selected release commits predating the probe use the full
+dependency installer. Fast, native CLI, macOS adapter and macOS source
+checks run without a browser.
 
 ## Required tiers
 
@@ -74,9 +78,9 @@ Validation and Nightly separate Companion and handoff on Linux and macOS.
 files. `node-native-handoff` runs ordinary handoff, installed Track routing,
 recorder and screening tests. Handoff still assembles its own package.
 
-Each job has 30 minutes. Check Linux system dependency installation (9 minutes),
-Chromium download (2 minutes) and the browser step (17 minutes, including
-any build) separately in Actions.
+Each Companion and handoff job has 30 minutes. Check the Chromium download
+(2 minutes), Linux probe and optional installation (9 minutes), and browser
+step (17 minutes, including any build) separately in Actions.
 These step limits leave two minutes for checkout, Node setup, npm ci, receipt
 upload and cleanup. The test process still has a 15-minute limit.
 

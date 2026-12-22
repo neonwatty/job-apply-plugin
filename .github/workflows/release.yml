@@ -45,7 +45,20 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Download Chromium
+        timeout-minutes: 2
+        run: npx playwright install chromium
+      - name: Verify Chromium and install missing system dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 9
+        env:
+          CHECKOUT_SHA: ${{ inputs.checkout_sha }}
+        run: |
+          if [[ -n "$CHECKOUT_SHA" && ! -f tools/ci/ensure-chromium.mjs ]]; then
+            npx playwright install-deps chromium
+          else
+            node tools/ci/ensure-chromium.mjs
+          fi
       - name: Install validation CLIs
         shell: bash
         env:

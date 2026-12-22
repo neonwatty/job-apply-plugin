@@ -25,15 +25,21 @@ test('validation and nightly install Chromium only for suites that launch it', (
     assert.deepEqual([...suite, ...include.map(row => row.suite)].sort(), expected.sort());
     assert.equal(job.env.NEEDS_CHROMIUM,
       "${{ contains(fromJSON('" + JSON.stringify(browser) + "'), matrix.suite) }}");
-    const installs = job.steps.filter(step => step.run?.includes('playwright install'));
+    const installs = job.steps.filter(step => step.run?.match(/playwright install|ensure-chromium/));
     assert.deepEqual(installs.map(step => step.if), [
-      "runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'",
       "env.NEEDS_CHROMIUM == 'true'",
+      "runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'",
     ]);
   }
   const release = parse(read('.github/workflows/release.yml'));
   for (const job of [validation.jobs['package-contract'], release.jobs['installed-package']]) {
-    assert.ok(job.steps.some(step => step.run === 'npx playwright install --with-deps chromium' && !step.if));
+    const setup = job.steps.filter(step => step.run?.match(/playwright install|ensure-chromium/));
+    assert.equal(setup.length, 2);
+    assert.equal(setup[0].run, 'npx playwright install chromium');
+    assert.equal(setup[0].if, undefined);
+    assert.equal(setup[1].if, "runner.os == 'Linux'");
+    assert.match(setup[1].run, /node tools\/ci\/ensure-chromium\.mjs/);
+    assert.deepEqual(setup.map(step => step['timeout-minutes']), [2, 9]);
   }
 });
 
@@ -43,20 +49,60 @@ test('native browser jobs budget for slow Linux setup, bounded tests and finaliz
   assert.equal(native['timeout-minutes'], "${{ (matrix.suite == 'node-native-companion' || matrix.suite == 'node-native-handoff') && 30 || 20 }}");
   assert.equal(nightly.jobs['deterministic-full']['timeout-minutes'], 30);
   for (const job of [native, nightly.jobs['deterministic-full']]) {
-    const steps = job.steps.filter(step => step.run?.match(/playwright install|run-native-browser\.mjs/));
+    const steps = job.steps.filter(step => step.run?.match(/playwright install|ensure-chromium|run-native-browser\.mjs/));
     assert.equal(steps.length, 3);
-    const [dependencies, chromium, suite] = steps;
+    const [chromium, dependencies, suite] = steps;
     const native = job.steps.find(step => step.id === 'native');
     assert.equal(native['timeout-minutes'], "${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}");
-    assert.equal(dependencies.run, 'npx playwright install-deps chromium');
+    assert.equal(dependencies.run, 'node tools/ci/ensure-chromium.mjs');
     assert.match(dependencies.if, /runner\.os == 'Linux'/);
     assert.equal(chromium.run, 'npx playwright install chromium');
     assert.equal(suite.if, "matrix.suite == 'node-native-companion'");
     // Run 50815747982 spent 463s installing system dependencies and 710s in the browser step.
     const budgets = steps.map(step => step['timeout-minutes']);
-    assert.ok(budgets[0] * 60 > 463 && budgets[1] >= 1 && budgets[2] > 15);
+    assert.ok(budgets[1] * 60 > 463 && budgets[0] >= 2 && budgets[2] > 15);
     assert.ok(budgets.reduce((total, minutes) => total + minutes, 0) <= 28);
   }
+});
+
+test('Chromium setup installs once only for missing dependencies and requires a successful probe', t => {
+  const cwd = fs.mkdtempSync(join(tmpdir(), 'ci-chromium-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.writeFileSync(join(cwd, 'ensure-chromium.mjs'), read('tools/ci/ensure-chromium.mjs'));
+  const mock = join(cwd, 'node_modules/playwright');
+  fs.mkdirSync(mock, { recursive: true });
+  fs.writeFileSync(join(mock, 'package.json'), JSON.stringify({ type: 'module', main: 'index.js' }));
+  fs.writeFileSync(join(mock, 'index.js'), `
+    const outcomes = JSON.parse(process.env.OUTCOMES);
+    export const chromium = {
+      async launch() {
+        console.log('launch');
+        const result = outcomes.shift();
+        if (!['ok', 'blank'].includes(result)) throw new Error(result);
+        return {
+          newPage: async () => ({ evaluate: async () => result === 'ok' }),
+          close: async () => console.log('close'),
+        };
+      },
+    };
+  `);
+  fs.writeFileSync(join(cwd, 'npx'), '#!/bin/sh\necho "$@"\nexit "$INSTALL_STATUS"\n', { mode: 0o755 });
+  const install = '--no-install playwright install-deps chromium';
+  const missing = 'Host system is missing dependencies to run browsers.';
+  function check(outcomes, expected, status, installStatus = 0) {
+    const result = spawnSync(process.execPath, ['ensure-chromium.mjs'], {
+      cwd, encoding: 'utf8',
+      env: { PATH: cwd, OUTCOMES: JSON.stringify(outcomes), INSTALL_STATUS: String(installStatus) },
+    });
+    assert.equal(result.status, status, result.stderr);
+    assert.deepEqual(result.stdout.split('\n').filter(line => line && !line.startsWith('Chromium ')), expected);
+  }
+  check(['ok'], ['launch', 'close'], 0);
+  check([missing, 'ok'], ['launch', install, 'launch', 'close'], 0);
+  check(['blank', 'ok'], ['launch', 'close', install, 'launch', 'close'], 0);
+  check(['error while loading shared libraries: libX.so', missing], ['launch', install, 'launch'], 1);
+  check([missing, 'ok'], ['launch', install], 1, 7);
+  check(['browser launch timeout', 'ok'], ['launch'], 1);
 });
 
 test('browser jobs always upload only the expected JSON receipt', () => {
