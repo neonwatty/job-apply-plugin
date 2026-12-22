@@ -138,7 +138,11 @@ Use one new task tab for the fictional loopback application. Manual agent
 submission is exercised through the pinned HTTPS browser suite.
 
 Run `node --test tests_js/workspace_lever_simulator.test.mjs` for the ordinary
-Lever workflow. It reuses the fictional Lever profile, résumé PDF, and controls
+Lever workflow. The native suite builds Companion once before the two timed
+journeys. Each journey copies the standalone build into a fresh plugin and
+creates its own Store, browser and portal. Release checks use the installed
+plugin supplied by the package harness. The tests reuse the fictional Lever
+profile, résumé PDF, and controls
 from the bundled replay, including the location selector and source radio group.
 It checks both approval paths, portal counts, and the shared automatic hold
 across Store reopen and exact confirmation. For a fictional retained Chrome
