@@ -13,14 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        suite: [fast, node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse, node-native-lever]
+        suite: [fast, node-native-unit, node-native-cli, node-native-companion, node-native-handoff, node-native-greenhouse, node-native-lever]
         include:
           - os: macos-latest
             suite: macos-native-typescript-adapter
           - os: macos-latest
             suite: macos-native-source
     env:
-      NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-browser","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
+      NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-companion","node-native-handoff","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,18 +41,19 @@ jobs:
       - if: matrix.suite == 'fast'
         id: fast
         run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json
-      - if: matrix.suite == 'node-native-browser'
+      - if: matrix.suite == 'node-native-companion'
         timeout-minutes: 17
         id: browser
         run: node tools/ci/run-native-browser.mjs ci-receipts/full.json
-      - if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
+      - if: matrix.suite != 'fast' && matrix.suite != 'node-native-companion'
         id: native
+        timeout-minutes: ${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json
       - name: Verify the checkout and receipt
         if: always()
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          CHECK_OUTCOME: ${{ matrix.suite == 'fast' && steps.fast.outcome || matrix.suite == 'node-native-browser' && steps.browser.outcome || steps.native.outcome }}
+          CHECK_OUTCOME: ${{ matrix.suite == 'fast' && steps.fast.outcome || matrix.suite == 'node-native-companion' && steps.browser.outcome || steps.native.outcome }}
         run: node tools/ci/verify-receipt.mjs full ${{ matrix.suite }}
       - uses: actions/upload-artifact@v7
         if: always()

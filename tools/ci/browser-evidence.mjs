@@ -4,11 +4,15 @@ const companion = { required_companion: 2, required_track_auto_companion: 1 };
 const handoff = { workspace_normal_handoff: 5 };
 const greenhouse = { workspace_greenhouse_simulator: 2 };
 const lever = { workspace_lever_simulator: 2 };
+const remaining = {
+  ...handoff, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
+  recorder_capture_safety: 2, renderer_linkedin_screening: 1,
+};
 const required = new Map([
-  ['node-native-browser', {
-    ...companion, ...handoff, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
-    recorder_capture_safety: 2, renderer_linkedin_screening: 1,
-  }],
+  // Local hooks can validate an outgoing commit with the earlier combined matrix.
+  ['node-native-browser', { ...companion, ...remaining }],
+  ['node-native-companion', companion],
+  ['node-native-handoff', remaining],
   ['node-native-greenhouse', greenhouse],
   ['node-native-lever', lever],
   ['release-package', { ...companion, ...handoff, ...greenhouse, ...lever }],

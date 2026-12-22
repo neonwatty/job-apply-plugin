@@ -69,9 +69,14 @@ operation. Failed tests keep their suite timings.
 
 ### Reading browser failures
 
-Native browser jobs have 30 minutes in validation and nightly runs. Check the
-Linux system dependency installation (9 minutes), Chromium download (2 minutes)
-and Companion build plus browser run (17 minutes) separately in Actions.
+Validation and Nightly separate Companion and handoff on Linux and macOS.
+`node-native-companion` shares one isolated build between the two Companion test
+files. `node-native-handoff` runs ordinary handoff, installed Track routing,
+recorder and screening tests. Handoff still assembles its own package.
+
+Each job has 30 minutes. Check Linux system dependency installation (9 minutes),
+Chromium download (2 minutes) and the browser step (17 minutes, including
+any build) separately in Actions.
 These step limits leave two minutes for checkout, Node setup, npm ci, receipt
 upload and cleanup. The test process still has a 15-minute limit.
 
@@ -94,8 +99,12 @@ suite-level checks.
 The reporter omits test titles, exception text, request details and page
 contents. Only the JSON receipt is uploaded for these jobs. No screenshots,
 traces or browser profiles are collected. For a local run with the same
-reporting, pass a receipt path, for example
-`node tools/ci/run-native-browser.mjs /tmp/native.json`.
+reporting, run the jobs separately.
+
+```sh
+node tools/ci/run-native-browser.mjs /tmp/native.json
+node tools/ci/run-suite.mjs node-native-handoff /tmp/handoff.json
+```
 
 The production Companion regressions exercise Jobs-to-Answers navigation, resume
 metadata refresh races, explicit fact conflict/discard handling, invalid numeric
