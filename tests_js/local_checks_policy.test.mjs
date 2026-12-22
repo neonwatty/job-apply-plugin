@@ -28,11 +28,17 @@ test('receipt policy fingerprint changes when active runner implementation chang
   const runner = join(root, 'test-runner');
   await mkdir(local);
   await mkdir(runner);
+  const ci = join(root, 'ci');
+  await mkdir(ci);
+  await writeFile(join(ci, 'browser-evidence.mjs'), 'old policy');
   await writeFile(join(local, 'run.mjs'), 'local');
   await writeFile(join(runner, 'execute.mjs'), 'old execution');
   const before = await policyFingerprint(local);
   await writeFile(join(runner, 'execute.mjs'), 'new execution');
-  assert.notEqual(await policyFingerprint(local), before);
+  const updated = await policyFingerprint(local);
+  assert.notEqual(updated, before);
+  await writeFile(join(ci, 'browser-evidence.mjs'), 'new policy');
+  assert.notEqual(await policyFingerprint(local), updated);
 });
 
 test('documentation stays light while exact inert codec changes add focused tests', () => {

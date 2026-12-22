@@ -17,7 +17,7 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 export async function policyFingerprint(directory = HERE) {
   const files = [];
-  for (const folder of [directory, resolve(directory, '../test-runner')]) {
+  for (const folder of [directory, resolve(directory, '../test-runner'), resolve(directory, '../ci')]) {
     for (const name of (await readdir(folder)).filter((name) => name.endsWith('.mjs')).sort()) {
       files.push(name, await readFile(join(folder, name)));
     }
