@@ -332,6 +332,11 @@ target use `git config --worktree localChecks.baseRef origin/staging` and
 `git config --worktree localChecks.baseRef origin/main` and verify the
 effective value again. This takes precedence over inherited settings.
 
+Commit, push and deep checks run their suites with the same CPython guard
+as CI. A hidden interpreter dependency fails validation. The temporary guard
+directory is removed after execution and does not invalidate an otherwise
+matching deep receipt. Historical comparisons remain separate.
+
 Every push needs full lint, both Knip scans, fast checks and affected
 coverage. Run `npm run verify:push` to preview checks for a new branch.
 If the hook requests broader checks, run the printed `npm run verify:deep`

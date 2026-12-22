@@ -12,7 +12,7 @@ const localPath = '.agents/skills/autonomous-work/placeholder.txt';
 const good = "import { value } from './with space.mjs';\nconsole.log(value);\n";
 const broken = good + 'debugger;\n';
 
-async function fixture(t, { install = true } = {}) {
+async function fixture(t, { install = true, standalone = false } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'native hook test '));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'checkout'), remote = join(temp, 'remote.git'), sibling = join(temp, 'sibling');
@@ -20,6 +20,8 @@ async function fixture(t, { install = true } = {}) {
   const env = { ...cleanEnvironment(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'empty-config') };
   // Never inherit a runner's test context into a nested Git or npm process.
   delete env.NODE_TEST_CONTEXT;
+  // Exercise the hook's own preload even when the parent suite already has one.
+  if (standalone) delete env.NODE_OPTIONS;
   function run(program, args, failure, cwd = root) {
     const result = spawnSync(program, args, { cwd, env, encoding: 'utf8', timeout: 60000 });
     const output = result.stdout + result.stderr;
@@ -276,4 +278,37 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
   rejectPush(/unreadable receipt/, 'topic');
   await writeFile(path, JSON.stringify(data));
   assert.match(git('push', 'origin', 'topic'), /Reusing verified local checks/);
+});
+
+test('commit, push and deep checks block interpreter dependencies and remove their guards', async t => {
+  const { root, git, run, put, rejectPush } = await fixture(t, { standalone: true });
+  const matrixFile = 'config/test-matrix.json';
+  const matrix = JSON.parse(await readFile(join(root, matrixFile), 'utf8'));
+  // Even if the hook regresses, this absolute path only runs an inert fixture.
+  const stub = join(root, '.git', 'python3');
+  const observed = join(root, '.git', 'observed-guard');
+  await writeFile(stub, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const probe = `
+    const first = process.env.PATH.split(require('node:path').delimiter)[0];
+    require('node:fs').writeFileSync(${JSON.stringify(observed)}, first);
+    require('node:child_process').execFileSync(${JSON.stringify(stub)});
+  `;
+  matrix.suites[0].command = [process.execPath, '-e', probe];
+  await put(matrixFile, JSON.stringify(matrix));
+  git('add', matrixFile);
+  const target = indexSnapshot(root).commit;
+  const before = git('rev-parse', 'HEAD');
+  const blocked = /PYTHON_NOT_ALLOWED/;
+  for (const check of [
+    () => run('git', ['commit', '-m', 'interpreter dependency'], blocked),
+    () => rejectPush(blocked, target + ':refs/heads/interpreter'),
+    () => run('npm', ['run', 'verify:deep', '--', '--head', target, '--base', before], blocked),
+  ]) {
+    check();
+    const directory = await readFile(observed, 'utf8');
+    assert.match(directory, /job-apply-no-python-/);
+    await assert.rejects(readdir(directory), { code: 'ENOENT' });
+    await rm(observed);
+    assert.equal(git('rev-parse', 'HEAD'), before);
+  }
 });

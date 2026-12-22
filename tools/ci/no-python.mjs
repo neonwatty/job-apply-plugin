@@ -4,9 +4,12 @@ import { basename } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { promisify } from 'node:util';
 
-function rejectPython(command) {
+function shellExecutable(command) {
   const executable = String(command).trim().match(/^(?:"([^"]+)"|'([^']+)'|([^\s]+))/);
-  const name = executable?.[1] ?? executable?.[2] ?? executable?.[3] ?? String(command);
+  return executable?.[1] ?? executable?.[2] ?? executable?.[3] ?? String(command);
+}
+
+function rejectPython(name) {
   if (/^(?:python(?:\d+(?:\.\d+)*)?|pypy\d*|uv)(?:\.exe)?$/i.test(basename(name))) {
     const error = new Error('CPython is disabled in required TypeScript validation');
     error.code = 'PYTHON_NOT_ALLOWED';
@@ -16,7 +19,9 @@ function rejectPython(command) {
 for (const name of ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'exec', 'execSync']) {
   const original = childProcess[name];
   const wrapped = function(command, ...args) {
-    rejectPython(command);
+    // Direct subprocess APIs receive a single path, which can contain spaces.
+    const shell = name === 'exec' || name === 'execSync' || args.some(arg => arg?.shell);
+    rejectPython(shell ? shellExecutable(command) : String(command));
     return Reflect.apply(original, this, [command, ...args]);
   };
   if (name === 'execFile' || name === 'exec') {

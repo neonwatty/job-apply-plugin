@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requiredEnvironment } from '../ci/required-environment.mjs';
 import { executeSuites } from '../test-runner/execute.mjs';
 import { loadMatrix, suiteFiles, validateMatrix } from '../test-runner/matrix.mjs';
 import { trackedPaths } from '../test-runner/git.mjs';
@@ -170,9 +171,18 @@ export async function runTarget(root, target, { mode, paths }) {
     const startedAt = Date.now();
     let log = '';
     const output = (line) => { log += line; process.stdout.write(line); };
-    const freshResults = await executeSuites(snapshot, suites, tracked, {
-      concurrency: mode === 'deep' || reused ? 1 : 2, stdout: output, stderr: output, run: runLocalCommand,
-    });
+    // Create the disposable PATH only after receipt lookup. Its random directory
+    // must never become part of the reusable identity.
+    const host = await requiredEnvironment(cleanEnvironment());
+    let freshResults;
+    try {
+      freshResults = await executeSuites(snapshot, suites, tracked, {
+        environment: host.environment, concurrency: mode === 'deep' || reused ? 1 : 2,
+        stdout: output, stderr: output, run: runLocalCommand,
+      });
+    } finally {
+      await host.cleanup();
+    }
     const results = reused ? [...reused.results.filter((result) => !plan.native.some((suite) => suite.id === result.id)), ...freshResults] : freshResults;
     const passed = successfulLocalResults(freshResults, suites)
       && (!reused || successfulLocalResults(results, identity.suites));
