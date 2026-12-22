@@ -27,6 +27,16 @@ const execute = promisify(execFile);
 const weekdays = [1, 2, 3, 4, 5];
 const daily = { time: '00:00', days: [...weekdays, 6, 7] };
 
+const ashby = n => `https://jobs.ashbyhq.com/fictional/aaaaaaaa-bbbb-cccc-dddd-${String(n).padStart(12, '0')}`;
+const observation = (n, compensation, patch = {}) => ({
+  job: { url: ashby(n), role: 'Systems Engineer', company: 'Fictional', source: 'linkedin', ats: 'ashby',
+    workplaceType: 'hybrid', employmentType: 'full-time', ...patch }, compensation,
+});
+const hourly = { amount: 150, period: 'hour' };
+const packet = (run, observations) => ({ runId: run.run.id, expectedRevision: run.track.revision,
+  searchDigest: run.track.searchDigest, coverage: 'partial', observations });
+const letterInput = { name: 'Fictional engineering letter', text: 'Dear Hiring Team,\r\n\r\nFictional experience.\r\n\r\nRegards,\r\nExample' };
+
 function requiredLetterObservation(attemptRevision, role = 'textbox') {
   const controls = [...forms.map(({ id, role, required }) => ({ id, role, required })), { id: 'cover-letter', role, required: true }];
   return buildReadinessPacket({
@@ -47,8 +57,36 @@ test('track slots use the correct local day, weekdays, and DST fold and gap', ()
     fromJSON({ day: '2026-11-01', status: 'complete', jobId: null })).due, false);
 });
 
-test('installed track router serializes discovery, honors approvals and reaches Review with one claim', { timeout: 60_000 }, async t => {
+test('installed track router', async t => {
+  // Keep one Store across the lifecycle, but bound each stage separately so
+  // installed CLI startup time in earlier stages cannot starve recovery.
+  const stage = { timeout: 60_000 };
+  let router;
+  let reviewed;
+  // Awaiting t.test() alone does not stop a parent after a failed child.
+  let failed;
+  t.afterEach(child => { failed = child.passed === false; });
+
+  await t.test('serializes discovery and reaches Review with one approved claim', stage, async () => {
+    router = await installedRouter(t);
+    reviewed = await discoverAndReview(router);
+  });
+  if (failed) return;
+  await t.test('rechecks approval and search criteria before automatic preparation', stage,
+    () => prepareAutomaticMatch(router, reviewed));
+  if (failed) return;
+  await t.test('requires manual submission and preserves history across restart and rediscovery', stage,
+    () => restartAndRediscover(router, reviewed));
+  if (failed) return;
+  await t.test('recovers edited runs and interrupted claims', stage, () => recoverClaims(router, reviewed));
+});
+
+async function installedRouter(t) {
   const fixture = await nativeFixture();
+  t.after(async () => {
+    try { await killAttempt(join(fixture.root, 'track-store')); }
+    finally { await fixture.cleanup(); }
+  });
   const root = join(await realpath(fixture.root), 'track-store');
   const installed = dirname(dirname(dirname(await installAttempt(fixture))));
   const app = join(installed, 'apps/companion');
@@ -57,7 +95,6 @@ test('installed track router serializes discovery, honors approvals and reaches 
     await cp(new URL(`../apps/companion/${filename}`, import.meta.url), join(app, filename));
   }
   await initializeJobsFixture(root);
-  t.after(async () => { await killAttempt(root); await fixture.cleanup(); });
   const repo = new NativeJobsRepository(root, loadPosixFlockProvider(fixture.receipt.artifact));
   const jobs = new JobsService(repo);
   const tracks = new JobTracksService(repo);
@@ -83,19 +120,26 @@ test('installed track router serializes discovery, honors approvals and reaches 
       return error.stdout ? JSON.parse(error.stdout) : error.stderr;
     }
   }
-  const store = (command, args, input, failed) => call('store', command, args, input, failed);
-  const setting = (revision, patch) => store('track-settings-set', ['--expected-revision', String(revision)], patch);
-  const editProfile = async (command, patch) => store(command,
-    ['--expected-revision', String((await store('profile-inspect')).revision), '--source', 'user'], patch);
-  const letterInput = { name: 'Fictional engineering letter', text: 'Dear Hiring Team,\r\n\r\nFictional experience.\r\n\r\nRegards,\r\nExample' };
-  const letter = await store('cover-letter-create', [], letterInput);
-  assert.equal(letter.text, letterInput.text.replaceAll('\r\n', '\n'));
   async function escapedLetterInput(command, escapedCharacter, ...args) {
     const processResult = execute(process.execPath, [caller, 'store', '--root', root, command, ...args, '--input', '-'],
       { timeout: 15000 });
     processResult.child.stdin.end(`{"name":"Fictional Unicode letter","text":"${escapedCharacter.repeat(20_000)}"}`);
     return JSON.parse((await processResult).stdout);
   }
+  const store = (command, args, input, failed) => call('store', command, args, input, failed);
+  const setting = (revision, patch) => store('track-settings-set', ['--expected-revision', String(revision)], patch);
+  const editProfile = async (command, patch) => store(command,
+    ['--expected-revision', String((await store('profile-inspect')).revision), '--source', 'user'], patch);
+  const wake = () => store('track-wake');
+  const evaluate = input => call('attempt', 'authority-evaluate', [], input);
+  return { fixture, root, repo, jobs, tracks, escapedLetterInput, call, store, setting, editProfile, wake, evaluate };
+}
+
+async function discoverAndReview({
+  fixture, root, repo, jobs, escapedLetterInput, call, store, setting, editProfile, wake, evaluate,
+}) {
+  const letter = await store('cover-letter-create', [], letterInput);
+  assert.equal(letter.text, letterInput.text.replaceAll('\r\n', '\n'));
   const unicodeLetter = await escapedLetterInput('cover-letter-create', String.raw`\u6587`);
   assert.ok(unicodeLetter.text === '文'.repeat(20_000), 'Escaped create input did not round-trip');
   const editedUnicodeLetter = await escapedLetterInput('cover-letter-update', String.raw`\u5b57`,
@@ -127,19 +171,10 @@ test('installed track router serializes discovery, honors approvals and reaches 
   assert.deepEqual(first.effectiveCoverLetter, { id: letter.id, name: letter.name, revision: 1 });
   assert.equal(second.effectiveCoverLetter, undefined);
   assert.deepEqual(second.effectiveSearch.targetTitles, ['Systems Engineer']);
-  const wake = () => store('track-wake');
   const searches = [await wake(), await wake()];
   assert.deepEqual(searches.map(row => row.action), ['search', 'search']);
   assert.equal((await wake()).action, 'none');
-  const ashby = n => `https://jobs.ashbyhq.com/fictional/aaaaaaaa-bbbb-cccc-dddd-${String(n).padStart(12, '0')}`;
-  const observation = (n, compensation, patch = {}) => ({
-    job: { url: ashby(n), role: 'Systems Engineer', company: 'Fictional', source: 'linkedin', ats: 'ashby',
-      workplaceType: 'hybrid', employmentType: 'full-time', ...patch }, compensation,
-  });
-  const hourly = { amount: 150, period: 'hour' };
   const older = plain(await jobs.create(fromJSON({ id: 'untracked', url: ashby(9) })));
-  const packet = (run, observations) => ({ runId: run.run.id, expectedRevision: run.track.revision,
-    searchDigest: run.track.searchDigest, coverage: 'partial', observations });
   const records = searches.map(run => {
     const engineering = run.track.id === first.id;
     const workplaceType = engineering ? 'remote' : 'hybrid';
@@ -194,7 +229,6 @@ test('installed track router serializes discovery, honors approvals and reaches 
     answerRefs: [sharedAnswer.key], sensitiveAnswerRefs: [], interrupts: { missingOrUncertainData: false, captcha: false, mfa: false,
       emailVerification: false, providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false,
       ambiguity: false, finalAction: false } };
-  const evaluate = input => call('attempt', 'authority-evaluate', [], input);
   assert.equal((await evaluate(evaluation)).decision.authorized, true);
   assert.equal((await evaluate({ ...evaluation, operations: ['paste_cover_letter'] })).decision.reasonCode, 'cover_letter_unavailable');
   assert.equal((await evaluate({ ...evaluation, destinationUrl: ashby(55) })).decision.reasonCode, 'unexpected_destination');
@@ -211,6 +245,15 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const list = await store('track-list');
   assert.equal(list.tracks.find(track => track.id === second.id).stages.preparation.lastRun.summary.resumeId, 'consulting');
 
+  return {
+    letter, initialSettings, confirmedFacts, resumeBytes, first, second,
+    older, consulting, sharedAnswer, evaluation,
+  };
+}
+
+async function prepareAutomaticMatch({
+  fixture, root, tracks, call, store, setting, editProfile, wake, evaluate,
+}, { letter, initialSettings, resumeBytes, first, sharedAnswer, evaluation }) {
   // A queued clear match can become eligible, then be fenced before acquisition.
   const automaticSettings = await setting(initialSettings.revision, { requireApproval: false });
   await editProfile('preferences-set', { targetTitles: ['Engineering Director'] });
@@ -267,7 +310,11 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const answer = await store('answer-get', ['--key', sharedAnswer.key]);
   assert.deepEqual(answer.trackNames, ['Consulting', 'Principal Engineering']);
   assert.equal(Object.keys((await read(root, 'answers.json')).answers).length, 1);
+}
 
+async function restartAndRediscover({
+  fixture, root, repo, call, store, wake,
+}, { confirmedFacts, second, consulting }) {
   const scheduledReview = await store('job-get', ['--id', consulting.id]);
   assert.equal(scheduledReview.trackPreparation.resumeId, 'consulting');
   const sameInputs = confirmedFacts.get('consulting');
@@ -318,7 +365,11 @@ test('installed track router serializes discovery, honors approvals and reaches 
     { saved: 0, needsApproval: 0, skipped: 1, coverage: 'partial' });
   assert.deepEqual(await store('job-get', ['--id', consulting.id]), applied);
   assert.deepEqual(await readFile(join(root, 'applications.jsonl')), priorHistory);
+}
 
+async function recoverClaims({
+  root, repo, jobs, call, store, editProfile, wake,
+}, { first, older }) {
   // The owner can edit and complete an ordinary application run after a scheduled claim.
   const recoveryTracks = [];
   for (const number of [7, 8]) {
@@ -386,4 +437,4 @@ test('installed track router serializes discovery, honors approvals and reaches 
   const savedTrack = (await store('track-list')).tracks.find(track => track.id === first.id);
   assert.equal(savedTrack.effectiveSearch.targetTitles, undefined);
   assert.equal(savedTrack.effectiveSearch.remotePreference, 'remote-only');
-});
+}
