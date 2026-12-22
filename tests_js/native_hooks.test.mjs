@@ -40,7 +40,8 @@ async function fixture(t, { install = true } = {}) {
   git('config', 'user.email', 'fixture@example.invalid');
   git('init', '-q', '--bare', '-b', 'main', remote);
   git('remote', 'add', 'origin', remote);
-  for (const path of ['.githooks', '.gitignore', 'eslint.config.mjs', 'tools/lint.mjs', 'tools/local-checks', 'tools/test-runner', 'docs/migration/evidence/p03/retry2/reference-consumers.json']) {
+  for (const path of ['.githooks', '.gitignore', 'eslint.config.mjs', 'tools/lint.mjs', 'tools/local-checks', 'tools/test-runner',
+    'tools/ci', 'docs/migration/evidence/p03/retry2/reference-consumers.json']) {
     await cp(join(source, path), join(root, path), { recursive: true });
   }
   await symlink(await realpath(join(source, 'node_modules')), join(root, 'node_modules'),

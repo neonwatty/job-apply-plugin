@@ -1,13 +1,8 @@
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { browserFiles as files, browserSuites as suites, completeBrowserEvidence } from '../ci/browser-evidence.mjs';
 
-const suites = new Set(['node-native-browser', 'node-native-greenhouse', 'node-native-lever', 'release-package']);
-const files = new Set([
-  'required_companion', 'required_track_auto_companion', 'workspace_normal_handoff',
-  'workspace_native_job_tracks', 'recorder_capture_browser', 'recorder_capture_safety',
-  'renderer_linkedin_screening', 'workspace_greenhouse_simulator', 'workspace_lever_simulator',
-]);
 const failures = new Set(['timeout', 'job-tracks-state-no-response', 'assertion', 'test-error']);
 
 function classify(error) {
@@ -79,8 +74,8 @@ export async function runWithBrowserTimings(run, executable, args, options) {
         else incomplete = true;
       }
     }
-    if (result.status === 'passed' && (!tests.length || incomplete)) {
-      console.error('Missing or invalid browser timings for ' + options.label);
+    if (result.status === 'passed' && (incomplete || !completeBrowserEvidence(options.label, tests))) {
+      console.error('Incomplete or non-passing browser evidence for ' + options.label);
       return { ...result, status: 'failed', exitCode: 1, timingError: true, browserTests: tests };
     }
     return { ...result, browserTests: tests };

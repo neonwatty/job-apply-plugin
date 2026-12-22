@@ -107,3 +107,42 @@ test('every evidence job verifies the receipt and requires the artifact even aft
     }
   }
 });
+
+test('successful native and package receipts require complete passing browser results', t => {
+  const { cwd, proof, run } = fixture(t);
+  const native = 'node-native-lever';
+  const installed = 'release-package';
+  writeFileSync(join(cwd, 'config/test-matrix.json'), JSON.stringify({
+    suites: [{ id: native, tiers: ['full'] }, { id: installed, tiers: ['release'] }],
+  }));
+  const rows = (file, count) => Array.from({ length: count }, (_, i) =>
+    ({ file, line: i + 1, durationMs: 0, status: 'passed' }));
+  const lever = rows('workspace_lever_simulator', 2);
+  const packaged = [...lever, ...rows('workspace_greenhouse_simulator', 2), ...rows('required_companion', 2),
+    ...rows('required_track_auto_companion', 1), ...rows('workspace_normal_handoff', 5)];
+  for (const [id, tests, options] of [
+    [native, lever, { suite: native }], [installed, packaged, { suite: 'release', file: 'release' }],
+  ]) {
+    const receipt = proof(id);
+    receipt.timings[0].browserTests = tests;
+    run(receipt, { ...options, pass: true });
+    for (const invalid of [undefined, [], tests.slice(1), [...tests.slice(1), tests[1]],
+      ...[{ status: 'skipped' }, { status: 'failed' }, { file: 'other' }, { durationMs: -1 }, { line: 0 }]
+        .map(patch => [{ ...tests[0], ...patch }, ...tests.slice(1)])]) {
+      receipt.timings[0].browserTests = invalid;
+      assert.equal(run(receipt, options).failure, 'invalid-receipt');
+    }
+  }
+});
+
+test('only explicit releases from before browser timings can lack package evidence', t => {
+  const { cwd, proof, run } = fixture(t);
+  const id = 'release-package';
+  writeFileSync(join(cwd, 'config/test-matrix.json'), JSON.stringify({ suites: [{ id, tiers: ['release'] }] }));
+  const old = { ...proof(id), headSha: null };
+  const options = { file: 'release', suite: 'release', legacy: true };
+  run(old, { ...options, pass: true });
+  mkdirSync(join(cwd, 'tools/test-runner'), { recursive: true });
+  writeFileSync(join(cwd, 'tools/test-runner/browser-timing.mjs'), '');
+  assert.equal(run(old, options).failure, 'invalid-receipt');
+});

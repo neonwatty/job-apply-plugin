@@ -84,6 +84,13 @@ timeout, assertion, Job Tracks state request with no response, or other test
 error. A killed process may leave only earlier completed tests. Check the
 suite result for setup failures, output limits and process timeouts.
 
+Required browser suites must report a passing result for every expected case,
+including nested tests. Skips, TODOs, duplicate locations and missing results
+fail validation. Keep declarations on distinct lines and update the per-file
+counts in `tools/ci/browser-evidence.mjs` when adding or removing cases.
+Explicit release candidates that predate browser timings retain their original
+suite-level checks.
+
 The reporter omits test titles, exception text, request details and page
 contents. Only the JSON receipt is uploaded for these jobs. No screenshots,
 traces or browser profiles are collected. For a local run with the same

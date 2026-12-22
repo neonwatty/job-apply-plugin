@@ -105,7 +105,7 @@ test('failing native and packaged browser tests retain safe timings and fail the
   const environment = { ...process.env };
   delete environment.NODE_TEST_CONTEXT;
   const results = await executeSuites(root, suites, [file], {
-    environment, concurrency: 1, browserTimings: true, stdout: () => {},
+    environment, concurrency: 1, stdout: () => {},
   });
   for (const result of results) {
     assert.equal(result.exitCode, 1);
@@ -347,5 +347,25 @@ test('hosted and packaged validation both run the ordinary ATS simulators', () =
     const path = `tests_js/workspace_${provider}_simulator.test.mjs`;
     assert.deepEqual(suite.include, [path]);
     assert.ok(packaged.includes(`'${path}'`));
+  }
+});
+
+test('required browser tests reject skips, TODOs and missing results even without a receipt path', async t => {
+  const root = fs.mkdtempSync(join(tmpdir(), 'browser-proof-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = 'workspace_lever_simulator.test.mjs';
+  const suite = { id: 'node-native-lever', kind: 'node-test', include: [file] };
+  const environment = { ...process.env };
+  delete environment.NODE_TEST_CONTEXT;
+  for (const [ending, expected] of [
+    ["test('second', () => {});", 'passed'],
+    ["test.skip('second', () => {});", 'failed'],
+    ["test.todo('second');", 'failed'],
+    ['', 'failed'],
+  ]) {
+    fs.writeFileSync(join(root, file), "import test from 'node:test';\ntest('first', () => {});\n" + ending);
+    const [result] = await executeSuites(root, [suite], [file], { environment, stdout: () => {} });
+    assert.equal(result.status, expected, ending);
+    if (expected === 'failed') assert.equal(result.timingError, true);
   }
 });

@@ -67,7 +67,6 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     results = await executeSuites(ROOT, suites, tracked, {
       concurrency: options.concurrency,
-      browserTimings: Boolean(options.receipt),
       environment: host.environment,
     });
   } finally {
