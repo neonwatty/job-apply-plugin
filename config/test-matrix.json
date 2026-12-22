@@ -1462,7 +1462,7 @@
       ]
     },
     {
-      "id": "node-native-browser",
+      "id": "node-native-companion",
       "kind": "node-test",
       "include": [
         "tests_js/required_companion.test.mjs",
@@ -1611,7 +1611,7 @@
         "node-foundation-fast",
         "node-native-unit",
         "node-native-cli",
-        "node-native-browser",
+        "node-native-companion",
         "node-native-handoff",
         "node-native-greenhouse",
         "node-native-lever",

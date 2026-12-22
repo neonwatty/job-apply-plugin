@@ -70,7 +70,7 @@ operation. Failed tests keep their suite timings.
 ### Reading browser failures
 
 Validation and Nightly separate Companion and handoff on Linux and macOS.
-`node-native-browser` shares one isolated build between the two Companion test
+`node-native-companion` shares one isolated build between the two Companion test
 files. `node-native-handoff` runs ordinary handoff, installed Track routing,
 recorder and screening tests. Handoff still assembles its own package.
 

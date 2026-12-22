@@ -67,8 +67,8 @@ function checkFull(jobs, nightly = false) {
   const path = receipt + (nightly ? 'full.json' : 'native.json');
   const calls = [
     [name, "matrix.suite == 'fast'", fast + path],
-    [name, "matrix.suite == 'node-native-browser'", browser + path],
-    [name, "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'", single + '"${{ matrix.suite }}" ' + path],
+    [name, "matrix.suite == 'node-native-companion'", browser + path],
+    [name, "matrix.suite != 'fast' && matrix.suite != 'node-native-companion'", single + '"${{ matrix.suite }}" ' + path],
   ];
   if (!nightly) {
     required(jobs.policy, 'ubuntu-latest');
@@ -125,25 +125,30 @@ test('matrix coverage rejects missing, extra, reassigned and silently disabled c
 test('Companion and handoff jobs independently require their own browser files and results', async () => {
   const { completeBrowserEvidence } = await import('../tools/ci/browser-evidence.mjs');
   const groups = {
-    'node-native-browser': { required_companion: 2, required_track_auto_companion: 1 },
+    'node-native-companion': { required_companion: 2, required_track_auto_companion: 1 },
     'node-native-handoff': {
       workspace_normal_handoff: 5, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
       recorder_capture_safety: 2, renderer_linkedin_screening: 1,
     },
   };
+  const combined = [];
   for (const [id, files] of Object.entries(groups)) {
     const suite = suites.find(row => row.id === id);
     assert.deepEqual(suite.include, Object.keys(files).map(file => 'tests_js/' + file + '.test.mjs'));
     assert.deepEqual(suite.tiers, ['full']);
     const rows = Object.entries(files).flatMap(([file, count]) =>
       Array.from({ length: count }, (_, i) => ({ file, status: 'passed', line: i + 1, durationMs: 1 })));
+    combined.push(...rows);
     assert.equal(completeBrowserEvidence(id, rows), true);
+    assert.equal(completeBrowserEvidence('node-native-browser', rows), false);
     assert.equal(completeBrowserEvidence(id, rows.slice(1)), false);
     assert.equal(completeBrowserEvidence(id, [...rows, rows[0]]), false);
     for (const other of Object.keys(groups).filter(name => name !== id)) {
       assert.equal(completeBrowserEvidence(other, rows), false);
     }
   }
+  assert.equal(completeBrowserEvidence('node-native-browser', combined), true);
+  assert.ok(!suites.some(row => row.id === 'node-native-browser'));
   for (const nightly of [false, true]) {
     for (const id of Object.keys(groups)) {
       for (const copies of [0, 2]) {

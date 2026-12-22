@@ -7,7 +7,7 @@ import { resolveRevision } from '../test-runner/git.mjs';
 import { requiredEnvironment } from './required-environment.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const suite = 'node-native-browser';
+const suite = 'node-native-companion';
 const [receiptPath] = process.argv.slice(2);
 if (!receiptPath || process.argv.length !== 3) {
   throw new Error('usage: run-native-browser.mjs <receipt-path>');
