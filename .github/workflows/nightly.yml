@@ -30,14 +30,14 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Install Chromium system dependencies
-        if: runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'
-        timeout-minutes: 9
-        run: npx playwright install-deps chromium
       - name: Download Chromium
         if: env.NEEDS_CHROMIUM == 'true'
         timeout-minutes: 2
         run: npx playwright install chromium
+      - name: Verify Chromium and install missing system dependencies
+        if: runner.os == 'Linux' && env.NEEDS_CHROMIUM == 'true'
+        timeout-minutes: 9
+        run: node tools/ci/ensure-chromium.mjs
       - if: matrix.suite == 'fast'
         id: fast
         run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json
