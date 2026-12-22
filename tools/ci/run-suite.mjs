@@ -32,7 +32,7 @@ export async function main(argv = process.argv.slice(2)) {
   let results;
   try {
     results = await executeSuites(ROOT, [suite], tracked, {
-      concurrency: 1, environment: host.environment, browserTimings: Boolean(receiptPath),
+      concurrency: 1, environment: host.environment,
     });
   }
   finally { await host.cleanup(); }

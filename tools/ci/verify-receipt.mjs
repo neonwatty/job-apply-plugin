@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { completeBrowserEvidence } from './browser-evidence.mjs';
 import { isDeepStrictEqual } from 'node:util';
 
 const [file, suite] = process.argv.slice(2);
@@ -35,10 +36,14 @@ function validate(receipt) {
       && receipt.selectedSuites.length > 0 && isDeepStrictEqual(receipt.timings, []);
   }
   const ids = expectedSuites();
+  // Explicit release candidates can predate browser timing collection.
+  const beforeTimings = file === 'release' && process.env.HISTORICAL_CHECKOUT === 'true'
+    && !existsSync('tools/test-runner/browser-timing.mjs') && !existsSync('tools/ci/browser-evidence.mjs');
   return isDeepStrictEqual(receipt.selectedSuites, ids)
     && Array.isArray(receipt.timings) && receipt.timings.length === ids.length
     && receipt.timings.every((row, i) => row.id === ids[i] && row.status === 'passed'
-      && Number.isFinite(row.durationMs) && row.durationMs >= 0)
+      && Number.isFinite(row.durationMs) && row.durationMs >= 0
+      && (beforeTimings || completeBrowserEvidence(row.id, row.browserTests)))
     && receipt.status === 'passed';
 }
 
