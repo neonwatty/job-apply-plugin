@@ -277,3 +277,36 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
   await writeFile(path, JSON.stringify(data));
   assert.match(git('push', 'origin', 'topic'), /Reusing verified local checks/);
 });
+
+test('commit, push and deep checks block interpreter dependencies and remove their guards', async t => {
+  const { root, git, run, put, rejectPush } = await fixture(t);
+  const matrixFile = 'config/test-matrix.json';
+  const matrix = JSON.parse(await readFile(join(root, matrixFile), 'utf8'));
+  // Even if the hook regresses, this absolute path only runs an inert fixture.
+  const stub = join(root, '.git', 'python3');
+  const observed = join(root, '.git', 'observed-guard');
+  await writeFile(stub, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const probe = `
+    const first = process.env.PATH.split(require('node:path').delimiter)[0];
+    require('node:fs').writeFileSync(${JSON.stringify(observed)}, first);
+    require('node:child_process').execFileSync(${JSON.stringify(stub)});
+  `;
+  matrix.suites[0].command = [process.execPath, '-e', probe];
+  await put(matrixFile, JSON.stringify(matrix));
+  git('add', matrixFile);
+  const target = indexSnapshot(root).commit;
+  const before = git('rev-parse', 'HEAD');
+  const blocked = /PYTHON_NOT_ALLOWED/;
+  for (const check of [
+    () => run('git', ['commit', '-m', 'interpreter dependency'], blocked),
+    () => rejectPush(blocked, target + ':refs/heads/interpreter'),
+    () => run('npm', ['run', 'verify:deep', '--', '--head', target, '--base', before], blocked),
+  ]) {
+    check();
+    const directory = await readFile(observed, 'utf8');
+    assert.match(directory, /job-apply-no-python-/);
+    await assert.rejects(readdir(directory), { code: 'ENOENT' });
+    await rm(observed);
+    assert.equal(git('rev-parse', 'HEAD'), before);
+  }
+});

@@ -11,7 +11,7 @@ import { requiredEnvironment } from '../tools/ci/required-environment.mjs';
 test('required validation rejects interpreter subprocesses including absolute executables', async () => {
   const host = await requiredEnvironment();
   try {
-    for (const command of ['python3', '/usr/bin/python3', 'python3.13', 'uv']) {
+    for (const command of ['python3', '/usr/bin/python3', '/fixture path/python3', 'python3.13', 'uv']) {
       const script = `import {spawnSync} from 'node:child_process'; try { spawnSync(${JSON.stringify(command)}, ['--version']); process.exitCode=1; } catch(e) { console.log(e.code); }`;
       const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: host.environment, encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr);
