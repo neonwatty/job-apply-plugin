@@ -1466,7 +1466,16 @@
       "kind": "node-test",
       "include": [
         "tests_js/required_companion.test.mjs",
-        "tests_js/required_track_auto_companion.test.mjs",
+        "tests_js/required_track_auto_companion.test.mjs"
+      ],
+      "tiers": [
+        "full"
+      ]
+    },
+    {
+      "id": "node-native-handoff",
+      "kind": "node-test",
+      "include": [
         "tests_js/workspace_normal_handoff.test.mjs",
         "tests_js/workspace_native_job_tracks.test.mjs",
         "tests_js/recorder_capture_browser.test.mjs",
@@ -1603,6 +1612,7 @@
         "node-native-unit",
         "node-native-cli",
         "node-native-browser",
+        "node-native-handoff",
         "node-native-greenhouse",
         "node-native-lever",
         "macos-native-typescript-adapter",

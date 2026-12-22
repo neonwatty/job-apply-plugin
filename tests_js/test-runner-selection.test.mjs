@@ -58,7 +58,7 @@ test("required ownership conservatively selects native consumers without Python 
   const [realMatrix, realPaths] = await Promise.all([loadMatrix(root), trackedPaths(root)]);
   for (const changed of ["src/store/native-jobs.ts", "apps/companion/command.mjs", "skills/job-apply/SKILL.md"]) {
     const selected = selectAffected(realMatrix, realPaths, [changed]);
-    for (const id of ["core-workflow-audit", "node-native-cli", "node-native-unit", "node-native-browser"]) {
+    for (const id of ["core-workflow-audit", "node-native-cli", "node-native-unit", "node-native-browser", "node-native-handoff"]) {
       assert.ok(selected.suiteIds.includes(id), `${changed} omitted ${id}`);
     }
     assert.equal(selected.suiteIds.some(id => id.startsWith('python')), false);

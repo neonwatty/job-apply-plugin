@@ -78,12 +78,12 @@ jobs:
             ${{ runner.temp }}/migration-inventory.log
   native-shards:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.suite == 'node-native-browser' && 30 || 20 }}
+    timeout-minutes: ${{ (matrix.suite == 'node-native-browser' || matrix.suite == 'node-native-handoff') && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        suite: [node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse, node-native-lever]
+        suite: [node-native-unit, node-native-cli, node-native-browser, node-native-handoff, node-native-greenhouse, node-native-lever]
         include:
           - os: macos-latest
             suite: macos-native-typescript-adapter
@@ -92,7 +92,7 @@ jobs:
           - os: macos-latest
             suite: fast
     env:
-      NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-browser","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
+      NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-browser","node-native-handoff","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -122,6 +122,7 @@ jobs:
       - name: Run native suite
         if: matrix.suite != 'fast' && matrix.suite != 'node-native-browser'
         id: native
+        timeout-minutes: ${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
       - name: Verify the checkout and receipt
         if: always()

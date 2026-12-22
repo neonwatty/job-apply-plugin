@@ -121,3 +121,37 @@ test('matrix coverage rejects missing, extra, reassigned and silently disabled c
   installed.strategy.matrix.os.pop();
   assert.throws(() => checkRelease(installed), assert.AssertionError);
 });
+
+test('Companion and handoff jobs independently require their own browser files and results', async () => {
+  const { completeBrowserEvidence } = await import('../tools/ci/browser-evidence.mjs');
+  const groups = {
+    'node-native-browser': { required_companion: 2, required_track_auto_companion: 1 },
+    'node-native-handoff': {
+      workspace_normal_handoff: 5, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
+      recorder_capture_safety: 2, renderer_linkedin_screening: 1,
+    },
+  };
+  for (const [id, files] of Object.entries(groups)) {
+    const suite = suites.find(row => row.id === id);
+    assert.deepEqual(suite.include, Object.keys(files).map(file => 'tests_js/' + file + '.test.mjs'));
+    assert.deepEqual(suite.tiers, ['full']);
+    const rows = Object.entries(files).flatMap(([file, count]) =>
+      Array.from({ length: count }, (_, i) => ({ file, status: 'passed', line: i + 1, durationMs: 1 })));
+    assert.equal(completeBrowserEvidence(id, rows), true);
+    assert.equal(completeBrowserEvidence(id, rows.slice(1)), false);
+    assert.equal(completeBrowserEvidence(id, [...rows, rows[0]]), false);
+    for (const other of Object.keys(groups).filter(name => name !== id)) {
+      assert.equal(completeBrowserEvidence(other, rows), false);
+    }
+  }
+  for (const nightly of [false, true]) {
+    for (const id of Object.keys(groups)) {
+      for (const copies of [0, 2]) {
+        const jobs = workflow(nightly ? 'nightly' : 'validate');
+        const matrix = jobs[nightly ? 'deterministic-full' : 'native-shards'].strategy.matrix;
+        matrix.suite = matrix.suite.filter(name => name !== id).concat(Array(copies).fill(id));
+        assert.throws(() => checkFull(jobs, nightly), assert.AssertionError);
+      }
+    }
+  }
+});

@@ -5,8 +5,9 @@ const handoff = { workspace_normal_handoff: 5 };
 const greenhouse = { workspace_greenhouse_simulator: 2 };
 const lever = { workspace_lever_simulator: 2 };
 const required = new Map([
-  ['node-native-browser', {
-    ...companion, ...handoff, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
+  ['node-native-browser', companion],
+  ['node-native-handoff', {
+    ...handoff, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
     recorder_capture_safety: 2, renderer_linkedin_screening: 1,
   }],
   ['node-native-greenhouse', greenhouse],

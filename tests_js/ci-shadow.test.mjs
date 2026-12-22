@@ -17,7 +17,7 @@ const validation = parse(read('.github/workflows/validate.yml'));
 test('validation and nightly install Chromium only for suites that launch it', () => {
   const nightly = parse(read('.github/workflows/nightly.yml'));
   // workspace_helpers_browser_ts launches a real browser in the unit suite.
-  const browser = ['node-native-unit', 'node-native-browser', 'node-native-greenhouse', 'node-native-lever'];
+  const browser = ['node-native-unit', 'node-native-browser', 'node-native-handoff', 'node-native-greenhouse', 'node-native-lever'];
   const without = ['fast', 'node-native-cli', 'macos-native-typescript-adapter', 'macos-native-source'];
   for (const job of [validation.jobs['native-shards'], nightly.jobs['deterministic-full']]) {
     const { suite, include } = job.strategy.matrix;
@@ -40,12 +40,14 @@ test('validation and nightly install Chromium only for suites that launch it', (
 test('native browser jobs budget for slow Linux setup, bounded tests and finalization', () => {
   const nightly = parse(read('.github/workflows/nightly.yml'));
   const native = validation.jobs['native-shards'];
-  assert.equal(native['timeout-minutes'], "${{ matrix.suite == 'node-native-browser' && 30 || 20 }}");
+  assert.equal(native['timeout-minutes'], "${{ (matrix.suite == 'node-native-browser' || matrix.suite == 'node-native-handoff') && 30 || 20 }}");
   assert.equal(nightly.jobs['deterministic-full']['timeout-minutes'], 30);
   for (const job of [native, nightly.jobs['deterministic-full']]) {
     const steps = job.steps.filter(step => step.run?.match(/playwright install|run-native-browser\.mjs/));
     assert.equal(steps.length, 3);
     const [dependencies, chromium, suite] = steps;
+    const native = job.steps.find(step => step.id === 'native');
+    assert.equal(native['timeout-minutes'], "${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}");
     assert.equal(dependencies.run, 'npx playwright install-deps chromium');
     assert.match(dependencies.if, /runner\.os == 'Linux'/);
     assert.equal(chromium.run, 'npx playwright install chromium');
@@ -223,6 +225,7 @@ test('nightly runs each applicable full suite exactly once per platform', () => 
     { id: 'browser', if: "matrix.suite == 'node-native-browser'", 'timeout-minutes': 17,
       run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
     {
+      'timeout-minutes': "${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}",
       id: 'native', if: "matrix.suite != 'fast' && matrix.suite != 'node-native-browser'",
       run: 'node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json',
     },
@@ -333,7 +336,7 @@ test('required validation runs native resume onboarding through the CLI and Comp
     assert.ok(read(path));
   }
   const workflow = read('.github/workflows/validate.yml');
-  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser, node-native-greenhouse, node-native-lever\]/);
+  assert.match(workflow, /suite: \[node-native-unit, node-native-cli, node-native-browser, node-native-handoff, node-native-greenhouse, node-native-lever\]/);
   assert.doesNotMatch(workflow, /qa:resume-extraction-onboarding/);
 });
 
