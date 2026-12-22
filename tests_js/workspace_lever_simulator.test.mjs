@@ -3,14 +3,42 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import { NativeLiveSubmissionLedger } from '../runtime/store/native-live-submission-ledger.js';
 import { NativeJobsRepository } from '../runtime/store/native-jobs.js';
 import { liveSubmissionJobKey } from '../runtime/workspace-core/live-submission.js';
 import { leverAnswerKey, leverAnswers, leverContactFields, leverExpected, leverResume, seedLeverAnswers } from './normal_handoff_lever_variant.mjs';
 import { prepareReview } from './normal_handoff_review_support.mjs';
 import { installNormalPackage, normalHarness } from './normal_handoff_store_support.mjs';
+import { standaloneAssembled } from '../apps/companion/standalone-assets.mjs';
+import { prepareRequiredCompanion } from './workspace_next_browser_support.mjs';
 import { portalJournal } from './track_auto_portal_support.mjs';
+
+// Native runs share only the standalone build. Each journey assembles its own
+// plugin and owns its Store, browser and portal. Release runs supply the plugin.
+const installed = process.env.JOB_WORKSPACE_TEST_ROOT;
+let companion;
+if (installed === undefined) {
+  before(async t => {
+    const start = performance.now();
+    let phase;
+    try {
+      companion = await prepareRequiredCompanion(process.env, message => { phase = message; });
+    } catch (error) {
+      const reason = error.killed ? 'killed' : Number.isInteger(error.code) ? 'exit ' + error.code : 'failed';
+      assert.fail(`Lever setup: ${phase} (${reason} after ${Math.round(performance.now() - start)}ms)`);
+    }
+    assert.ok(await standaloneAssembled(join(companion.root, 'apps/companion')), 'Incomplete Lever Companion build');
+    t.diagnostic(`Lever Companion setup ${Math.round(performance.now() - start)}ms`);
+  });
+  after(async () => { await companion?.cleanup(); });
+}
+
+async function leverPlugin(directory) {
+  if (installed !== undefined) return installed;
+  const { plugin } = await installNormalPackage(directory, { assembledOnly: true, companionRoot: companion.root });
+  return plugin;
+}
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const resumeDigest = 'sha256:' + hash(leverResume);
@@ -54,7 +82,7 @@ test('the fictional Lever form exercises both installed approval paths and share
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'lever-simulator-'));
   let fixture;
   try {
-    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
+    const plugin = await leverPlugin(directory);
     const ids = ['manual', 'waiting', 'later', 'unselected', 'lost', 'held', 'manual-held'];
     fixture = await normalHarness(directory, plugin, ids, { platformFamily: 'lever' });
     const { browser, cli, file, portal } = fixture;
@@ -229,7 +257,7 @@ test('the retained Lever browser requires the exact reviewed radio choice and ma
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'lever-retained-review-'));
   let fixture;
   try {
-    const plugin = process.env.JOB_WORKSPACE_TEST_ROOT ?? (await installNormalPackage(directory, { assembledOnly: true })).plugin;
+    const plugin = await leverPlugin(directory);
     const jobId = 'retained';
     fixture = await normalHarness(directory, plugin, [jobId], { platformFamily: 'lever', loopbackHttp: true, existingTab: true });
     const setup = await fixture.seed([jobId]);

@@ -25,7 +25,7 @@ delete nativeEnv.JOB_APPLY_QA_TRACK_STORE;
 delete nativeEnv.JOB_APPLY_STORE_DIR;
 delete nativeEnv.JOB_APPLY_NORMAL_HANDOFF_FIXTURE;
 
-export async function installNormalPackage(directory, { modelTransport = false, assembledOnly = false } = {}) {
+export async function installNormalPackage(directory, { modelTransport = false, assembledOnly = false, companionRoot } = {}) {
   const marketplace = join(directory, 'marketplace'), home = join(directory, 'codex');
   await mkdir(home, { mode: 0o700 });
   await copyCritical(source, marketplace);
@@ -43,7 +43,10 @@ export async function installNormalPackage(directory, { modelTransport = false, 
     plugin = await realpath(await installedCodex(home, listing, marketplace));
   }
   const build = 'apps/companion/.next/standalone';
-  if (await lstat(join(source, build)).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error))) {
+  if (companionRoot !== undefined) {
+    // A prepared build must be complete. Never start another build inside a journey.
+    await cp(join(companionRoot, build), join(plugin, build), { recursive: true });
+  } else if (await lstat(join(source, build)).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error))) {
     await cp(join(source, build), join(plugin, build), { recursive: true });
   } else {
     const isolated = await isolatedCompanionRoot(source);
