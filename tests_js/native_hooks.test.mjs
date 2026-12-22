@@ -12,7 +12,7 @@ const localPath = '.agents/skills/autonomous-work/placeholder.txt';
 const good = "import { value } from './with space.mjs';\nconsole.log(value);\n";
 const broken = good + 'debugger;\n';
 
-async function fixture(t, { install = true } = {}) {
+async function fixture(t, { install = true, standalone = false } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'native hook test '));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'checkout'), remote = join(temp, 'remote.git'), sibling = join(temp, 'sibling');
@@ -20,6 +20,8 @@ async function fixture(t, { install = true } = {}) {
   const env = { ...cleanEnvironment(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'empty-config') };
   // Never inherit a runner's test context into a nested Git or npm process.
   delete env.NODE_TEST_CONTEXT;
+  // Exercise the hook's own preload even when the parent suite already has one.
+  if (standalone) delete env.NODE_OPTIONS;
   function run(program, args, failure, cwd = root) {
     const result = spawnSync(program, args, { cwd, env, encoding: 'utf8', timeout: 60000 });
     const output = result.stdout + result.stderr;
@@ -279,7 +281,7 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
 });
 
 test('commit, push and deep checks block interpreter dependencies and remove their guards', async t => {
-  const { root, git, run, put, rejectPush } = await fixture(t);
+  const { root, git, run, put, rejectPush } = await fixture(t, { standalone: true });
   const matrixFile = 'config/test-matrix.json';
   const matrix = JSON.parse(await readFile(join(root, matrixFile), 'utf8'));
   // Even if the hook regresses, this absolute path only runs an inert fixture.
