@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { completeBrowserEvidence } from '../ci/browser-evidence.mjs';
 import { requiredEnvironment } from '../ci/required-environment.mjs';
 import { executeSuites } from '../test-runner/execute.mjs';
 import { loadMatrix, suiteFiles, validateMatrix } from '../test-runner/matrix.mjs';
@@ -29,8 +30,8 @@ export async function policyFingerprint(directory = HERE) {
 export function successfulLocalResults(results, suites, platform = process.platform) {
   return results.length === suites.length && suites.every((suite) => {
     const result = results.find((item) => item.id === suite.id);
-    return suite.platforms && !suite.platforms.includes(platform)
-      ? result?.status === 'skipped' : result?.status === 'passed';
+    if (suite.platforms && !suite.platforms.includes(platform)) return result?.status === 'skipped';
+    return result?.status === 'passed' && completeBrowserEvidence(suite.id, result.browserTests);
   });
 }
 
