@@ -93,5 +93,5 @@ jobs:
         if: always()
         with:
           name: release-${{ matrix.os }}
-          path: ci-receipts/release.json
+          path: ${{ runner.temp }}/verified-receipts/release.json
           if-no-files-found: error

@@ -30,14 +30,16 @@ function fixture(t) {
   function run(receipt, { file = 'native', suite = 'one', outcome = 'success', expected = headSha,
     legacy = false, pass = false } = {}) {
     const path = join(cwd, 'ci-receipts', file + '.json');
+    const output = join(cwd, 'verified-receipts', file + '.json');
+    rmSync(output, { force: true });
     rmSync(path, { force: true });
     if (receipt !== undefined) writeFileSync(path, typeof receipt === 'string' ? receipt : JSON.stringify(receipt));
     const result = spawnSync(process.execPath, [verifier, file, suite], {
-      cwd, encoding: 'utf8', env: { ...env, EXPECTED_SHA: expected, CHECK_OUTCOME: outcome,
+      cwd, encoding: 'utf8', env: { ...env, BASE_REF: headSha, EXPECTED_SHA: expected, CHECK_OUTCOME: outcome,
         HISTORICAL_CHECKOUT: String(legacy) },
     });
     assert.equal(result.status, pass ? 0 : 1, result.stderr);
-    const text = readFileSync(path, 'utf8');
+    const text = readFileSync(output, 'utf8');
     assert.doesNotMatch(text + result.stderr + result.stdout, /PRIVATE FIXTURE/);
     const saved = JSON.parse(text);
     assert.equal(saved.headSha, headSha);
@@ -72,7 +74,14 @@ test('CI keeps value-free setup and execution failures and preserves failed test
 
 test('selection, policy and older explicit release checkouts enforce distinct evidence', t => {
   const { cwd, proof, run } = fixture(t);
-  run({ ...proof(), status: 'shadow-selection', timings: [] }, { file: 'selection', pass: true });
+  const selection = { ...proof(), status: 'shadow-selection', timings: [], baseSha: proof().headSha,
+    changedPaths: [], fallbackReason: null };
+  const clean = run({ ...selection, extra: 'PRIVATE FIXTURE' }, { file: 'selection', pass: true });
+  assert.deepEqual(clean, selection);
+  for (const patch of [{ changedPaths: ['PRIVATE FIXTURE'] }, { fallbackReason: 'PRIVATE FIXTURE' },
+    { selectedSuites: ['PRIVATE FIXTURE'] }, { baseSha: 'PRIVATE FIXTURE' }]) {
+    assert.equal(run({ ...selection, ...patch }, { file: 'selection' }).failure, 'invalid-receipt');
+  }
   const policy = { file: 'fast', suite: 'fast' };
   assert.equal(run(proof(), policy).failure, 'missing-migration-log');
   writeFileSync(join(cwd, 'migration-inventory.log'), 'checked');
@@ -104,6 +113,11 @@ test('every evidence job verifies the receipt and requires the artifact even aft
         assert.ok(!step['continue-on-error']);
       }
       assert.equal(job.steps[upload].with['if-no-files-found'], 'error');
+      const file = check.run.match(/verify-receipt\.mjs (\w+)/)[1];
+      if (file === 'selection') assert.equal(check.env.BASE_REF, job.steps.find(step => step.id === 'checks').env.BASE_REF);
+      const paths = job.steps[upload].with.path.trim().split('\n');
+      assert.deepEqual(paths, ['${{ runner.temp }}/verified-receipts/' + file + '.json',
+        ...(file === 'fast' ? ['${{ runner.temp }}/migration-inventory.log'] : [])]);
     }
   }
 });
@@ -133,6 +147,37 @@ test('successful native and package receipts require complete passing browser re
       assert.equal(run(receipt, options).failure, 'invalid-receipt');
     }
   }
+});
+
+test('CI publishes only safe fields for passing and interrupted browser runs', t => {
+  const { cwd, proof, run } = fixture(t);
+  const suite = 'node-native-lever';
+  writeFileSync(join(cwd, 'config/test-matrix.json'), JSON.stringify({ suites: [{ id: suite, tiers: ['full'] }] }));
+  const extra = 'PRIVATE FIXTURE';
+  const row = { file: 'workspace_lever_simulator', line: 1, status: 'passed', durationMs: 12 };
+  const raw = { ...proof(suite), extra, changedPaths: [extra], fallbackReason: extra, baseSha: extra };
+  const timing = raw.timings[0];
+  timing.extra = extra;
+  timing.browserTests = [{ ...row, extra }, { ...row, line: 2 }];
+  const clean = run(raw, { suite, pass: true });
+  assert.deepEqual(clean.timings[0].browserTests[0], row);
+  assert.deepEqual(clean.changedPaths, []);
+  assert.match(readFileSync(join(cwd, 'ci-receipts/native.json'), 'utf8'), /PRIVATE FIXTURE/);
+  raw.status = timing.status = 'failed';
+  timing.failure = 'timeout';
+  timing.browserTests = [{ ...row, extra, status: 'failed', failure: 'assertion' }];
+  const options = { suite, outcome: 'failure' };
+  const failed = run(raw, options);
+  assert.equal(failed.timings[0].failure, 'timeout');
+  assert.deepEqual(failed.timings[0].browserTests, [{ ...row, status: 'failed', failure: 'assertion' }]);
+  for (const patch of [{ file: extra }, { failure: extra }, { durationMs: -1 }, { status: extra }, { line: extra }]) {
+    timing.browserTests = [{ ...row, ...patch }];
+    assert.equal(run(raw, options).failure, 'invalid-receipt');
+  }
+  timing.browserTests = [];
+  timing.failure = extra;
+  assert.equal(run(raw, options).failure, 'invalid-receipt');
+  assert.equal(run('{"extra":"PRIVATE FIXTURE"', options).failure, 'invalid-receipt');
 });
 
 test('only explicit releases from before browser timings can lack package evidence', t => {

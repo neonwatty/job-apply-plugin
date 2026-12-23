@@ -65,6 +65,13 @@ this is usually the synthetic merge commit. Release Validation can check out
 an explicit candidate instead. When a historical release predates the verifier,
 the workflow fills a null SHA from the verified checkout.
 
+The verifier writes a separate copy under `RUNNER_TEMP/verified-receipts`.
+Only this copy is eligible for JSON upload. The verifier keeps approved
+fields and failure categories, checks selection metadata against Git and
+the matrix, and preserves valid partial browser timings on failure. Raw
+receipts stay in the checkout. If verification cannot start, no raw JSON
+is uploaded.
+
 Missing evidence fails the job. The Linux policy job also requires a nonempty
 migration log. If setup or execution stops before writing a receipt, the
 verifier records a failure category and the checkout SHA when it can still run.

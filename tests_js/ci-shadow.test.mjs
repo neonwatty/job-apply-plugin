@@ -117,7 +117,7 @@ test('browser jobs always upload only the expected JSON receipt', () => {
     const [upload] = uploads;
     assert.equal(upload.if, 'always()');
     assert.ok(!upload['continue-on-error']);
-    assert.equal(upload.with.path, 'ci-receipts/' + file + '.json');
+    assert.equal(upload.with.path, '${{ runner.temp }}/verified-receipts/' + file + '.json');
     assert.equal(upload.with['if-no-files-found'], 'error');
   }
 });
@@ -279,7 +279,7 @@ test('nightly runs each applicable full suite exactly once per platform', () => 
   const upload = job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
   assert.equal(upload.if, 'always()');
   assert.equal(upload.with.name, 'nightly-${{ matrix.os }}-${{ matrix.suite }}');
-  assert.equal(upload.with.path, 'ci-receipts/full.json');
+  assert.equal(upload.with.path, '${{ runner.temp }}/verified-receipts/full.json');
   assert.equal(upload.with['if-no-files-found'], 'error');
 });
 
