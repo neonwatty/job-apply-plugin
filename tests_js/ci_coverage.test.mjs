@@ -104,6 +104,43 @@ test('PR, push, nightly and installed package jobs cover the required suites exa
   checkInvocations(installed, [['installed-package', undefined, release]]);
 });
 
+test('package jobs leave time for verification, upload and cleanup after the longest setup', () => {
+  const harness = suites.find(row => row.id === 'release-package');
+  assert.equal(harness.timeoutMs, 23 * 60_000);
+  for (const [name, job] of [
+    ['validate', workflow('validate')['package-contract']],
+    ['release', workflow('release')['installed-package']],
+  ]) {
+    const index = job.steps.findIndex(step => step.run === release);
+    assert.ok(index > 0);
+    const setup = job.steps.slice(0, index);
+    const checks = job.steps[index];
+    const finish = job.steps.slice(index + 1);
+    const minutes = step => step['timeout-minutes'];
+    const total = steps => steps.reduce((sum, step) => sum + minutes(step), 0);
+    for (const step of job.steps) {
+      assert.ok(Number.isInteger(minutes(step)) && minutes(step) > 0, step.name ?? step.uses ?? step.run);
+      assert.ok(!step['continue-on-error']);
+    }
+    assert.equal(minutes(job), 50);
+    assert.equal(minutes(checks), 25);
+    assert.ok(minutes(checks) * 60_000 >= harness.timeoutMs + 120_000);
+    assert.ok(total(setup) <= 22);
+    if (name === 'release') {
+      assert.equal(finish.length, 3);
+      assert.equal(finish[0].if, "always() && inputs.checkout_sha != ''");
+      assert.equal(finish[0].with['sparse-checkout'], 'tools/ci');
+    } else assert.equal(finish.length, 2);
+    assert.match(finish.at(-2).run, /verify-receipt\.mjs release release/);
+    assert.match(finish.at(-1).uses, /^actions\/upload-artifact@/);
+    for (const step of finish.slice(-2)) assert.equal(step.if, 'always()');
+    // Budget for the optional verifier checkout too, then leave at least
+    // one more minute for runner overhead and post-action cleanup.
+    const remaining = minutes(job) - total(setup) - minutes(checks);
+    assert.ok(remaining >= 3 && remaining >= total(finish) + 1);
+  }
+});
+
 test('matrix coverage rejects missing, extra, reassigned and silently disabled checks', () => {
   for (const mutate of [
     job => job.strategy.matrix.include.pop(),
