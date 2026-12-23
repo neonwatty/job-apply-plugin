@@ -27,6 +27,7 @@ jobs:
       - name: Verify the checkout and receipt
         if: always()
         env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
           EXPECTED_SHA: ${{ github.sha }}
           CHECK_OUTCOME: ${{ steps.checks.outcome }}
         run: node tools/ci/verify-receipt.mjs selection selection
@@ -35,7 +36,7 @@ jobs:
         with:
           if-no-files-found: error
           name: selection
-          path: ci-receipts/selection.json
+          path: ${{ runner.temp }}/verified-receipts/selection.json
   policy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,7 +75,7 @@ jobs:
           if-no-files-found: error
           name: policy
           path: |
-            ci-receipts/fast.json
+            ${{ runner.temp }}/verified-receipts/fast.json
             ${{ runner.temp }}/migration-inventory.log
   native-shards:
     runs-on: ${{ matrix.os }}
@@ -134,7 +135,7 @@ jobs:
         if: always()
         with:
           name: native-${{ matrix.os }}-${{ matrix.suite }}
-          path: ci-receipts/native.json
+          path: ${{ runner.temp }}/verified-receipts/native.json
           if-no-files-found: error
   package-contract:
     runs-on: ${{ matrix.os }}
@@ -182,7 +183,7 @@ jobs:
         if: always()
         with:
           name: package-${{ matrix.os }}
-          path: ci-receipts/release.json
+          path: ${{ runner.temp }}/verified-receipts/release.json
           if-no-files-found: error
   windows-native:
     runs-on: windows-2025
@@ -210,7 +211,7 @@ jobs:
         with:
           if-no-files-found: error
           name: native-windows-x64
-          path: ci-receipts/native.json
+          path: ${{ runner.temp }}/verified-receipts/native.json
   pr-gate:
     name: PR gate
     if: always()
