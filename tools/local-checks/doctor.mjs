@@ -54,6 +54,11 @@ function dependencies() {
   for (const file of ['eslint', 'knip', 'tsc']) {
     accessSync(join(root, 'node_modules', '.bin', file + (process.platform === 'win32' ? '.cmd' : '')), constants.X_OK);
   }
+  // Exercise the platform-specific executable, which npm installs as an optional dependency.
+  const actionlint = spawnSync(process.execPath, ['node_modules/@kjanat/actionlint/bin/actionlint.mjs', '-version'], {
+    cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 15_000,
+  });
+  if (actionlint.status !== 0 || !actionlint.stdout.split(/\s+/).includes(pkg.devDependencies['@kjanat/actionlint'])) return false;
   // --version exits before Knip loads the platform parser and resolver.
   const probe = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('knip')"], {
     cwd: root, env: cleanEnvironment(), stdio: 'ignore', timeout: 15_000,

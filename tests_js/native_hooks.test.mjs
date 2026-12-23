@@ -12,6 +12,18 @@ const source = fileURLToPath(new URL('../', import.meta.url));
 const localPath = '.agents/skills/autonomous-work/placeholder.txt';
 const good = "import { value } from './with space.mjs';\nconsole.log(value);\n";
 const broken = good + 'debugger;\n';
+const workflow = '.github/workflows/fixture.yaml';
+const validWorkflow = `on: push
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: fixture
+      queue: max
+    steps:
+      - run: echo ok
+`;
+const invalidWorkflow = validWorkflow.replace('echo ok', 'echo ${{ unknown_context.ref }}');
 
 async function fixture(t, { install = true, standalone = false } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'native hook test '));
@@ -57,10 +69,11 @@ async function fixture(t, { install = true, standalone = false } = {}) {
   await symlink(await realpath(join(source, 'node_modules')), join(root, 'node_modules'),
     process.platform === 'win32' ? 'junction' : 'dir');
   const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'));
-  const scripts = Object.fromEntries(['lint', 'knip', 'knip:production', 'verify:deep', 'hooks:install', 'hooks:doctor']
+  const scripts = Object.fromEntries(['lint', 'lint:workflows', 'knip', 'knip:production', 'verify:deep', 'hooks:install', 'hooks:doctor']
     .map(key => [key, pkg.scripts[key]]));
   const devDependencies = Object.fromEntries(['eslint', '@eslint/js', 'eslint-plugin-react-hooks', 'globals',
-    'typescript', 'typescript-eslint', 'knip'].map(key => [key, pkg.devDependencies[key]]));
+    'typescript', 'typescript-eslint', 'knip', '@kjanat/actionlint'].map(key => [key, pkg.devDependencies[key]]));
+  await put(workflow, validWorkflow);
   await put('package.json', JSON.stringify({ name: 'hook-fixture', private: true, type: 'module', scripts, devDependencies }));
   const { packages } = JSON.parse(await readFile(join(source, 'package-lock.json'), 'utf8'));
   const locked = Object.keys(devDependencies).map(name => 'node_modules/' + name);
@@ -118,13 +131,17 @@ test('CI without hooks rejects removed local-only files on the second parent of 
   run(process.execPath, history, /Local-only skill in commit history/);
 });
 
-test('without hooks each CI quality command can fail while the other two pass', async t => {
+test('without hooks each CI quality command can fail independently', async t => {
   const { git, run, put } = await fixture(t, { install: false });
   const check = failures => {
-    for (const script of ['lint', 'knip', 'knip:production']) {
+    for (const script of ['lint', 'lint:workflows', 'knip', 'knip:production']) {
       run('npm', ['run', script], failures[script]);
     }
   };
+  await put(workflow, invalidWorkflow);
+  git('commit', '-qam', 'invalid expression');
+  check({ 'lint:workflows': /unknown_context/ });
+  await put(workflow, validWorkflow);
   await put('main.mjs', broken);
   git('commit', '-qam', 'debugger');
   check({ lint: /no-debugger/ });
@@ -175,8 +192,15 @@ test('native push checks the exact refs, full lint, both Knip modes, fast tests 
   git('commit', '-qm', 'clean change');
   const clean = git('rev-parse', 'HEAD');
   const first = git('push', 'origin', 'topic');
-  for (const name of ['quality-lint', 'quality-knip', 'quality-knip-production']) assert.ok(first.includes('[' + name + ']'), first);
+  for (const name of ['quality-lint', 'quality-lint-workflows', 'quality-knip', 'quality-knip-production']) {
+    assert.ok(first.includes('[' + name + ']'), first);
+  }
   assert.ok(refs().includes(clean));
+  await put(workflow, invalidWorkflow);
+  git('add', workflow);
+  const invalid = indexSnapshot(root).commit;
+  git('restore', '--staged', '--worktree', workflow);
+  rejectPush(/\[quality-lint-workflows\].*unknown_context/, invalid + ':refs/heads/workflow');
   await put('main.mjs', broken);
   git('add', 'main.mjs');
   const bad = indexSnapshot(root).commit;
