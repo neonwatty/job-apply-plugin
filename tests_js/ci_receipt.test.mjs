@@ -11,6 +11,7 @@ import { reusableReceipt } from '../tools/local-checks/run.mjs';
 import { executeSuites } from '../tools/test-runner/execute.mjs';
 import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
 import { passingNodeCounts, platformExclusions } from '../tools/ci/node-evidence.mjs';
+import reportCounts from '../tools/test-runner/node-counts.mjs';
 
 const verifier = fileURLToPath(new URL('../tools/ci/verify-receipt.mjs', import.meta.url));
 
@@ -199,7 +200,7 @@ test('required Node tests reject empty results, unexpected skips and TODOs in fr
     ["test('PRIVATE FIXTURE', () => {});", true],
   ]) {
     writeFileSync(join(cwd, file), "import test from 'node:test';\n" + code);
-    const [result] = await executeSuites(cwd, [suite], [file], { environment, stdout: () => {} });
+    const [result] = await executeSuites(cwd, [suite], [file], { environment, stdout: () => {}, stderr: () => {} });
     assert.equal(result.status, pass ? 'passed' : 'failed', code);
     const receipt = requiredSuiteReceipt(id, [result], proof().headSha);
     assert.doesNotMatch(JSON.stringify(receipt), /PRIVATE FIXTURE/);
@@ -212,6 +213,16 @@ test('required Node tests reject empty results, unexpected skips and TODOs in fr
     run(changed, { suite: id, pass });
   }
   assert.equal(run(proof(id), { suite: id }).failure, 'invalid-receipt');
+});
+
+test('Node reporter recognizes only the exact top-level exclusion once', async () => {
+  const { file, name, code } = platformExclusions()[0];
+  const skip = { file, name, nesting: 0, skip: true };
+  const events = [skip, skip, { ...skip, name: 'PRIVATE FIXTURE' }, { ...skip, file: 'other.test.mjs' },
+    { ...skip, nesting: 1 }, { ...skip, skip: undefined, todo: true }];
+  const reporter = reportCounts(events.map(data => ({ type: 'test:pass', data })));
+  assert.deepEqual(JSON.parse((await reporter.next()).value),
+    { passed: 0, failed: 0, unexpectedSkips: 4, todo: 1, exclusions: [code] });
 });
 
 test('Node exclusions are specific to platform, suite and case', () => {

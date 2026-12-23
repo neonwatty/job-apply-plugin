@@ -36,7 +36,7 @@ export function platformExclusions(platform = process.platform, arch = process.a
   return cases;
 }
 
-export function validNodeCounts(id, counts, platform = process.platform, arch = process.arch) {
+function validNodeCounts(id, counts, platform = process.platform, arch = process.arch) {
   if (!counts || !Array.isArray(counts.exclusions)) return false;
   const allowed = new Set(platformExclusions(platform, arch).filter(row => row.suite === id).map(row => row.code));
   return counts.exclusions.every(code => allowed.delete(code))

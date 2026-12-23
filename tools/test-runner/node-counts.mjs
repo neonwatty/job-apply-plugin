@@ -40,7 +40,8 @@ export async function runWithNodeCounts(run, executable, args, options) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }
     if (result.status === 'passed' && !passingNodeCounts(options.label, nodeTests)) {
-      console.error('Missing passes, unexpected skips or TODOs in ' + options.label);
+      const report = options.stderr ?? process.stderr.write.bind(process.stderr);
+      report('Missing passes, unexpected skips or TODOs in ' + options.label + '\n');
       return { ...result, status: 'failed', exitCode: 1, nodeTests };
     }
     return { ...result, nodeTests };
