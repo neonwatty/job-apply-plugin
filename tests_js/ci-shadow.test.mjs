@@ -308,8 +308,9 @@ test('PR and push policy check history and run the same quality commands as pre-
   assert.match(checkout.uses, /^actions\/checkout@/);
   assert.deepEqual(checkout.with, { 'fetch-depth': 0 });
   assert.equal(checkout.if, undefined);
-  const commands = ['npm run lint', 'npm run knip', 'npm run knip:production'];
+  const commands = ['npm run lint', 'npm run lint:workflows', 'npm run knip', 'npm run knip:production'];
   assert.deepEqual(qualitySuites('push').map(suite => suite.command.join(' ')), commands);
+  assert.deepEqual(qualitySuites('deep').map(suite => suite.command.join(' ')), commands);
   const runs = policy.steps.filter(step => step.run);
   const required = ['node tools/local-checks/private-path.mjs', 'npm ci', ...commands];
   assert.deepEqual(runs.slice(0, required.length), required.map(run => ({ run })));
@@ -363,6 +364,7 @@ test('aggregate gate rejects failures, cancellation, skips and missing required 
 
 test('only a published stable release can promote after installed-package validation', () => {
   const workflow = read('.github/workflows/promote-release.yml');
+  assert.deepEqual(parse(workflow).jobs.promote.concurrency, { group: 'job-apply-stable-promotion', queue: 'max' });
   assert.match(workflow, /^on:\n {2}release:\n {4}types: \[published\]\n\npermissions:/m);
   assert.match(workflow, /candidate:\n {4}if: github\.event\.release\.prerelease == false && github\.event\.release\.draft == false/);
   assert.match(workflow, /validate:\n {4}needs: candidate\n {4}uses: \.\/\.github\/workflows\/release\.yml/);

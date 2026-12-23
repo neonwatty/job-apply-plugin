@@ -301,6 +301,7 @@ history and code checks in a clean, full checkout of the tested commit.
 node tools/local-checks/private-path.mjs
 npm ci
 npm run lint
+npm run lint:workflows
 npm run knip
 npm run knip:production
 npm run check:size -- --base origin/main
@@ -377,7 +378,7 @@ as CI. A hidden interpreter dependency fails validation. The temporary guard
 directory is removed after execution and does not invalidate an otherwise
 matching deep receipt. Historical comparisons remain separate.
 
-Every push needs full lint, both Knip scans, fast checks and affected
+Every push needs full lint, workflow lint, both Knip scans, fast checks and affected
 coverage. Run `npm run verify:push` to preview checks for a new branch.
 If the hook requests broader checks, run the printed `npm run verify:deep`
 command with the exact head and base, including `--release` when shown.
@@ -406,6 +407,14 @@ Pinterest Greenhouse observation; broader current-form coverage is unverified.
 ## Linting
 
 Use Node 22.18 or a newer supported Node 22 release for the developer tools.
+Run `npm run lint:workflows` after `npm ci` to check all GitHub Actions
+workflows. Pre-push, deep checks and the CI policy job use the pinned
+`@kjanat/actionlint` fork for native support of `queue: max` in stable
+promotion. Install optional dependencies for the platform binary.
+`npm run hooks:doctor` verifies its version. The command uses the local
+package directly and disables external ShellCheck and Pyflakes integrations
+so results do not depend on tools installed on the host.
+
 Run `npm ci` and `npm run lint` from a full checkout. The policy job runs the
 same command with zero allowed warnings. The lint inventory includes every
 Git-tracked JS, MJS, TS and TSX file outside generated runtime output. Stage

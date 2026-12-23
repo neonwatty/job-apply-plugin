@@ -21,7 +21,7 @@ export function qualitySuites(mode, target) {
   const script = (name, ...args) => ({
     id: 'quality-' + name.replace(':', '-'), kind: 'command', command: ['npm', 'run', name, ...args],
   });
-  if (mode !== 'commit') return [script('lint'), script('knip'), script('knip:production')];
+  if (mode !== 'commit') return [script('lint'), script('lint:workflows'), script('knip'), script('knip:production')];
   // An unborn branch has no parent and needs a full scan.
   return [target.base === target.commit ? script('lint') : script('lint', '--', '--changed-since', target.base)];
 }
