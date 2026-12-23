@@ -18,7 +18,14 @@ async function fixture(t, { install = true, standalone = false } = {}) {
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'checkout'), remote = join(temp, 'remote.git'), sibling = join(temp, 'sibling');
   await mkdir(root);
-  const env = { ...cleanEnvironment(), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'empty-config') };
+  const env = {
+    ...cleanEnvironment(),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(temp, 'empty-config'),
+    // Reuse compiled tooling across child processes in this fixture only.
+    // Keep it outside the checkout and remove it with the disposable remote.
+    NODE_COMPILE_CACHE: join(temp, 'node-compile-cache'),
+  };
   // Never inherit a runner's test context into a nested Git or npm process.
   delete env.NODE_TEST_CONTEXT;
   // Exercise the hook's own preload even when the parent suite already has one.
