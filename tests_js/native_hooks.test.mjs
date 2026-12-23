@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cleanEnvironment, indexSnapshot } from '../tools/local-checks/git.mjs';
+import { reusableReceipt } from '../tools/local-checks/run.mjs';
 
 const source = fileURLToPath(new URL('../', import.meta.url));
 const localPath = '.agents/skills/autonomous-work/placeholder.txt';
@@ -238,10 +239,15 @@ test('hook doctor checks the worktree without repairing broken configuration or 
 
 test('native push accepts a matching deep receipt and rejects stale or incomplete results', async t => {
   const { root, git, run, put, rejectPush } = await fixture(t);
-  await put('broad.txt', 'changed\n');
-  git('add', 'broad.txt');
-  git('commit', '-qm', 'needs deep checks');
   const matrixPath = 'config/test-matrix.json';
+  const matrix = JSON.parse(await readFile(join(root, matrixPath), 'utf8'));
+  const lever = 'tests/workspace_lever_simulator.test.mjs';
+  matrix.suites.push({ id: 'node-native-lever', tiers: ['full'], kind: 'node-test', include: [lever] });
+  await put(matrixPath, JSON.stringify(matrix));
+  await put(lever, "import test from 'node:test';\ntest('first', () => {});\ntest('second', () => {});\n");
+  await put('broad.txt', 'changed\n');
+  git('add', 'broad.txt', matrixPath, lever);
+  git('commit', '-qm', 'needs deep checks');
   const original = await readFile(join(root, matrixPath), 'utf8');
   for (const flag of ['skip-worktree', 'assume-unchanged']) {
     git('update-index', '--' + flag, matrixPath);
@@ -276,8 +282,37 @@ test('native push accepts a matching deep receipt and rejects stale or incomplet
   rejectPush(/Broader validation required/, 'topic');
   await writeFile(path, 'not-json');
   rejectPush(/unreadable receipt/, 'topic');
+  const broken = structuredClone(data);
+  const result = broken.results.find(row => row.id === 'node-native-lever');
+  assert.equal(result.browserTests.length, 2);
+  result.browserTests.pop();
+  await writeFile(path, JSON.stringify(broken));
+  rejectPush(new RegExp('verify:deep -- --head ' + data.commit + ' --base ' + data.base), 'topic');
+  assert.match(doctor(), /invalid receipt/);
   await writeFile(path, JSON.stringify(data));
   assert.match(git('push', 'origin', 'topic'), /Reusing verified local checks/);
+});
+
+test('cached browser results require the same passing cases as fresh runs', () => {
+  const row = { file: 'workspace_lever_simulator', line: 1, durationMs: 1, status: 'passed' };
+  const second = { ...row, line: 2 };
+  const valid = [row, second];
+  function accepts(id, browserTests) {
+    return reusableReceipt({
+      schemaVersion: 1, key: 'key', mode: 'deep', status: 'passed-local',
+      completedAt: 10, expiresAt: 20, suites: [{ id }],
+      results: [{ id, status: 'passed', browserTests }],
+    }, 'key', 15);
+  }
+  assert.ok(accepts('node-native-lever', valid));
+  for (const tests of [undefined, [], [row], [row, row], [row, null], [row, { ...second, line: 0 }],
+    [row, { ...second, status: 'skipped' }], [row, { ...second, status: 'failed' }]]) {
+    assert.equal(accepts('node-native-lever', tests), false);
+  }
+  for (const id of ['release-package', 'node-native-browser', 'node-native-handoff', 'node-native-companion']) {
+    assert.equal(accepts(id, undefined), false);
+  }
+  assert.ok(accepts('node-native-unit', undefined));
 });
 
 test('commit, push and deep checks block interpreter dependencies and remove their guards', async t => {
