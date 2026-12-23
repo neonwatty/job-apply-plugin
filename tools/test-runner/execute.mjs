@@ -2,6 +2,8 @@ import os from "node:os";
 import { runStreaming } from "./process.mjs";
 import { suiteFiles } from "./matrix.mjs";
 import { runWithBrowserTimings } from "./browser-timing.mjs";
+import { browserSuites } from "../ci/browser-evidence.mjs";
+import { runWithNodeCounts } from "./node-counts.mjs";
 
 export function pythonExecutable(platform = process.platform) {
   return platform === "win32" ? "python" : "python3";
@@ -18,7 +20,6 @@ export function suiteCommand(suite, tracked, platform = process.platform) {
 export async function executeSuites(root, suites, tracked, options = {}) {
   const concurrency = Math.max(1, Math.min(options.concurrency ?? Math.min(4, os.cpus().length), suites.length || 1));
   const runner = options.run ?? runStreaming;
-  const run = runWithBrowserTimings.bind(null, runner);
   const results = new Array(suites.length);
   let cursor = 0;
   async function worker() {
@@ -30,9 +31,11 @@ export async function executeSuites(root, suites, tracked, options = {}) {
         continue;
       }
       const [executable, ...args] = suiteCommand(suite, tracked);
+      const run = suite.kind === 'node-test' && !browserSuites.has(suite.id)
+        ? runWithNodeCounts : runWithBrowserTimings;
       results[index] = {
         id: suite.id,
-        ...await run(executable, args, {
+        ...await run(runner, executable, args, {
           cwd: root,
           env: { ...(options.environment ?? process.env), ...(suite.env ?? {}) },
           label: suite.id,

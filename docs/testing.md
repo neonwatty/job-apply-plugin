@@ -114,6 +114,13 @@ counts in `tools/ci/browser-evidence.mjs` when adding or removing cases.
 Explicit release candidates that predate browser timings retain their original
 suite-level checks.
 
+Other required Node test suites must report at least one passing case,
+zero failures, no TODOs and no unexpected skips. The runner checks platform
+exclusions by file and test name in `tools/ci/node-evidence.mjs`. For example,
+the macOS arm64 lease tests may skip on Linux and the Linux filename test
+may skip on macOS. Receipts store counts and approved exclusion codes under
+`timings[].nodeTests`. Cached deep checks and CI both require this evidence.
+
 The reporter omits test titles, exception text, request details and page
 contents. Only the JSON receipt is uploaded for these jobs. No screenshots,
 traces or browser profiles are collected. For a local run with the same

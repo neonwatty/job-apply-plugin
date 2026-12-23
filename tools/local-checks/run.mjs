@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { completeBrowserEvidence } from '../ci/browser-evidence.mjs';
+import { browserSuites, completeBrowserEvidence } from '../ci/browser-evidence.mjs';
+import { passingNodeCounts } from '../ci/node-evidence.mjs';
 import { requiredEnvironment } from '../ci/required-environment.mjs';
 import { executeSuites } from '../test-runner/execute.mjs';
 import { loadMatrix, suiteFiles, validateMatrix } from '../test-runner/matrix.mjs';
@@ -31,6 +32,8 @@ export function successfulLocalResults(results, suites, platform = process.platf
   return results.length === suites.length && suites.every((suite) => {
     const result = results.find((item) => item.id === suite.id);
     if (suite.platforms && !suite.platforms.includes(platform)) return result?.status === 'skipped';
+    if (suite.kind === 'node-test' && !browserSuites.has(suite.id)
+      && !passingNodeCounts(suite.id, result?.nodeTests, platform)) return false;
     return result?.status === 'passed' && completeBrowserEvidence(suite.id, result.browserTests);
   });
 }
