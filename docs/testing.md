@@ -92,11 +92,13 @@ Validation and Nightly separate Companion and handoff on Linux and macOS.
 files. `node-native-handoff` runs ordinary handoff, installed Track routing,
 recorder and screening tests. Handoff still assembles its own package.
 
-Each Companion and handoff job has 30 minutes. Check the Chromium download
-(2 minutes), Linux probe and optional installation (9 minutes), and browser
-step (17 minutes, including any build) separately in Actions.
-These step limits leave two minutes for checkout, Node setup, npm ci, receipt
-upload and cleanup. The test process still has a 15-minute limit.
+Validation and nightly native matrix jobs have a 38-minute limit. Checkout,
+Node setup and npm ci have seven minutes combined. Chromium jobs allow two
+minutes for download and nine minutes for the Linux probe and optional
+installation. Each job runs one test step with a 17-minute limit, including
+any build. The test process still has a 15-minute limit. Even with the
+longest setup, three minutes remain for receipt verification, upload and
+runner cleanup.
 
 Open the job summary for suite and browser test timings in milliseconds.
 Download the native, nightly or package JSON receipt to inspect

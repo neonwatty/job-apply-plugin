@@ -46,22 +46,35 @@ test('validation and nightly install Chromium only for suites that launch it', (
 test('native browser jobs budget for slow Linux setup, bounded tests and finalization', () => {
   const nightly = parse(read('.github/workflows/nightly.yml'));
   const native = validation.jobs['native-shards'];
-  assert.equal(native['timeout-minutes'], "${{ (matrix.suite == 'node-native-companion' || matrix.suite == 'node-native-handoff') && 30 || 20 }}");
-  assert.equal(nightly.jobs['deterministic-full']['timeout-minutes'], 30);
   for (const job of [native, nightly.jobs['deterministic-full']]) {
-    const steps = job.steps.filter(step => step.run?.match(/playwright install|ensure-chromium|run-native-browser\.mjs/));
-    assert.equal(steps.length, 3);
-    const [chromium, dependencies, suite] = steps;
-    const native = job.steps.find(step => step.id === 'native');
-    assert.equal(native['timeout-minutes'], "${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}");
+    const minutes = step => step['timeout-minutes'];
+    const total = steps => steps.reduce((sum, step) => sum + minutes(step), 0);
+    assert.equal(minutes(job), 38);
+    for (const step of job.steps) {
+      assert.ok(Number.isInteger(minutes(step)) && minutes(step) > 0);
+      assert.ok(!step['continue-on-error']);
+    }
+    const setup = job.steps.slice(0, 5);
+    const [chromium, dependencies] = setup.slice(-2);
+    const runs = job.steps.slice(5, -2);
+    const finish = job.steps.slice(-2);
+    assert.deepEqual(runs.map(step => step.id), ['fast', 'browser', 'native']);
+    const suite = runs[1];
     assert.equal(dependencies.run, 'node tools/ci/ensure-chromium.mjs');
     assert.match(dependencies.if, /runner\.os == 'Linux'/);
     assert.equal(chromium.run, 'npx playwright install chromium');
     assert.equal(suite.if, "matrix.suite == 'node-native-companion'");
     // Run 50815747982 spent 463s installing system dependencies and 710s in the browser step.
-    const budgets = steps.map(step => step['timeout-minutes']);
-    assert.ok(budgets[1] * 60 > 463 && budgets[0] >= 2 && budgets[2] > 15);
-    assert.ok(budgets.reduce((total, minutes) => total + minutes, 0) <= 28);
+    assert.ok(minutes(dependencies) * 60 > 463 && minutes(chromium) >= 2);
+    assert.ok(total(setup) <= 18);
+    assert.match(finish[0].run, /verify-receipt\.mjs/);
+    assert.match(finish[1].uses, /^actions\/upload-artifact@/);
+    for (const step of finish) assert.equal(step.if, 'always()');
+    for (const run of runs) {
+      assert.equal(minutes(run), 17);
+      const reserve = minutes(job) - total(setup) - minutes(run);
+      assert.ok(reserve >= total(finish) + 1);
+    }
   }
 });
 
@@ -267,11 +280,12 @@ test('nightly runs each applicable full suite exactly once per platform', () => 
   }
   const runs = job.steps.filter(step => step.run?.includes('ci-receipts/full.json'));
   assert.deepEqual(runs, [
-    { id: 'fast', if: "matrix.suite == 'fast'", run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
+    { id: 'fast', if: "matrix.suite == 'fast'", 'timeout-minutes': 17,
+      run: 'npm run test:fast -- --concurrency 1 --receipt ci-receipts/full.json' },
     { id: 'browser', if: "matrix.suite == 'node-native-companion'", 'timeout-minutes': 17,
       run: 'node tools/ci/run-native-browser.mjs ci-receipts/full.json' },
     {
-      'timeout-minutes': "${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}",
+      'timeout-minutes': 17,
       id: 'native', if: "matrix.suite != 'fast' && matrix.suite != 'node-native-companion'",
       run: 'node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/full.json',
     },
