@@ -79,7 +79,7 @@ jobs:
             ${{ runner.temp }}/migration-inventory.log
   native-shards:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ (matrix.suite == 'node-native-companion' || matrix.suite == 'node-native-handoff') && 30 || 20 }}
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       matrix:
@@ -96,13 +96,16 @@ jobs:
       NEEDS_CHROMIUM: ${{ contains(fromJSON('["node-native-unit","node-native-companion","node-native-handoff","node-native-greenhouse","node-native-lever"]'), matrix.suite) }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           fetch-depth: ${{ matrix.suite == 'fast' && '0' || '1' }}
       - uses: actions/setup-node@v7
+        timeout-minutes: 2
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+        timeout-minutes: 3
       - name: Download Chromium
         if: env.NEEDS_CHROMIUM == 'true'
         timeout-minutes: 2
@@ -114,6 +117,7 @@ jobs:
       - name: Run macOS fast checks
         if: matrix.suite == 'fast'
         id: fast
+        timeout-minutes: 17
         run: npm run test:fast -- --concurrency 1 --receipt ci-receipts/native.json
       - name: Run native browser suite with an isolated Companion build
         if: matrix.suite == 'node-native-companion'
@@ -123,15 +127,17 @@ jobs:
       - name: Run native suite
         if: matrix.suite != 'fast' && matrix.suite != 'node-native-companion'
         id: native
-        timeout-minutes: ${{ matrix.suite == 'node-native-handoff' && 17 || 30 }}
+        timeout-minutes: 17
         run: node tools/ci/run-suite.mjs "${{ matrix.suite }}" ci-receipts/native.json
       - name: Verify the checkout and receipt
+        timeout-minutes: 1
         if: always()
         env:
           EXPECTED_SHA: ${{ github.sha }}
           CHECK_OUTCOME: ${{ matrix.suite == 'fast' && steps.fast.outcome || matrix.suite == 'node-native-companion' && steps.browser.outcome || steps.native.outcome }}
         run: node tools/ci/verify-receipt.mjs native ${{ matrix.suite }}
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 1
         if: always()
         with:
           name: native-${{ matrix.os }}-${{ matrix.suite }}
