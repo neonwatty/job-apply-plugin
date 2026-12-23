@@ -2,6 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { browserFiles as files, browserSuites as suites, completeBrowserEvidence } from '../ci/browser-evidence.mjs';
+import { cleanNodeCounts } from '../ci/node-evidence.mjs';
 
 const failures = new Set(['timeout', 'job-tracks-state-no-response', 'assertion', 'test-error']);
 
@@ -84,8 +85,9 @@ export async function runWithBrowserTimings(run, executable, args, options) {
   }
 }
 
-export function suiteTiming({ id, durationMs, status, signal, browserTests, setupFailed, timingError }) {
+export function suiteTiming({ id, durationMs, status, signal, browserTests, setupFailed, timingError, nodeTests }) {
   const timing = { id, durationMs, status };
+  if (nodeTests !== undefined) timing.nodeTests = cleanNodeCounts(id, nodeTests);
   if (status === 'failed' && suites.has(id)) {
     if (setupFailed) timing.failure = 'browser-setup';
     else if (timingError) timing.failure = 'incomplete-timings';

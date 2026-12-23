@@ -319,7 +319,7 @@ test('cached browser results require the same passing cases as fresh runs', () =
   for (const id of ['release-package', 'node-native-browser', 'node-native-handoff', 'node-native-companion']) {
     assert.equal(accepts(id, undefined), false);
   }
-  assert.ok(accepts('node-native-unit', undefined));
+  assert.ok(accepts('typescript-check', undefined));
 });
 
 test('commit, push and deep checks block interpreter dependencies and remove their guards', async t => {

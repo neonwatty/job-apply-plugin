@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { browserFiles, browserSuites, completeBrowserEvidence } from './browser-evidence.mjs';
+import { cleanNodeCounts, passingNodeCounts } from './node-evidence.mjs';
 
 const [file, suite] = process.argv.slice(2);
 if (!['fast', 'native', 'selection', 'full', 'release'].includes(file)) throw Error('Unknown receipt');
@@ -31,7 +32,7 @@ function expectedSuites() {
     ? suites.filter(row => row.tiers.includes(suite))
     : suites.filter(row => row.id === suite);
   requireValid(rows.length && rows.every(row => !row.platforms || row.platforms.includes(process.platform)));
-  return rows.map(row => row.id);
+  return rows;
 }
 
 async function selection(receipt) {
@@ -74,7 +75,8 @@ function browserTiming(row) {
 }
 
 function verifiedTests(receipt) {
-  const ids = expectedSuites();
+  const rows = expectedSuites();
+  const ids = rows.map(row => row.id);
   const { status } = receipt;
   requireValid(isDeepStrictEqual(receipt.selectedSuites, ids));
   requireValid(Array.isArray(receipt.timings) && receipt.timings.length === ids.length);
@@ -86,6 +88,13 @@ function verifiedTests(receipt) {
     requireValid(row.id === id && ['passed', 'failed'].includes(row.status));
     const reasons = ['browser-setup', 'incomplete-timings', 'timeout', 'output-limit', 'process'];
     const clean = { id, ...checkedTiming(row, reasons) };
+    if (rows[i].kind === 'node-test' && !browserSuites.has(id)) {
+      if (row.nodeTests !== undefined) {
+        clean.nodeTests = cleanNodeCounts(id, row.nodeTests);
+        requireValid(clean.nodeTests);
+      }
+      if (row.status === 'passed') requireValid(passingNodeCounts(id, clean.nodeTests));
+    }
     if (row.browserTests !== undefined) {
       requireValid(browserSuites.has(id) && Array.isArray(row.browserTests));
       clean.browserTests = row.browserTests.map(browserTiming);

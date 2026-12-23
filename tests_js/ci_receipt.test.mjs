@@ -7,6 +7,11 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { cleanEnvironment } from '../tools/local-checks/git.mjs';
+import { reusableReceipt } from '../tools/local-checks/run.mjs';
+import { executeSuites } from '../tools/test-runner/execute.mjs';
+import { requiredSuiteReceipt } from '../tools/ci/run-suite.mjs';
+import { passingNodeCounts, platformExclusions } from '../tools/ci/node-evidence.mjs';
+import reportCounts from '../tools/test-runner/node-counts.mjs';
 
 const verifier = fileURLToPath(new URL('../tools/ci/verify-receipt.mjs', import.meta.url));
 
@@ -178,6 +183,61 @@ test('CI publishes only safe fields for passing and interrupted browser runs', t
   timing.failure = extra;
   assert.equal(run(raw, options).failure, 'invalid-receipt');
   assert.equal(run('{"extra":"PRIVATE FIXTURE"', options).failure, 'invalid-receipt');
+});
+
+test('required Node tests reject empty results, unexpected skips and TODOs in fresh and cached checks', async t => {
+  const { cwd, proof, run } = fixture(t);
+  const id = 'node-native-unit';
+  const file = 'example.test.mjs';
+  const suite = { id, kind: 'node-test', include: [file], tiers: ['full'] };
+  writeFileSync(join(cwd, 'config/test-matrix.json'), JSON.stringify({ suites: [suite] }));
+  const environment = cleanEnvironment();
+  delete environment.NODE_TEST_CONTEXT;
+  for (const [code, pass] of [
+    ['', false], ["test.skip('PRIVATE FIXTURE');", false], ["test.todo('PRIVATE FIXTURE');", false],
+    ["test('first', () => {}); test('second', t => t.skip('PRIVATE FIXTURE'));", false],
+    ["test('first', () => {}); test.todo('PRIVATE FIXTURE');", false],
+    ["test('PRIVATE FIXTURE', () => {});", true],
+  ]) {
+    writeFileSync(join(cwd, file), "import test from 'node:test';\n" + code);
+    const [result] = await executeSuites(cwd, [suite], [file], { environment, stdout: () => {}, stderr: () => {} });
+    assert.equal(result.status, pass ? 'passed' : 'failed', code);
+    const receipt = requiredSuiteReceipt(id, [result], proof().headSha);
+    assert.doesNotMatch(JSON.stringify(receipt), /PRIVATE FIXTURE/);
+    run(receipt, { suite: id, outcome: pass ? 'success' : 'failure', pass });
+    const cached = { schemaVersion: 1, key: 'exact', mode: 'deep', status: 'passed-local',
+      completedAt: 10, expiresAt: 20, suites: [suite], results: [{ ...result, status: 'passed' }] };
+    assert.equal(reusableReceipt(cached, 'exact', 15), pass);
+    const changed = proof(id);
+    changed.timings[0].nodeTests = { ...result.nodeTests, extra: 'PRIVATE FIXTURE' };
+    run(changed, { suite: id, pass });
+  }
+  assert.equal(run(proof(id), { suite: id }).failure, 'invalid-receipt');
+});
+
+test('Node reporter recognizes only the exact top-level exclusion once', async () => {
+  const { file, name, code } = platformExclusions()[0];
+  const skip = { file, name, nesting: 0, skip: true };
+  const events = [skip, skip, { ...skip, name: 'PRIVATE FIXTURE' }, { ...skip, file: 'other.test.mjs' },
+    { ...skip, nesting: 1 }, { ...skip, skip: undefined, todo: true }];
+  const reporter = reportCounts(events.map(data => ({ type: 'test:pass', data })));
+  assert.deepEqual(JSON.parse((await reporter.next()).value),
+    { passed: 0, failed: 0, unexpectedSkips: 4, todo: 1, exclusions: [code] });
+});
+
+test('Node exclusions are specific to platform, suite and case', () => {
+  const linux = platformExclusions('linux', 'x64').map(row => row.code);
+  const mac = platformExclusions('darwin', 'arm64').map(row => row.code);
+  assert.equal(linux.length, 5);
+  assert.deepEqual(mac, ['linux-bytes']);
+  const counts = { passed: 1, failed: 0, unexpectedSkips: 0, todo: 0, exclusions: linux };
+  assert.ok(passingNodeCounts('node-native-unit', counts, 'linux', 'x64'));
+  assert.ok(!passingNodeCounts('node-native-unit', counts, 'darwin', 'arm64'));
+  assert.ok(!passingNodeCounts('node-native-cli', counts, 'linux', 'x64'));
+  for (const patch of [{ exclusions: [linux[0], linux[0]] }, { exclusions: ['arbitrary'] },
+    { passed: 0 }, { failed: 1 }, { todo: 1 }, { unexpectedSkips: 1 }]) {
+    assert.ok(!passingNodeCounts('node-native-unit', { ...counts, ...patch }, 'linux', 'x64'));
+  }
 });
 
 test('only explicit releases from before browser timings can lack package evidence', t => {
