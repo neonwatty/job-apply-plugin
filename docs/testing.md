@@ -51,6 +51,13 @@ Keep installation independent of the selected release checkout so older
 commits can still be validated. Check the version output and
 installed-package tests on both Linux and macOS before merging.
 
+Both package jobs have a 50-minute limit. Setup can take up to 20 minutes,
+plus one minute to validate an explicit release SHA. The release step has
+25 minutes, including the package harness's 23-minute limit. Even after
+the longest setup, four minutes remain for the optional historical verifier
+checkout, receipt verification, upload and cleanup. Check the first failed
+step in Actions if the receipt reports an incomplete setup or execution.
+
 Nightly Validation runs the full tier on Linux and macOS. Each platform runs
 the fast suites serially in one job and each remaining applicable suite on a
 separate runner. This keeps the native browser build and ATS simulators from

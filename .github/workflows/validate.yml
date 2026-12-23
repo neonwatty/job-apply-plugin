@@ -139,18 +139,21 @@ jobs:
           if-no-files-found: error
   package-contract:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
       - uses: actions/setup-node@v7
+        timeout-minutes: 2
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+        timeout-minutes: 3
       - name: Download Chromium
         timeout-minutes: 2
         run: npx playwright install chromium
@@ -159,6 +162,7 @@ jobs:
         timeout-minutes: 9
         run: node tools/ci/ensure-chromium.mjs
       - name: Install validation CLIs
+        timeout-minutes: 2
         shell: bash
         env:
           CODEX_PIN: '0.160.0'
@@ -172,14 +176,17 @@ jobs:
           test "$codex_version" = "codex-cli $CODEX_PIN"
           test "$claude_version" = "$CLAUDE_PIN (Claude Code)"
       - id: checks
+        timeout-minutes: 25
         run: npm run test:release -- --receipt ci-receipts/release.json
       - name: Verify the checkout and receipt
+        timeout-minutes: 1
         if: always()
         env:
           EXPECTED_SHA: ${{ github.sha }}
           CHECK_OUTCOME: ${{ steps.checks.outcome }}
         run: node tools/ci/verify-receipt.mjs release release
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 1
         if: always()
         with:
           name: package-${{ matrix.os }}

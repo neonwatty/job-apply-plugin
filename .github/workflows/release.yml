@@ -21,13 +21,14 @@ concurrency:
 jobs:
   installed-package:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
       - name: Require a full checkout SHA
+        timeout-minutes: 1
         if: inputs.checkout_sha != ''
         env:
           CHECKOUT_SHA: ${{ inputs.checkout_sha }}
@@ -37,14 +38,17 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           ref: ${{ inputs.checkout_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
+        timeout-minutes: 2
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+        timeout-minutes: 3
       - name: Download Chromium
         timeout-minutes: 2
         run: npx playwright install chromium
@@ -60,6 +64,7 @@ jobs:
             node tools/ci/ensure-chromium.mjs
           fi
       - name: Install validation CLIs
+        timeout-minutes: 2
         shell: bash
         env:
           CODEX_PIN: '0.160.0'
@@ -73,8 +78,10 @@ jobs:
           test "$codex_version" = "codex-cli $CODEX_PIN"
           test "$claude_version" = "$CLAUDE_PIN (Claude Code)"
       - id: checks
+        timeout-minutes: 25
         run: npm run test:release -- --receipt ci-receipts/release.json
       - name: Load the workflow verifier for a selected release commit
+        timeout-minutes: 1
         if: always() && inputs.checkout_sha != ''
         uses: actions/checkout@v7
         with:
@@ -83,6 +90,7 @@ jobs:
           sparse-checkout: tools/ci
           persist-credentials: false
       - name: Verify the checkout and receipt
+        timeout-minutes: 1
         if: always()
         env:
           EXPECTED_SHA: ${{ inputs.checkout_sha || github.sha }}
@@ -90,6 +98,7 @@ jobs:
           HISTORICAL_CHECKOUT: ${{ inputs.checkout_sha != '' }}
         run: node ${{ inputs.checkout_sha && '.receipt-tools/' || '' }}tools/ci/verify-receipt.mjs release release
       - uses: actions/upload-artifact@v7
+        timeout-minutes: 1
         if: always()
         with:
           name: release-${{ matrix.os }}
