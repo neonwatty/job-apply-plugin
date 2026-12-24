@@ -52,7 +52,6 @@ export async function runAttemptCli(args) {
                         + 'Usage: job-apply-attempt [--root ROOT] {start,restart-review,heartbeat,screening-sources,progress,authority-evaluate,handoff}\n'
                         + 'start / restart-review: --id ID --owner OWNER --expected-revision INTEGER\n'
                         + 'scheduled start: --track-run RUN (requires a current Job Track preparation slot)\n'
-                        + 'restart-review: --owner-confirmed-not-submitted\n'
                         + 'screening-sources: --id ID --expected-revision INTEGER --expected-source-revision INTEGER --sources KEY[,KEY]\n'
                         + 'progress / authority-evaluate: --input FILE; handoff: --status {needs_info,awaiting_review} --input FILE\n', exitCode: 0 };
             }

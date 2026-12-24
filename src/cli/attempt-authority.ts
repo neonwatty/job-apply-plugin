@@ -63,7 +63,7 @@ export class AttemptAuthority {
       if (scheduled && !/^track-run-[0-9a-f-]{36}$/u.test(trackRunId ?? '')) throw new Error('invalid request');
       const acquired = object(command === 'start'
         ? await this.#service.acquire(id, get(request, 'owner'), revision, trackRunId ?? undefined)
-        : await this.#service.restart(id, get(request, 'owner'), revision, get(request, 'ownerConfirmedNotSubmitted') === true), 'acquisition');
+        : await this.#service.restart(id, get(request, 'owner'), revision), 'acquisition');
       this.#trackRunId = trackRunId ?? undefined;
       this.#jobId = id; this.#token = get(acquired, 'token');
       this.#revision = int(get(object(get(acquired, 'job'), 'job'), 'revision'));

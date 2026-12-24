@@ -122,7 +122,7 @@ test('fresh public router completes resume setup and review handoff with Compani
     const sessionPath = join(store, 'sessions', `${job.id}.json`);
     const session = await readFile(sessionPath);
     const revision = acquired.attempt.job.revision;
-    const reset = ['--id', job.id, '--expected-revision', String(revision), '--owner-confirmed-not-submitted'];
+    const reset = ['--id', job.id, '--expected-revision', String(revision), '--owner-confirmed'];
     call('store', 'claim-reset-expired', reset, 2);
     await killAttempt(store);
     const coordinatorPath = join(store, 'coordinator.json');

@@ -8,7 +8,7 @@ export async function claimsHttp(repository:ClaimRepository,method:string,path:s
   const service = new ClaimsService(repository);
   if (method === 'GET' && path === '/api/claims') return {status:200,body:serialize(await service.status())};
   const shapes:Record<string,string[]> = {
-    'review-restart':['jobId','ownerLabel','expectedRevision','ownerConfirmedNotSubmitted'],
+    'review-restart':['jobId','ownerLabel','expectedRevision'],
     select:['jobId','expectedRevision','ownerConfirmed'], acquire:['jobId','ownerLabel','expectedRevision'],
     'confirm-input':['jobId','resumeId','expectedRevision','expectedResumeRevision','expectedFactRevision','ownerConfirmed'],
     heartbeat:['jobId','token'],recover:['jobId','ownerLabel'],progress:['jobId','token','session'],
@@ -18,6 +18,11 @@ export async function claimsHttp(repository:ClaimRepository,method:string,path:s
   const fields = shapes[action];
   if (method !== 'POST' || !fields) return null;
   const payload = object(parse(body),'claim body');
+  if (action === 'review-restart' && keys(payload).includes('ownerConfirmedNotSubmitted')) {
+    // Legacy clients may still send an explicit attestation.
+    if (get(payload, 'ownerConfirmedNotSubmitted') !== true) throw new JobsError('invalid legacy restart confirmation');
+    fields.push('ownerConfirmedNotSubmitted');
+  }
   if (payload.size !== fields.length || keys(payload).some(key => !fields.includes(key))) throw new JobsError('claim body contains unsupported or missing fields');
   const id = string(get(payload,'jobId'));
   if (id === null) throw new JobsError('claim job id must be a string');
@@ -36,7 +41,7 @@ export async function claimsHttp(repository:ClaimRepository,method:string,path:s
       throw new JobsError('confirmed input revisions are invalid');
     result = await service.confirmInput(id,resumeId,revision(),resumeRevision,factRevision,get(payload,'ownerConfirmed') === true);
   }
-  else if (action === 'review-restart') result = await service.restart(id,get(payload,'ownerLabel'),revision(),get(payload,'ownerConfirmedNotSubmitted') === true);
+  else if (action === 'review-restart') result = await service.restart(id,get(payload,'ownerLabel'),revision());
   else if (action === 'acquire') result = await service.acquire(id,get(payload,'ownerLabel'),revision());
   else if (action === 'heartbeat') result = await service.heartbeat(id,get(payload,'token'));
   else if (action === 'recover') result = await service.recover(id,get(payload,'ownerLabel'));

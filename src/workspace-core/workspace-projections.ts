@@ -50,7 +50,7 @@ function selectedClaim(tx: ProjectionTransaction, id: string): Document | null {
 }
 const sessionFields = ['attemptRevision', 'readiness', 'blockers', 'browserHandoff', 'handoffChecklist'];
 const reasons = [
-  ['expired_agent_attempt', 'Expired agent attempt', 'Ask Job Apply to reset this expired attempt after confirming the application was not submitted.'],
+  ['expired_agent_attempt', 'Expired agent attempt', 'Ask Job Apply to check delivery and reset this expired attempt.'],
   ['claimless_interrupted_attempt', 'Interrupted agent attempt', 'Reset this claimless attempt to needs_info with the revision-bound CLI job-transition command, then resolve it before starting a new attempt.'],
   ['awaiting_human_review', 'Awaiting your review', 'Open Job details. After you personally submit on the third-party site, confirm Applied, or close the job with an outcome.'],
   ['browser_action_required', 'Browser action required', 'Open Job details and continue in the visible browser. The saved information is already known; do not create or re-enter an answer in Companion.'],

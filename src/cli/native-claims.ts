@@ -14,7 +14,7 @@ export const claimCommands:Record<string,string[]> = {
   'job-input-confirm':['--id','--resume-id','--expected-revision','--expected-resume-revision','--expected-fact-revision','--owner-confirmed'],
   'job-acquire':['--id','--owner','--expected-revision'],'claim-status':[],
   'claim-heartbeat':['--id','--token'],'claim-recover':['--id','--owner'],
-  'claim-reset-expired':['--id','--expected-revision','--owner-confirmed-not-submitted'],
+  'claim-reset-expired':['--id','--expected-revision','--owner-confirmed','--owner-confirmed-not-submitted'],
   'claim-progress':['--id','--token','--input'],
   'claim-handoff':['--id','--token','--status','--input','--expected-revision'],
 };
@@ -46,10 +46,11 @@ export async function runClaimCommand(command:string,repository:ClaimRepository,
   if (command === 'task-select') return service.select(id,revision(),options.has('--owner-confirmed'));
   if (command === 'job-input-confirm') return service.confirmInput(id,required('--resume-id'),revision(),
     positive('--expected-resume-revision'),positive('--expected-fact-revision'),options.has('--owner-confirmed'));
-  if (command === 'job-review-restart') return service.restart(id,text(required('--owner')),revision(),options.has('--owner-confirmed-not-submitted'));
+  if (command === 'job-review-restart') return service.restart(id,text(required('--owner')),revision());
   if (command === 'job-acquire') return service.acquire(id,text(required('--owner')),revision());
   if (command === 'claim-recover') return service.recover(id,text(required('--owner')));
-  if (command === 'claim-reset-expired') return service.resetExpired(id, revision(), options.has('--owner-confirmed-not-submitted'));
+  if (command === 'claim-reset-expired') return service.resetExpired(id, revision(),
+    options.has('--owner-confirmed') || options.has('--owner-confirmed-not-submitted'));
   const token = text(required('--token'));
   if (command === 'claim-heartbeat') return service.heartbeat(id,token);
   if (command === 'claim-progress') return service.progress(id,token,object(await payload(),'session'));
