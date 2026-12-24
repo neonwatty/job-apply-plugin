@@ -154,7 +154,10 @@ export class ClaimsService {
             let job = activeJob(tx.jobs, id);
             if (int(get(job, 'revision')) !== expectedRevision)
                 throw new JobsError('job revision conflict');
-            await checkRecoveryDelivery(tx, id);
+            // Scheduled preparation owns a separate reservation and never sends.
+            // An ordinary restart or acquisition must clear the delivery check.
+            if (!trackRunId)
+                await checkRecoveryDelivery(tx, id);
             const now = this.now();
             let letter = null;
             if (trackRunId) {
@@ -265,7 +268,7 @@ export class ClaimsService {
                 throw new JobsError('job revision conflict');
             if (string(get(job, 'status')) !== 'in_progress')
                 throw new JobsError('expired claim job is not in progress');
-            // Reset only releases the expired lock. Selection and acquisition
+            // Reset only releases the expired lock. Ordinary selection and acquisition
             // independently check delivery so other jobs can still proceed.
             await tx.commit(operation('expire', job, now, 'job-blocked', 'needs_info', null));
             return set(doc({ claim: null }), 'job', projectJob(transitioned(job, 'needs_info', now)));
