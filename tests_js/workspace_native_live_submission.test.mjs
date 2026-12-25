@@ -311,3 +311,146 @@ test('an upgrade preserves preview collection state and reconciles only the exac
     await assert.rejects(exe(process.execPath, [...args, '--owner-confirmed']), /source posting cannot be verified/);
   } finally { await fixture.cleanup(); }
 });
+
+async function interrupted(fixture, name, captcha = false) {
+  const { root, repository, claims } = await setup(fixture, name);
+  const records = await read(root, 'resumes.json');
+  records.resumes.resume.originalFilename = 'Original.txt';
+  await write(root, 'resumes.json', records);
+  const item = await review(claims, 'job');
+  const profile = new ProfileService(repository);
+  const settings = async enabled => profile.patch(fromJSON({ applicationPreferences: {
+    submitAfterApproval: true, allowCaptcha: enabled,
+  } }), int(get(await profile.inspect(), 'revision')), 'user');
+  await settings(captcha);
+  const ledger = new NativeLiveSubmissionLedger(root);
+  let clock = Date.now() - 600_000;
+  const service = new LiveSubmissionService(repository, ledger, () => clock);
+  const form = observation(item.jobId);
+  form.controls[1].value = [records.resumes.resume.managedFile];
+  form.controls.push({ id: 'selection', kind: 'choice', value: [] });
+  const original = await bindBrowser(service, item, form);
+  const batch = { jobs: [original] };
+  const approved = await service.preview(batch, (await service.preview(batch)).previewId);
+  const first = await service.claim(approved.approvalId, original);
+  const report = (claimId, confirmation = null) => service.outcome({ jobId: item.jobId, claimId,
+    status: confirmation ? 'confirmed' : 'uncertain', confirmation });
+  const packet = { ...item, evidence: digest('a'), reason: 'captcha_interrupted', correctionId: null, observation: form };
+  await assert.rejects(service.retry(packet), /cannot be retried|CAPTCHA assistance/);
+  await report(first.claimId);
+  await assert.rejects(service.retry(packet), /cannot be retried|CAPTCHA assistance/);
+  clock = Date.parse(first.useBefore);
+  return { service, ledger, now: () => clock, root, repository, claims, item, settings, original, packet, first, approved, report,
+    advance: ms => { clock += ms; } };
+}
+
+test('interrupted CAPTCHA requires separate owner consent, preserves both attempts and accepts late proof', { timeout: 60000 }, async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { service, ledger, root, repository, item, packet, first, approved, report, advance, settings } =
+      await interrupted(fixture, 'captcha', true);
+    const key = liveSubmissionJobKey(item.jobId);
+    const legacy = await ledger.read(key);
+    delete legacy.useBefore;
+    await ledger.write(key, legacy);
+    await assert.rejects(service.retry(packet), /cannot be retried/);
+    advance(600_000);
+    const unchanged = await service.retry(packet);
+    assert.equal(unchanged.duplicateRisk, true);
+    await assert.rejects(service.retry({ ...packet, reason: 'timeout' }), /specific submission/);
+    assert.throws(() => service.retry({ ...packet, evidence: 'blank' }), /evidence/);
+    await assert.rejects(service.retry({ ...packet, jobRevision: '99' }), /no longer current/);
+    const revised = structuredClone(packet);
+    revised.correctionId = 'attachment';
+    revised.observation.controls[1].value = ['wrong.txt'];
+    await assert.rejects(service.retry(revised), /attachment changed/);
+    revised.observation.controls[1].value = ['Original.txt'];
+    await assert.rejects(service.retry(revised, unchanged.previewId, true), /preview changed/);
+    await assert.rejects(service.retry({ ...revised, reason: 'validation_rejected' }), /unsupported/);
+    const path = join(fixture.root, 'private-retry.json');
+    await writeFile(path, JSON.stringify(revised), { mode: 0o600 });
+    const cli = async (...args) => JSON.parse((await promisify(execFile)(process.execPath,
+      ['apps/companion/command.mjs', 'submission', '--root', root, ...args, '--input', path])).stdout);
+    const preview = await cli('retry-preview');
+    const args = ['--preview', preview.previewId, '--owner-confirmed'];
+    await assert.rejects(cli('retry-approve', ...args), /duplicate-risk/);
+    await assert.rejects(cli('retry-approve-interruption', ...args), /invalid submission/);
+    await assert.rejects(cli('retry-approve-interruption', '--preview', preview.previewId, '--accept-duplicate-risk'), /invalid submission/);
+    const approval = await cli('retry-approve-interruption', ...args, '--accept-duplicate-risk');
+    await unlink(path);
+    const bound = await bindBrowser(service, item, revised.observation);
+    assert.equal(preview.reviewFingerprint, bound.reviewFingerprint);
+    await settings(false);
+    await assert.rejects(service.claim(approval.approvalId, bound), /approval/);
+    await assert.rejects(service.retry(revised), /CAPTCHA assistance/);
+    await settings(true);
+    const fresh = await service.retry(revised);
+    const again = await service.retry(revised, fresh.previewId, true);
+    const race = await Promise.allSettled([1, 2].map(() => service.claim(again.approvalId, bound)));
+    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+    const second = race.find(result => result.status === 'fulfilled').value;
+    assert.notEqual(second.claimId, first.claimId);
+    await report(first.claimId);
+    assert.equal((await ledger.read(key)).status, 'claimed');
+    await report(second.claimId);
+    advance(16_000);
+    assert.deepEqual(await service.inspect('job'), { status: 'verify_submission_status', retryAttempted: true });
+    await assert.rejects(service.retry(revised), /prior approval|cannot be retried/);
+    await assert.rejects(service.claim(approved.approvalId, bound));
+    const receipt = await report(first.claimId, digest('b'));
+    assert.equal(receipt.retryAttempted, true);
+    assert.equal((await ledger.read(key)).previous.status, 'confirmed');
+    assert.deepEqual(await report(second.claimId), receipt);
+    await assert.rejects(report(second.claimId, digest('c')), /receipt cannot change/);
+    assert.deepEqual(plain(await new WorkspaceProjectionsService(repository).activity('job')).submission, receipt);
+    assert.doesNotMatch(await readFile(join(root, 'live-submissions.json'), 'utf8'), /PRIVATE|Original.txt|resume.txt/);
+  } finally { await fixture.cleanup(); }
+});
+
+test('validation retry allows one missing answer, rejects drift and reconciles before next job', { timeout: 60000 }, async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { service, root, claims, item, original, packet, first, report, ledger, advance, repository, now } = await interrupted(fixture, 'correction');
+    packet.reason = 'validation_rejected';
+    packet.correctionId = 'optional';
+    await assert.rejects(service.retry(packet), /unsupported/);
+    const choice = structuredClone(packet);
+    choice.correctionId = 'selection';
+    choice.observation.controls[3].value = ['yes'];
+    assert.equal((await service.retry(choice)).duplicateRisk, false);
+    packet.observation.controls[2].value = 'PRIVATE-ANSWER';
+    const preview = await service.retry(packet);
+    await assert.rejects(service.retry({ ...packet, evidence: digest('f') }, preview.previewId), /preview changed/);
+    for (const mutate of [form => { form.destination += '/different'; }, form => { form.controls[0].value += '2'; },
+      form => { form.finalControl.label += ' now'; }, form => { form.controls[2].value = '<redacted>'; }]) {
+      const changed = structuredClone(packet);
+      mutate(changed.observation);
+      await assert.rejects(service.retry(changed), /changed|masked/);
+    }
+    const approval = await service.retry(packet, preview.previewId);
+    await assert.rejects(service.claim(approval.approvalId, original), /changed/);
+    const bound = await bindBrowser(service, item, packet.observation);
+    const slow = new LiveSubmissionService(repository, { read: key => ledger.read(key),
+      write: async (key, value) => { await ledger.write(key, value); advance(16_000); } }, now);
+    await assert.rejects(slow.claim(approval.approvalId, bound), /expired before/);
+    assert.equal((await ledger.read(liveSubmissionJobKey('job'))).claimId, first.claimId);
+    const retry = await service.claim(approval.approvalId, bound);
+    const result = await report(retry.claimId, digest('d'));
+    assert.equal(result.storeUpdated, true);
+    assert.deepEqual(await report(retry.claimId, digest('d')), result);
+    assert.equal((await read(root, 'jobs.json')).jobs.job.revision, Number(item.jobRevision) + 1);
+    assert.equal((await review(claims, 'other')).jobId, 'other');
+    await assert.rejects(service.retry(packet), /no longer current/);
+  } finally { await fixture.cleanup(); }
+});
+
+test('a late first receipt cancels even an approved retry', { timeout: 60000 }, async () => {
+  const fixture = await nativeFixture();
+  try {
+    const { service, original, packet, first, report } = await interrupted(fixture, 'late', true);
+    const pending = await service.retry(packet, (await service.retry(packet)).previewId, true);
+    await report(first.claimId, digest('b'));
+    await assert.rejects(service.claim(pending.approvalId, original), /no longer current/);
+    assert.equal((await service.inspect('job')).status, 'confirmed_submitted');
+  } finally { await fixture.cleanup(); }
+});

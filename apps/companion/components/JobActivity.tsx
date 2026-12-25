@@ -22,6 +22,7 @@ export function JobActivity({activity,jobId,openAnswers}:{activity:ProjectionSta
     {error && <p role="alert">{error} {data && 'Showing the last loaded job data; it may be outdated.'}</p>}
     {data && <>
       <p>Status: {humanize(data.job.status)} · Revision {String(data.job.revision)}</p>
+      {data.submission?.retryAttempted && <p>The one-time retry was claimed. No further agent sends are allowed.</p>}
       {data.submission?.status === 'confirmed_submitted' && <>
         <h4>Submission confirmed</h4>
         <p>The agent found confirmation on the employer portal.</p>
