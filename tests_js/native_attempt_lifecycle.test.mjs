@@ -61,9 +61,9 @@ test('installed detached broker supports independent clients and review restart 
     assert.equal((await screening()).exitCode, 2);
     assert.equal((await read(root,'jobs.json')).jobs.job.status,'awaiting_review');
     const restart=['restart-review','--id','job','--owner','second','--expected-revision','4'];
-    assert.deepEqual((await call(restart)).value,rejected);
+    assert.deepEqual((await call([...restart.slice(0,-1),'3'])).value,rejected);
     await eventually(async()=>!(await stat(socket).catch(()=>null)));
-    assert.equal((await call([...restart,'--owner-confirmed-not-submitted'])).value.attempt.job.revision,5);
+    assert.equal((await call(restart)).value.attempt.job.revision,5);
     assert.equal((await call(['heartbeat'])).value.event,'heartbeat');
     await writeFile(input,'{"status":"active"}');
     assert.equal((await call(['handoff','--status','needs_info','--input',input])).value.status,'needs_info');

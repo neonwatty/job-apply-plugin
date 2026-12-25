@@ -46,7 +46,7 @@ Success returns HTTP 200 and the full updated job record, or the unchanged recor
 
 The selected Jobs dialog offers targets for the current status, requests confirmation for every action, and requires an explicit choice before closing. The Applied confirmation states that the owner personally submitted the application. Errors retain the closing outcome choice and ask the owner to refresh and review current state. Controls remain busy through the write; a response must acknowledge the requested job and status before the dialog accepts it.
 
-For a claimless interrupted `in_progress` job, transition to `needs_info` to return it for owner input; it can subsequently become ready and be acquired again. An expired claim instead requires explicit same-job recovery through [application controls](native-claims-fixture.md). Reopening a closed job sets it to `saved` and clears its outcome. Restarting an awaiting-review application uses reviewed restart and requires confirmation that it was not submitted, intact review evidence and current managed resume readiness.
+For a claimless interrupted `in_progress` job, transition to `needs_info` to return it for owner input; it can subsequently become ready and be acquired again. An expired claim instead requires explicit same-job recovery through [application controls](native-claims-fixture.md). Reopening a closed job sets it to `saved` and clears its outcome. Restarting an awaiting-review application uses reviewed restart and requires a clear delivery check, intact review evidence and current managed resume readiness.
 
 ## Persistence, verification and remaining work
 

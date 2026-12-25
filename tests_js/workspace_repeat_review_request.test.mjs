@@ -9,9 +9,11 @@ const emitted = ts.transpileModule(source, { compilerOptions: {
 } }).outputText;
 const { repeatReviewRequest } = await import(`data:text/javascript;base64,${Buffer.from(emitted).toString('base64')}`);
 
-test('repeat-review request preserves owner confirmation and review-only boundaries', () => {
+test('repeat-review request checks delivery and review-only boundaries', () => {
   const request = repeatReviewRequest('job-7b1eb9574ca2e3b3575e71fa');
-  assert.match(request, /confirm the previous application was not submitted/);
+  assert.match(request, /application history, submission status and visible portal/);
+  assert.match(request, /Stop if delivery is possible or confirmed/);
+  assert.doesNotMatch(request, /ask me to confirm/);
   assert.match(request, /fresh approvals for this exact form/);
   assert.match(request, /leave the final Submit action untouched/);
   assert.doesNotMatch(request, /jermwatt|gmail|PRIVATE/);

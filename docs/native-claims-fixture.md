@@ -15,8 +15,9 @@ expiry and explicitly recover the named job. Recovery rotates the credential
 without increasing the job revision. Returning a job for owner input writes a
 session, records history and releases the claim.
 
-For an awaiting-review job, choose **Restart reviewed application** and confirm
-that you have not submitted it. Restart requires intact prior review evidence,
+For an awaiting-review job, request a restart of that exact job. Check the visible
+portal first. The Store blocks restart if history shows delivery or the job has a
+submission attempt. Restart requires intact prior review evidence,
 the exact job revision, an idle coordinator and a current managed resume. It
 preserves the old session, records a new attempt and acquires a fresh credential.
 The new attempt must produce fresh readiness evidence before another review handoff.
@@ -30,7 +31,8 @@ with these command arguments:
 | --- | --- |
 | `task-select` | `--id ID --expected-revision N --owner-confirmed` |
 | `job-acquire` | `--id ID --owner LABEL --expected-revision N` |
-| `job-review-restart` | `--id ID --owner LABEL --expected-revision N --owner-confirmed-not-submitted` |
+| `job-review-restart` | `--id ID --owner LABEL --expected-revision N` |
+| `claim-reset-expired` | `--id ID --expected-revision N --owner-confirmed` |
 | `claim-status` | none |
 | `claim-heartbeat` | `--id ID --token TOKEN` |
 | `claim-recover` | `--id ID --owner LABEL` |
@@ -46,7 +48,9 @@ revision and trusted fixture evidence. It does not submit an application.
 The authenticated native HTTP adapter exposes `GET /api/claims` and POST routes
 under `/api/claims/`: `select`, `acquire`, `heartbeat`, `recover`, `progress` and
 `handoff`, plus `review-restart`. Restart takes `jobId`, `ownerLabel`,
-`expectedRevision` and `ownerConfirmedNotSubmitted: true`. They share the CLI service and Store lock. Selection takes
+and `expectedRevision`. Legacy clients may still include `ownerConfirmedNotSubmitted: true`.
+The CLI and HTTP routes share the Store lock. An expired claim needs explicit reset approval.
+The legacy CLI flag `--owner-confirmed-not-submitted` remains accepted for both commands. Selection takes
 `ownerConfirmed: true`; writes use `jobId`, applicable `expectedRevision`,
 `ownerLabel`, `token`, `session` and `status` fields.
 

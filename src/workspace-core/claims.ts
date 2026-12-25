@@ -60,6 +60,17 @@ function operation(kind:string,job:Document,at:string,eventName:string,status:st
   }
   return result;
 }
+// Check under the Store lock before starting work. An absent reader or an
+// incomplete lookup cannot establish that no submission attempt exists.
+async function checkRecoveryDelivery(tx: ClaimTransaction, id: string) {
+  const submissions = await tx.readLiveSubmissions?.([id]);
+  if (submissions?.get(id) !== null || tx.history.some(event =>
+    string(get(event, 'applicationId')) === id && ['event', 'status'].some(field =>
+      ['completed', 'submitted', 'confirmed_submitted', 'applied'].includes(string(get(event, field)) ?? '')))) {
+    throw new JobsError('verify submission status before recovering this application');
+  }
+}
+
 export class ClaimsService {
   constructor(private readonly repository:ClaimRepository,
     private readonly now = () => new Date().toISOString().replace(/\.\d{3}Z$/,'Z')) {}
@@ -112,6 +123,7 @@ export class ClaimsService {
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('task selection revision conflict');
       requireJobUnclaimed(tx.coordinator,id);
       if (!['saved','needs_info','ready'].includes(string(get(job,'status'))!)) throw new JobsError('task selection job is unavailable');
+      await checkRecoveryDelivery(tx, id);
       if (get(await preflightJobRecord(job,tx.profile,tx.resumes,tx.files,tx.facts,tx.requests,tx.jobs),'ready') !== true) throw new JobsError('task selection preflight failed');
       if (string(get(job,'status')) === 'ready') return set(doc({action:'noop'}),'job',projectJob(job));
       const updated = transitioned(job,'ready',this.now());
@@ -128,6 +140,9 @@ export class ClaimsService {
       if (current !== null) throw new JobsError(claimExpired(object(current,'claim'),this.now()) ? 'expired claim requires explicit same-job recovery' : 'another live job claim already exists');
       let job = activeJob(tx.jobs,id);
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
+      // Scheduled preparation owns a separate reservation and never sends.
+      // An ordinary restart or acquisition must clear the delivery check.
+      if (!trackRunId) await checkRecoveryDelivery(tx, id);
       const now = this.now();
       let letter: Document | null = null;
       if (trackRunId) {
@@ -155,9 +170,8 @@ export class ClaimsService {
       return set(result,'claim',publicClaim(claim,this.now()));
     });
   }
-  restart(id:string,ownerLabel:Value,expectedRevision:bigint,ownerConfirmedNotSubmitted:boolean):Promise<Value> {
+  restart(id:string,ownerLabel:Value,expectedRevision:bigint):Promise<Value> {
     safeId(id);
-    if (ownerConfirmedNotSubmitted !== true) throw new JobsError('review restart requires explicit owner confirmation that the application was not submitted');
     owner(ownerLabel);
     if (typeof expectedRevision !== 'bigint' || expectedRevision < 1n) throw new JobsError('job revision is invalid');
     return this.repository.claimTransaction(async tx => {
@@ -167,6 +181,7 @@ export class ClaimsService {
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
       if (string(get(job,'status')) !== 'awaiting_review') throw new JobsError('review restart requires an awaiting_review job');
       const session = tx.sessions.find(item => string(get(item,'applicationId')) === id) ?? null;
+      await checkRecoveryDelivery(tx, id);
       const event = validateReviewRestartEvidence(job,session,tx.history);
       const preflight = await preflightJobRecord(job,tx.profile,tx.resumes,tx.files,tx.facts,tx.requests,tx.jobs);
       const rawResume = get(object(get(tx.resumes,'resumes'),'resumes'),string(get(preflight,'resumeId')) ?? '');
@@ -204,9 +219,9 @@ export class ClaimsService {
       return set(result,'claim',publicClaim(claim,this.now()));
     });
   }
-  resetExpired(id: string, expectedRevision: bigint, ownerConfirmedNotSubmitted: boolean): Promise<Value> {
+  resetExpired(id: string, expectedRevision: bigint, resetApproved: boolean): Promise<Value> {
     safeId(id);
-    if (!ownerConfirmedNotSubmitted) throw new JobsError('expired attempt reset requires owner confirmation that it was not submitted');
+    if (resetApproved !== true) throw new JobsError('expired attempt reset requires owner approval');
     return this.repository.claimTransaction(async tx => {
       const now = this.now(), claim = get(tx.coordinator, 'claim');
       if (claim === null || string(get(object(claim, 'claim'), 'jobId')) !== id)
@@ -215,6 +230,8 @@ export class ClaimsService {
       const job = activeJob(tx.jobs, id);
       if (int(get(job, 'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
       if (string(get(job, 'status')) !== 'in_progress') throw new JobsError('expired claim job is not in progress');
+      // Reset only releases the expired lock. Ordinary selection and acquisition
+      // independently check delivery so other jobs can still proceed.
       await tx.commit(operation('expire', job, now, 'job-blocked', 'needs_info', null));
       return set(doc({ claim: null }), 'job', projectJob(transitioned(job, 'needs_info', now)));
     });

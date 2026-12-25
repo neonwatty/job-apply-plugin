@@ -6,7 +6,7 @@ export async function claimsHttp(repository, method, path, body) {
     if (method === 'GET' && path === '/api/claims')
         return { status: 200, body: serialize(await service.status()) };
     const shapes = {
-        'review-restart': ['jobId', 'ownerLabel', 'expectedRevision', 'ownerConfirmedNotSubmitted'],
+        'review-restart': ['jobId', 'ownerLabel', 'expectedRevision'],
         select: ['jobId', 'expectedRevision', 'ownerConfirmed'], acquire: ['jobId', 'ownerLabel', 'expectedRevision'],
         'confirm-input': ['jobId', 'resumeId', 'expectedRevision', 'expectedResumeRevision', 'expectedFactRevision', 'ownerConfirmed'],
         heartbeat: ['jobId', 'token'], recover: ['jobId', 'ownerLabel'], progress: ['jobId', 'token', 'session'],
@@ -17,6 +17,12 @@ export async function claimsHttp(repository, method, path, body) {
     if (method !== 'POST' || !fields)
         return null;
     const payload = object(parse(body), 'claim body');
+    if (action === 'review-restart' && keys(payload).includes('ownerConfirmedNotSubmitted')) {
+        // Legacy clients may still send an explicit attestation.
+        if (get(payload, 'ownerConfirmedNotSubmitted') !== true)
+            throw new JobsError('invalid legacy restart confirmation');
+        fields.push('ownerConfirmedNotSubmitted');
+    }
     if (payload.size !== fields.length || keys(payload).some(key => !fields.includes(key)))
         throw new JobsError('claim body contains unsupported or missing fields');
     const id = string(get(payload, 'jobId'));
@@ -40,7 +46,7 @@ export async function claimsHttp(repository, method, path, body) {
         result = await service.confirmInput(id, resumeId, revision(), resumeRevision, factRevision, get(payload, 'ownerConfirmed') === true);
     }
     else if (action === 'review-restart')
-        result = await service.restart(id, get(payload, 'ownerLabel'), revision(), get(payload, 'ownerConfirmedNotSubmitted') === true);
+        result = await service.restart(id, get(payload, 'ownerLabel'), revision());
     else if (action === 'acquire')
         result = await service.acquire(id, get(payload, 'ownerLabel'), revision());
     else if (action === 'heartbeat')

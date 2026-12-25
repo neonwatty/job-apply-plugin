@@ -31,7 +31,7 @@ export function JobActivity({activity,jobId,openAnswers}:{activity:ProjectionSta
         ? <><h4>Submission recorded in Companion</h4><p>The agent’s submission attempt had an uncertain outcome.</p></>
         : <><h4>Verify submission status</h4><p>{attentionGuidance.verify_submission_status}</p></>)}
       {data.job.status==='awaiting_review' && !data.submission && data.claim.state==='none' && !loading && !error && <>
-        <p>Want to repeat this review from a blank form? The agent will ask you to confirm the previous form was not submitted and request fresh form-specific approval.</p>
+        <p>Want to repeat this review from a blank form? Job Apply checks for earlier submissions and requests fresh approval before filling the new form.</p>
         <button type="button" onClick={() => void copyRepeatRequest()}>Copy repeat-review request</button>
         {copyNotice && <p role="status">{copyNotice}</p>}
         {fallback && <label className="clipboard-fallback">Request to copy<input readOnly value={fallback} onFocus={event=>event.currentTarget.select()} /></label>}

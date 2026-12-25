@@ -115,7 +115,7 @@ export const storeRequiredOptions: Record<string, string[]> = {
   'job-review-restart': ['--id', '--owner', '--expected-revision'],
   'claim-heartbeat': ['--id', '--token'],
   'claim-recover': ['--id', '--owner'],
-  'claim-reset-expired': ['--id', '--expected-revision', '--owner-confirmed-not-submitted'],
+  'claim-reset-expired': ['--id', '--expected-revision'],
   'claim-progress': ['--id', '--token', '--input'],
   'claim-handoff': ['--id', '--token', '--status', '--input', '--expected-revision'],
   'attention-approval-preview': ['--id', '--expected-job-revision', '--expected-session-revision', '--input'],

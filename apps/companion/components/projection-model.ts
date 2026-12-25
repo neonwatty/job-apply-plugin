@@ -24,7 +24,7 @@ export function handoffChecklistLabels(codes:string[]):string[] {
 }
 export type AttentionReason = keyof typeof attentionReasons;
 export const recoveryGuidance = {
-  expired: 'Ask Job Apply to reset this expired attempt after confirming the application was not submitted.',
+  expired: 'Ask Job Apply to check delivery and reset this expired attempt.',
   interrupted: 'Open Job details and change this interrupted attempt to Needs information, then resolve it before starting a new attempt.',
 };
 export const attentionGuidance: Record<AttentionReason, string> = {
