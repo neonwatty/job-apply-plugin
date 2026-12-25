@@ -3,7 +3,7 @@ import { casefold } from '../contracts/workspace/casefold.js';
 import { safeId, emptyObject } from '../contracts/workspace/jobs.js';
 import { strip } from '../contracts/workspace/job-url.js';
 import { validateResumeReferences } from '../contracts/workspace/resume-reference.js';
-import { resumeExtension } from '../contracts/workspace/resume-content.js';
+import { resumeExtension, safeUploadName } from '../contracts/workspace/resume-content.js';
 import { copy, get, has, int, integer, keys, object, set, string, text, truth, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles, StagedResume } from '../store/native-resume-files.js';
@@ -97,6 +97,7 @@ export class ResumeService {
   }
 
   private uploadedFilename(filename: string, preserve: boolean): string {
+    if (preserve && !safeUploadName(filename)) throw new JobsError('rename the resume file before importing it for upload');
     return preserve ? filename : `.browser-upload.${randomBytes(6).toString('base64url')}${resumeExtension(filename)}`;
   }
 

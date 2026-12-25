@@ -38,6 +38,8 @@ Campaign to Review still require the owner to approve the exact current job scop
 expiration, and sensitive-answer references under
 [application automation](../job-apply/references/application-automation.md).
 
+`applicationPreferences.allowCaptcha` is off by default. On explicit owner request patch only that boolean with user provenance and verify the [application CAPTCHA conditions](../job-apply/references/browser.md#application-captchas). It applies to visible application challenges only, independently of sending permission.
+
 `applicationPreferences.submitAfterApproval` is one owner-saved boolean for the
 whole Store. Missing means off. When the user explicitly asks to change it, save
 only that key through an exact-revision user patch. When on, each final action

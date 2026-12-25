@@ -188,3 +188,63 @@ test('explicit sensitive grants accept saved sensitive states and bind the exact
     }
   } finally { await fixture.cleanup(); }
 });
+
+test('only an owner-enabled standalone CAPTCHA can interrupt and resume a scoped fill', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  for (const source of ['agent', 'user']) {
+    const state = await setup(fixture, 'captcha-' + source);
+    const service = new ApplicationAuthorityService(state.repository, () => state.clock.now);
+    const profile = new ProfileService(state.repository, () => state.clock.now);
+    const patch = fromJSON({ applicationPreferences: { allowCaptcha: true } });
+    const initial = plain(await profile.inspect());
+    const imported = plain(await profile.patch(patch, 1n, 'agent'));
+    const saved = source === 'agent' ? imported : plain(await profile.patch(patch, 2n, 'user'));
+    assert.equal(saved.factProvenance['/applicationPreferences/allowCaptcha'].source, source);
+    assert.deepEqual(saved.profile, { ...initial.profile, applicationPreferences: {
+      ...initial.profile.applicationPreferences, allowCaptcha:true,
+    } });
+    await assert.rejects(profile.patch(patch, 1n, 'user'), /revision conflict/);
+    await state.claims.select('job', 1n, true);
+    await service.set(fromJSON(authorityInput()), 0n);
+    const { token } = plain(await state.claims.acquire('job', text('Challenge worker'), 2n));
+    const challenge = { operations:['solve_captcha'], interrupts:interrupts({ captcha:true }) };
+    const check = async changes => plain(await service.evaluate(fromJSON(evaluation(token, { ...challenge, ...changes }))));
+    assert.equal((await check()).authorized, source === 'user');
+    for (const flag of Object.keys(interrupts()).filter(key => key !== 'captcha')) {
+      assert.equal((await check({ interrupts:interrupts({ captcha:true, [flag]:true }) })).authorized, false);
+    }
+    for (const op of [['fill_canonical_profile'], ['solve_captcha','navigate_non_final']]) {
+      assert.equal((await check({ operations:op })).authorized, false);
+    }
+    for (const change of [{ answerRefs:['other'] }, { sensitiveAnswerRefs:['other'] },
+      { destinationUrl:'https://other.invalid/jobs' }, { claimToken:'invalid' }]) {
+      assert.equal((await check(change)).authorized, false);
+    }
+    await assert.rejects(check({ interrupts:interrupts() }), /operations are invalid/);
+    await profile.patch(fromJSON({ applicationPreferences:{ allowCaptcha:false } }), BigInt(saved.revision), 'user');
+    assert.equal((await check()).authorized, false);
+  }
+});
+
+test('editing a browser preference does not promote a parent stamp into CAPTCHA permission', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const state = await setup(fixture, 'captcha-parent');
+  const profile = new ProfileService(state.repository);
+  const before = plain(await profile.inspect());
+  const parent = plain(await profile.replace(fromJSON({
+    ...before.profile, applicationPreferences:{ allowCaptcha:true, submitAfterApproval:true },
+  }), BigInt(before.revision), 'user'));
+  const path = '/applicationPreferences/allowCaptcha';
+  assert.equal(parent.factProvenance[path], undefined);
+  const next = plain(await profile.patch(fromJSON({ applicationPreferences:{ preferredBrowser:'chrome' } }),
+    BigInt(parent.revision), 'user'));
+  assert.equal(next.factProvenance[path], undefined);
+  const enabled = plain(await profile.patch(fromJSON({ applicationPreferences:{ allowCaptcha:true } }),
+    BigInt(next.revision), 'user'));
+  assert.equal(enabled.factProvenance[path].source, 'user');
+  assert.equal(enabled.factProvenance['/applicationPreferences/submitAfterApproval'], undefined);
+  assert.equal(enabled.profile.applicationPreferences.submitAfterApproval, true);
+  assert.equal(enabled.profile.applicationPreferences.preferredBrowser, 'chrome');
+});

@@ -81,7 +81,7 @@ export function createClient(token: string, onMutation?: () => void) {
         resumes: async (signal?: AbortSignal) => resumeList(await request('/api/resumes', 'GET', undefined, signal)),
         resumeContent,
         importResume: async (metadata: unknown, file: File, signal?: AbortSignal) => resume(await request('/api/resumes/import', 'POST', {
-            metadata, filename: file.name, content: await encoded(file)
+            metadata, preserveFilename: true, filename: file.name, content: await encoded(file)
         }, signal)),
         updateResume: async (id: string, expectedRevision: number, patch: unknown, signal?: AbortSignal) => resume(await request(`/api/resumes/${encodeURIComponent(id)}`, 'PATCH', {
             patch, expectedRevision
@@ -90,7 +90,7 @@ export function createClient(token: string, onMutation?: () => void) {
             expectedRevision
         }, signal)),
         replaceResume: async (id: string, expectedRevision: number, file: File, adopt: boolean, signal?: AbortSignal) => resume(await request(`/api/resumes/${encodeURIComponent(id)}/${adopt ? 'adopt' : 'replace'}`, 'POST', {
-            metadata: { expectedRevision }, filename: file.name, content: await encoded(file)
+            metadata: { expectedRevision }, preserveFilename: true, filename: file.name, content: await encoded(file)
         }, signal))
     };
 }

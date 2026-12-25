@@ -58,3 +58,56 @@ test('resume-create preserves the source filename and removes the embedded path 
     metadata: { id: 'resume-1', label: 'Resume' }, filename: 'My Resume.pdf', content: 'pdf', preserveFilename: true,
   });
 });
+
+test('original-name upload staging keeps the exact verified managed content and rejects stale or unsafe copies', async t => {
+  const { mkdtemp, readFile, writeFile, rm, stat, symlink } = await import('node:fs/promises');
+  const { basename, dirname, join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { createHash } = await import('node:crypto');
+  const { runUploadGuard } = await import('../apps/companion/resume-upload-guard.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'guard-test-'));
+  t.after(() => rm(root, { recursive:true, force:true }));
+  const path = join(root, 'resume-id.pdf'), bytes = Buffer.from('%PDF-1.4\nfixture');
+  await writeFile(path, bytes, { mode:0o600 });
+  const resolved = { id:'resume-id', revision:2, path };
+  const record = { ...resolved, storageKind:'managed', managedFile:basename(path), originalFilename:'My Résumé.PDF',
+    digest:createHash('sha256').update(bytes).digest('hex') };
+  const args = ['--id', resolved.id, '--expected-revision', '2', '--candidate-path', path];
+  const stage = (change = {}, latest = resolved) => {
+    let reads = 0;
+    return runUploadGuard(['--original-name', ...args], async (_, command) =>
+      command === 'resume-get' ? { ...record, ...change } : (++reads === 1 ? resolved : latest));
+  };
+  assert.equal((await runUploadGuard(args, async () => resolved)).path, path);
+  const first = await stage(), second = await stage();
+  for (const copy of [first, second]) {
+    assert.notEqual(dirname(copy.path), root);
+    t.after(() => rm(dirname(copy.path), { recursive:true, force:true }));
+    assert.equal(basename(copy.path), record.originalFilename);
+    assert.deepEqual(await readFile(copy.path), bytes);
+    if (process.platform !== 'win32') {
+      assert.equal((await stat(copy.path)).mode & 0o077, 0);
+      assert.equal((await stat(dirname(copy.path))).mode & 0o077, 0);
+    }
+  }
+  assert.notEqual(first.path, second.path);
+  for (const originalFilename of ['.browser-upload.abCD123_.pdf', '../escape.pdf', 'a\\b.pdf', 'a.exe', 'a:b.pdf', 'nul.pdf', 'a\n.pdf', '']) {
+    await assert.rejects(stage({ originalFilename }), /original_name_unavailable/);
+  }
+  await assert.rejects(stage({ revision:3 }), /original_name_unavailable/);
+  await assert.rejects(stage({ digest:'0'.repeat(64) }), /file_unavailable/);
+  await assert.rejects(stage({}, { ...resolved, revision:3 }), /path_mismatch/);
+  await assert.rejects(runUploadGuard(['--original-name', ...args.slice(0, -1), first.path], async () => resolved), /path_mismatch/);
+  if (process.platform !== 'win32') {
+    await rm(path);
+    await symlink(first.path, path);
+    await assert.rejects(stage(), /file_unavailable/);
+  }
+});
+
+test('Companion filename preservation rejects unusable basenames before storing a resume', async () => {
+  const { safeUploadName } = await import('../runtime/contracts/workspace/resume-content.js');
+  assert.equal(safeUploadName('CV?.pdf'), false);
+  assert.equal(safeUploadName('.browser-upload.abc12345.txt'), false);
+  assert.equal(safeUploadName('CV (December).pdf'), true);
+});

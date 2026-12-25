@@ -3,7 +3,7 @@ import { casefold } from '../contracts/workspace/casefold.js';
 import { safeId, emptyObject } from '../contracts/workspace/jobs.js';
 import { strip } from '../contracts/workspace/job-url.js';
 import { validateResumeReferences } from '../contracts/workspace/resume-reference.js';
-import { resumeExtension } from '../contracts/workspace/resume-content.js';
+import { resumeExtension, safeUploadName } from '../contracts/workspace/resume-content.js';
 import { copy, get, has, int, integer, keys, object, set, string, text, truth, JobsError } from '../contracts/workspace/values.js';
 const compareText = (left, right) => {
     const a = [...left], b = [...right];
@@ -98,6 +98,8 @@ export class ResumeService {
         return path;
     }
     uploadedFilename(filename, preserve) {
+        if (preserve && !safeUploadName(filename))
+            throw new JobsError('rename the resume file before importing it for upload');
         return preserve ? filename : `.browser-upload.${randomBytes(6).toString('base64url')}${resumeExtension(filename)}`;
     }
     import(value, filename, content, preserveFilename = false) {

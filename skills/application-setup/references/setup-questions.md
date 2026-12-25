@@ -6,6 +6,8 @@ language.
 
 ## Questions and stored values
 
+The optional **Allow agent to complete CAPTCHAs** switch (`allowCaptcha`) requires an explicit owner choice. Leave it off by default. Login, MFA and identity checks stay with the owner.
+
 1. **Preferred browser (Codex only)** — `preferredBrowser`
    - `codex_browser`: the visible browser built into Codex
    - `chrome`: the owner's visible Chrome session

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { canonicalFixtureSubmissionObservation } from '../runtime/workspace-core/submission-fingerprint.js';
@@ -32,6 +32,7 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
   await context.routeWebSocket('**/*', socket => socket.close());
   const pages = new Map(), uploads = new Map(), reviews = new Map(), pinnedSessions = new Map(), actions = [];
+  const temporaryUploads = new Set();
   let dispatch, beforeActivation, afterReviewCheck;
   await context.route('**/*', async route => {
     const request = route.request();
@@ -149,10 +150,16 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     }
     if (operation === 'upload') {
       const guard = join(pluginRoot, 'apps/companion/resume-upload-guard.mjs');
-      const result = await exec(process.execPath, [guard, '--root', root, '--id', args.resumeId, '--expected-revision',
+      const result = await exec(process.execPath, [guard, '--original-name', '--root', root, '--id', args.resumeId, '--expected-revision',
         String(args.resumeRevision), '--candidate-path', args.path]);
       const resolved = JSON.parse(result.stdout);
+      if (resolved.path === args.path) throw Error('The upload must use the original filename');
+      temporaryUploads.add(resolved.path);
       await page.locator('#resume').setInputFiles(resolved.path);
+      const filename = await page.locator('#resume').evaluate(input => input.files[0]?.name);
+      if (filename !== (args.path.endsWith('.pdf') ? 'synthetic-resume.pdf' : 'fictional-resume.txt')) {
+        throw Error('The browser received the wrong attachment name');
+      }
       await page.waitForFunction(() => document.querySelector('#attachment').textContent.startsWith('Accepted: '), null, { timeout: 5000 });
       const id = await page.locator('#upload').inputValue();
       uploads.set(jobId, { resumeId: resolved.id, resumeRevision: resolved.revision,
@@ -328,5 +335,14 @@ export async function startNormalBrowser(tls, portal, { root, pluginRoot, cli, h
     }, destination),
     restoreTestDestination: jobId => current(jobId).locator('form').evaluate(form => { form.action = location.href + '/submit'; }),
     restoreTestAttachment: jobId => current(jobId).locator('#upload').evaluate((field, acceptance) => { field.value = acceptance; }, uploads.get(jobId)?.acceptance),
-    close: () => browser.close() };
+    close: async () => {
+      try { await browser.close(); }
+      finally {
+        for (const path of temporaryUploads) {
+          await unlink(path);
+          await rmdir(dirname(path));
+          temporaryUploads.delete(path);
+        }
+      }
+    } };
 }
