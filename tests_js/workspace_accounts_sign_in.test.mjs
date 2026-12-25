@@ -58,3 +58,65 @@ test('Guided sign-in uses the native job guard, matching session and exact posti
   assert.match(guide,/exact employer and posting.*before ordinary selection/);
   assert.match(guide,/Sign-in never authorizes filling or submission/);
 });
+
+test('a visible provider popup respects the tab budget, changed grants and retained application draft', async t => {
+  const { chromium } = await import('playwright');
+  const { signInDecision } = await import('../runtime/workspace-core/sign-in-decision.js');
+  const { fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const browser = await chromium.launch({ headless:true });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const account = 'owner@example.invalid';
+  const site = 'https://example.invalid';
+  const provider = 'https://accounts.google.com';
+  const job = fromJSON({url:site+'/job'});
+  const grants = { approvedGoogleAccounts:[account],allowGoogleSignIn:true,shareGoogleProfile:true,
+    createJobAccounts:true,allowGmailCodes:false };
+  // Intercept every URL, including the provider, before any navigation.
+  await context.route('**/*', async route => {
+    const url = route.request().url();
+    if (url === site+'/job') return route.fulfill({contentType:'text/html',body:
+      '<h1>Synthetic Engineer</h1><button onclick="window.open(\'https://accounts.google.com/chooser\')">Continue</button>'+
+      '<output></output><script>window.addEventListener("message",event=>{if(event.origin!=="https://accounts.google.com")return;'+
+      'document.querySelector("output").textContent=event.data;document.querySelector("button").hidden=true})</script>'});
+    if (url === provider+'/chooser') return route.fulfill({contentType:'text/html',body:
+      '<button>other@example.invalid</button><button>owner@example.invalid</button>'+
+      '<script>for(const button of document.querySelectorAll("button"))button.onclick=()=>{'+
+      'opener.postMessage(button.textContent,"https://example.invalid");window.close()}</script>'});
+    return route.abort();
+  });
+  const user = await context.newPage();
+  const draft = await context.newPage();
+  await draft.setContent('<textarea aria-label="Draft"></textarea><input type="file">');
+  await draft.getByLabel('Draft').fill('preserved');
+  await draft.locator('input').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
+  const selected = await context.newPage();
+  await selected.goto(site+'/job');
+  const extras = await Promise.all([context.newPage(),context.newPage(),context.newPage()]);
+  const facts = {site,account,intendedAccount:account,provider,scope:'basic',profileRevision:2,
+    signup:true,risk:'none',attempts:0,returnVerified:true};
+  const count = () => context.pages().filter(page=>page!==user).length;
+  const check = (stage,details={},revision=2n) => signInDecision(fromJSON({
+    ...facts,stage,agentTabs:count(),opensTab:stage==='google',...details,
+  }),job,grants,revision,false,Date.now());
+  assert.equal(check('google').reason,'tabs');
+  assert.equal(count(),5);
+  await extras.pop().close();
+  assert.equal(check('google').action,'google');
+  const [popup] = await Promise.all([selected.waitForEvent('popup'),selected.getByText('Continue').click()]);
+  assert.equal(count(),5);
+  const accounts = await popup.getByRole('button').allTextContents();
+  assert.equal(check('choose',{accounts},3n).reason,'permission');
+  assert.equal(await selected.locator('output').innerText(),'');
+  assert.equal(check('choose',{accounts}).action,'choose');
+  await Promise.all([popup.waitForEvent('close'),popup.getByText(account,{exact:true}).click()]);
+  await selected.getByText(account,{exact:true}).waitFor();
+  const result=check('return',{account:await selected.locator('output').innerText(),postingUrl:selected.url(),
+    postingVerified:await selected.getByText('Synthetic Engineer').isVisible(),
+    gateGone:!await selected.getByText('Continue').isVisible()});
+  assert.equal(result.action,'resume');
+  for (const page of [selected,...extras]) await page.close();
+  assert.deepEqual(context.pages(),[user,draft]);
+  assert.equal(await draft.getByLabel('Draft').inputValue(),'preserved');
+  assert.match(await draft.locator('input').inputValue(),/fixture\.pdf$/);
+});

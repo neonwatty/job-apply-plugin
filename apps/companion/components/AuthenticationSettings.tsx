@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { signInFlags, signInPreferences, validAccounts } from '../../../src/contracts/workspace/sign-in-permissions';
 import type { ProfileSnapshot } from './facts-model';
 
@@ -10,13 +9,14 @@ const descriptions: Record<Flag, [string, string]> = {
   allowGmailCodes: ['Use Gmail verification codes', 'Read only a matching job-site code for an active challenge in the approved mailbox. Excludes Google security and account recovery.'],
 };
 
-export function AuthenticationSettings({ base, disabled, manual, save }: {
+export function AuthenticationSettings({ base, disabled, manual, save, draft, setDraft }: {
   base: ProfileSnapshot;
   disabled: boolean;
   manual: boolean;
+  draft: string;
+  setDraft: (value:string) => void;
   save: (key: Flag | 'approvedGoogleAccounts', value: boolean | string[], label: string) => Promise<boolean>;
 }) {
-  const [draft, setDraft] = useState('');
   const grants = signInPreferences(base.profile, base.provenance);
   const accounts = grants.approvedGoogleAccounts;
   const proposed = [...accounts, draft.trim()];

@@ -35,7 +35,7 @@ const boards = [
   ['https://wellfound.com', 'https://www.wellfound.com'],
 ];
 
-const fields = new Set(['stage','site','returnVerified','risk','accounts','account','profileRevision',
+const fields = new Set(['stage','site','returnVerified','risk','accounts','account','intendedAccount','profileRevision',
   'signup','provider','scope','agentTabs','opensTab','attempts','mailbox','issuer','recipient','issuedAt',
   'senderDomain','receivedAt','expiresAt','matches','purpose','unused','gateGone','postingVerified','postingUrl']);
 
@@ -58,7 +58,7 @@ export function signInDecision(input: Value, job: Document, grants: Grants, revi
   if (number('profileRevision') !== revision) return stop('permission');
   const approved = grants.approvedGoogleAccounts.map(value => value.toLowerCase());
   const account = read('account')?.toLowerCase();
-  if (!account || !approved.includes(account)) return stop('identity');
+  if (!account || read('intendedAccount')?.toLowerCase() !== account || !approved.includes(account)) return stop('identity');
   if (stage === 'return') {
     return get(event,'gateGone') === true && get(event,'postingVerified') === true
       && read('postingUrl') === string(get(job,'url')) && site === original
@@ -81,7 +81,7 @@ export function signInDecision(input: Value, job: Document, grants: Grants, revi
     }
     return { action: stage };
   }
-  if (!['request-code','lookup','enter'].includes(stage ?? '')) return stop('interrupted');
+  if (!['request-code','lookup','read','enter'].includes(stage ?? '')) return stop('interrupted');
   if (!grants.allowGmailCodes) return stop('permission');
   if (read('mailbox')?.toLowerCase() !== account || read('recipient')?.toLowerCase() !== account
       || read('purpose') !== 'job-site' || read('issuer') !== site
@@ -96,8 +96,10 @@ export function signInDecision(input: Value, job: Document, grants: Grants, revi
     return stop('email');
   }
   if (stage === 'lookup') return { action: stage };
+  if (number('matches') !== 1n) return stop('email');
+  if (stage === 'read') return { action: stage };
   const received = number('receivedAt');
-  if (received === null || received < issued || received > now || number('matches') !== 1n
+  if (received === null || received < issued || received > now
       || get(event,'unused') !== true) return stop('email');
   return { action: 'enter' };
 }

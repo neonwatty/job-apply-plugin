@@ -49,11 +49,12 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
   const canSave=!complete||dirty;
   const invalidModel=Boolean(models&&modelKeys.some(key=>!validAgentModelId(models[key].trim())));
   const invalidEffort=Boolean(models&&effortKeys.some(key=>!validCodexReasoningEffort(models[key].trim())));
+  const [accountDraft,setAccountDraft]=useState('');
   const manualSignIn=!base || manualSignInRequired(base.profile,base.provenance);
   const allowCaptcha=base ? captchaEnabled(base.profile,base.provenance) : false;
   const approvalEnabled=base ? submitAfterApprovalEnabled(base.profile,base.provenance) : false;
   dirtyRef.current=dirty;
-  useEffect(()=>{dirtyChanged(dirty||busy);return()=>dirtyChanged(false);},[dirty,busy,dirtyChanged]);
+  useEffect(()=>{dirtyChanged(dirty||busy||Boolean(accountDraft));return()=>dirtyChanged(false);},[dirty,busy,accountDraft,dirtyChanged]);
   async function refresh(discard=false) {
     request.current?.abort();const controller=new AbortController();request.current=controller;const version=++generation.current;
     setLoading(true);setError('');
@@ -143,7 +144,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           onChange={event=>void changePermission('allowCaptcha',event.target.checked)}/>
       </label>
     </div>}
-    {base&&<AuthenticationSettings base={base} disabled={busy||loading||Boolean(latest)} manual={manualSignIn} save={changePermission}/>}
+    {base&&<AuthenticationSettings draft={accountDraft} setDraft={setAccountDraft} base={base} disabled={busy||loading||Boolean(latest)} manual={manualSignIn} save={changePermission}/>}
     {trackAutoToken&&<TrackAutoSettings token={trackAutoToken} refreshKey={refreshKey} />}
     <ScreeningSourcesSettings client={client} refreshKey={refreshKey} />
     {base&&draft&&models&&<form className="workspace-panel settings-panel" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy||loading}><legend className="visually-hidden">Application and agent defaults</legend>

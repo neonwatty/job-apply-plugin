@@ -334,7 +334,7 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
   const site = 'https://example.invalid';
   const args = ['--id','job','--expected-revision','1'];
   const initial = plain(await profile.inspect());
-  const grants = {requireManualSignIn:false,approvedGoogleAccounts:[account],allowGoogleSignIn:true,
+  const grants = {requireManualSignIn:false,approvedGoogleAccounts:[account,'second@example.invalid'],allowGoogleSignIn:true,
     shareGoogleProfile:true,createJobAccounts:true,allowGmailCodes:true};
   const patch = async (preferences,base,source = 'user') => plain(await profile.patch(
     fromJSON({applicationPreferences:preferences}),BigInt(base.revision),source));
@@ -348,13 +348,14 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
   await assert.rejects(patch({approvedGoogleAccounts:[account,account.toUpperCase()]},accepted),/invalid authentication/);
   await assert.rejects(patch({allowGmailCodes:false},imported),/revision conflict/);
   const before = await snapshot(root);
-  const event = {stage:'choose',account,accounts:['another@example.invalid',account],site,returnVerified:true,
+  const event = {stage:'choose',account,intendedAccount:account,accounts:['another@example.invalid',account],site,returnVerified:true,
     risk:'none',signup:true,scope:'basic',provider:'https://accounts.google.com',agentTabs:4,opensTab:true,
     profileRevision:accepted.revision,attempts:0};
   const check = changes => cli(fixture,root,'application-sign-in-check',args,{...event,...changes});
   assert.deepEqual(await check({}),{action:'choose'});
   for (const [changes,reason] of [
     [{accounts:[account,account]},'identity'], [{account:'other@example.invalid'},'identity'],
+    [{stage:'return',account:'second@example.invalid',postingVerified:true,gateGone:true,postingUrl:site+'/job'},'identity'],
     [{scope:'drive'},'consent'], [{agentTabs:5},'tabs'], [{attempts:1},'interrupted'],
     [{site:'https://unrelated.invalid'},'destination'], [{returnVerified:false},'destination'],
     [{stage:'return',postingVerified:true,gateGone:true,postingUrl:site+'/other'},'destination'],
@@ -373,6 +374,12 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
   await assert.rejects(check({}),/revision conflict/);
   const jobs = (await read(root,'jobs.json')).jobs;
   assert.match(jobs.job.notes,/Verify your phone/);
+  const retry = ['--id','job','--expected-revision','2'];
+  assert.deepEqual(await cli(fixture,root,'application-sign-in-park',[...retry,'--reason','phone']),blocked);
+  const restored = await patch({approvedGoogleAccounts:[account]},removed);
+  assert.deepEqual(await cli(fixture,root,'application-sign-in-check',retry,
+    {...event,profileRevision:restored.revision,signup:false}),{action:'choose'});
+  assert.equal((await read(root,'jobs.json')).jobs.job.status,'needs_info');
   assert.equal(jobs.other.revision,1);
   assert.equal(plain(await claims.select('other',1n,true)).job.status,'ready');
   assert.doesNotMatch(JSON.stringify(await snapshot(root)),/SYNTHETIC-SECRET|another@example/);
@@ -395,7 +402,7 @@ test('isolated browser and mailbox exercise the authentication decisions without
     shareGoogleProfile:true,createJobAccounts:true,requireManualSignIn:false});
   const current = Date.now();
   const observation = {stage:'request-code',profileRevision:grants.revision,site,returnVerified:true,risk:'none',
-    account,signup:true,agentTabs:1,opensTab:false,attempts:0,mailbox:account,recipient:account,issuer:site,
+    account,intendedAccount:account,signup:true,agentTabs:1,opensTab:false,attempts:0,mailbox:account,recipient:account,issuer:site,
     purpose:'job-site',senderDomain:'notify.example.invalid',issuedAt:current-500,expiresAt:current+60000};
   const actions = [];
   const decide = async extra => {
@@ -407,15 +414,22 @@ test('isolated browser and mailbox exercise the authentication decisions without
   let reads=0,entries=0,requests=0;
   await page.route(site+'/**',route=>route.fulfill({contentType:'text/html',body:
     '<button onclick="this.hidden=true;document.querySelector(\'form\').hidden=false">Get code</button>'+
-    '<form hidden><input aria-label="Site code"><button type="button" onclick="this.parentNode.hidden=true">Verify</button></form>'}));
+    '<form hidden><input aria-label="Site code"><button type="button">Verify</button></form>'+
+    '<output></output><script>document.querySelector("form button").onclick=()=>{'+
+    'const ok = document.querySelector("input").value === "912047";'+
+    'document.querySelector("form").hidden=ok;'+
+    'document.querySelector("output").textContent=ok?"fixture@example.invalid":"Code rejected";'+
+    'if(ok) document.body.insertAdjacentHTML("beforeend","<h1>Synthetic Engineer</h1>");}</script>'}));
   await page.goto(site+'/job');
   if ((await decide({})).action==='request-code') {
     requests++;
     await page.getByText('Get code').click();
   }
   assert.equal(await page.getByLabel('Site code').isVisible(),true);
-  const run = async (extra={},beforeEntry=async()=>{}) => {
+  const run = async (extra={},beforeEntry=async()=>{},beforeRead=async()=>{}) => {
     if ((await decide({stage:'lookup',...extra})).action!=='lookup') return;
+    await beforeRead();
+    if ((await decide({stage:'read',matches:mailbox.length,...extra})).action!=='read') return;
     reads++;
     const message = mailbox[0];
     await beforeEntry();
@@ -435,15 +449,31 @@ test('isolated browser and mailbox exercise the authentication decisions without
   assert.equal(entries,0);
   const revoked = plain(await profile.inspect());
   await run({profileRevision:revoked.revision});
-  assert.equal(reads,5);
+  assert.equal(reads,3);
+  observation.profileRevision=(await setupGrants({allowGmailCodes:true})).revision;
+  await run({},undefined,async()=>{await setupGrants({allowGmailCodes:false});});
+  assert.equal(reads,3);
   const fresh = await setupGrants({allowGmailCodes:true});
   observation.profileRevision=fresh.revision;
+  const returned = async () => decide({stage:'return',postingUrl:page.url(),
+    postingVerified:await page.getByRole('heading',{name:'Synthetic Engineer'}).isVisible(),
+    gateGone:!await page.getByLabel('Site code').isVisible(),
+    account:await page.locator('output').innerText()});
+  mailbox[0].code='000000';
   await run();
-  assert.equal(await page.getByLabel('Site code').isVisible(),false);
-  const returned = {stage:'return',postingVerified:true,postingUrl:page.url(),gateGone:true};
-  assert.equal((await decide(returned)).action,'resume');
-  assert.equal((await decide({...returned,gateGone:false})).action,'park');
-  assert.deepEqual({reads,entries,requests},{reads:6,entries:1,requests:1});
+  assert.equal(await page.locator('output').innerText(),'Code rejected');
+  assert.equal((await returned()).action,'park');
+  await run({attempts:1});
+  assert.equal(entries,1);
+  // Independent fresh challenge after resolving the first blocker.
+  await page.reload();
+  assert.equal((await decide({})).action,'request-code');
+  await page.getByText('Get code').click();
+  requests++;
+  mailbox[0].code='912047';
+  await run();
+  assert.equal((await returned()).action,'resume');
+  assert.deepEqual({reads,entries,requests},{reads:5,entries:2,requests:2});
   for (const stage of ['google','choose','consent']) {
     const context={stage,accounts:[account],scope:'basic',provider:'https://accounts.google.com'};
     assert.equal((await decide(context)).action,stage);

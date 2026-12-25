@@ -333,9 +333,15 @@ export async function nativeJobsBrowser(buildRoot) {
     const auth = page.getByRole('region', {name:'Authentication',exact:true});
     const address = 'fixture@example.invalid';
     await auth.getByLabel('Google account email').fill(address);
+    const draftProtected = () => page.evaluate(() =>
+      !window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+    await page.waitForFunction(() => !window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+    assert.equal(await draftProtected(),true);
     await auth.getByRole('button',{name:'Approve account'}).click();
     const remove = auth.getByRole('button',{name:'Remove '+address});
     await remove.waitFor();
+    await page.waitForFunction(() => window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+    assert.equal(await draftProtected(),false);
     const flags = ['Allow Google sign-in','Share basic Google profile','Create job-site accounts','Use Gmail verification codes'];
     for (const label of flags) {
       const control = auth.getByRole('switch',{name:label});

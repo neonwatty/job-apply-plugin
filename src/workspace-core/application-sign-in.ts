@@ -31,7 +31,7 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
     const delivery = await tx.readLiveSubmissions?.([jobId]);
     const eligible = run !== null && currentRunJobIds(run).includes(jobId)
       && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
-      && ['saved', 'ready'].includes(string(get(job, 'status')) ?? '')
+      && ['saved', 'ready', 'needs_info'].includes(string(get(job, 'status')) ?? '')
       && string(get(authority, 'mode')) === 'guided' && delivery?.get(jobId) === null
       && !tx.history.some(event => string(get(event,'applicationId')) === jobId && ['event','status'].some(key =>
         ['completed','submitted','confirmed_submitted','applied'].includes(string(get(event,key)) ?? '')));
@@ -41,6 +41,10 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
       if (prior !== null && string(prior) === null) throw new JobsError('preserve existing notes before parking');
       const message = 'Sign-in paused. ' + recoverySteps[park as Block];
       const notes = string(prior) ?? '';
+      if (notes.endsWith(message) && string(get(job,'status')) === 'needs_info') {
+        return set(object(fromJSON({id:jobId,status:'needs_info',reason:park,claim:null}),'parked job'),
+          'revision',get(job,'revision'));
+      }
       if (!notes.endsWith(message)) set(job,'notes',text(notes ? notes + '\n' + message : message));
       set(job,'status',text('needs_info'));
       set(job,'revision',integer(expected + 1n));
