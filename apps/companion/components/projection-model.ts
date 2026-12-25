@@ -136,6 +136,12 @@ export function isCurrentHandoff(session: SessionSummary, jobRevision: bigint): 
   // A claim writes evidence for its attempt, then advances the job once on handoff.
   return session.attemptRevision === jobRevision - 1n;
 }
+// Parking happens outside an attempt. Surface only the saved sign-in reminder
+// across job revisions, never prior form evidence or submission authority.
+export function savedSignInSteps(session: SessionSummary): string[] {
+  if (session.handoff !== 'required') return [];
+  return handoffChecklistLabels(session.handoffChecklist.filter(code => Object.hasOwn(signInActions,code)));
+}
 export interface AttentionItem {
   jobId:string; status:string; revision:bigint; reasonCode:AttentionReason; attentionAt:string; missingInformationCount:bigint; session:SessionSummary;
 }
