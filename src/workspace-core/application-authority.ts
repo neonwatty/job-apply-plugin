@@ -1,3 +1,4 @@
+import { liveCaptchaEnabled } from '../contracts/workspace/submission-preference.js';
 import { randomUUID } from 'node:crypto';
 import { activeApplicationRun, currentRunJobIds } from '../contracts/workspace/application-runs.js';
 import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationAuthorityModes,
@@ -197,15 +198,22 @@ export class ApplicationAuthorityService {
     const input = object(value, 'application authority evaluation');
     exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts'],
       'application authority evaluation');
-    const interrupt = applicationAuthorityInterrupt(get(input, 'interrupts'));
-    if (interrupt !== null) return Promise.resolve(doc({ authorized: false, mode: 'guided', reasonCode: interrupt, interrupt: true }));
+    const flags = object(get(input, 'interrupts'), 'application authority interrupts');
+    const interrupt = applicationAuthorityInterrupt(flags);
+    const requested = get(input, 'operations');
+    const challenge = Array.isArray(requested) && requested.length === 1 && string(requested[0]!) === 'solve_captcha';
+    const isolated = challenge && interrupt === 'captcha' && keys(flags).every(key => key === 'captcha' || get(flags, key) === false);
+    if (interrupt !== null && !isolated) return Promise.resolve(doc({ authorized: false, mode: 'guided', reasonCode: interrupt, interrupt: true }));
     const id = safeId(string(get(input, 'jobId'))), token = get(input, 'claimToken');
     const operations = strings(get(input, 'operations'), 'application authority operations');
-    if (operations.some(operation => !applicationAuthorityOperations.has(operation)
+    if (!isolated && operations.some(operation => !applicationAuthorityOperations.has(operation)
       && !(trackRunId && operation === coverLetterPasteOperation))) throw new JobsError('application authority operations are invalid');
     const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
     const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
     return this.repository.applicationAuthorityTransaction(async tx => {
+      if (isolated && (!liveCaptchaEnabled(tx.profile) || answerRefs.length || sensitiveRefs.length)) {
+        return doc({ authorized:false, mode:'guided', reasonCode:'captcha', interrupt:true });
+      }
       if (trackRunId) {
         const now = this.now();
         const deny = (reasonCode: string): Document => doc({ authorized:false, mode:'guided', reasonCode, interrupt:true });

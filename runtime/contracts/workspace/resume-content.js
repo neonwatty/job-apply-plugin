@@ -6,6 +6,13 @@ const resumeMedia = {
     '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     '.txt': 'text/plain; charset=utf-8',
 };
+/** Only preserve a basename that the upload guard can safely stage on every supported host. */
+export function safeUploadName(name) {
+    return typeof name === 'string' && name.length > 0 && Buffer.byteLength(name) <= 255
+        && !/[\p{Cc}\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/u.test(name)
+        && !/^\.browser-upload\./i.test(name)
+        && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name);
+}
 export function resumeExtension(filename) {
     if (!filename || posix.basename(filename) !== filename || filename.includes('\0') || ['.', '..'].includes(filename))
         throw new JobsError('resume filename is invalid');

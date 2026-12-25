@@ -6,7 +6,7 @@
 - Requires a tenant-host account realm; use [Account Setup](../../account-setup/SKILL.md) for value-free local metadata
 
 **Approach (visible browser first):**
-1. If login, CAPTCHA, MFA, or account creation is required, pause for the user. Account Setup may configure redacted local metadata, but only the user handles the live account and macOS Keychain credential.
+1. For a standalone CAPTCHA outside account flows, check [owner permission](browser.md#application-captchas). If login, an account challenge, MFA, or account creation is required, pause for the user. Account Setup may configure redacted local metadata, but only the user handles the live account and macOS Keychain credential.
 2. Navigate through "My Information" → "My Experience" → "Application Questions"
 3. Read the visible form structure on each page
 4. For dropdowns: open the field, read the visible options, then choose the supported value

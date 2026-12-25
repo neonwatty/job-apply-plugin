@@ -1,6 +1,6 @@
 import { resumeLimit } from '../contracts/workspace/resume-content.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
-import { copy, fromJSON, get, int, keys, object, parse, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
+import { copy, fromJSON, get, has, int, keys, object, parse, serialize, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { ApiResult } from './jobs-http.js';
 import type { ResumeService } from './resumes.js';
@@ -13,9 +13,10 @@ export function publicResume(record: Document): Document {
 }
 const response = (value: Value, status = 200): ApiResult => ({ status, body: serialize(value) });
 
-function upload(body: string): { metadata: Value; filename: string; content: Buffer } {
+function upload(body: string): { metadata: Value; filename: string; content: Buffer; preserveFilename: boolean } {
   const payload = object(parse(body), 'body');
-  if (payload.size !== 3 || keys(payload).some(key => !['metadata', 'filename', 'content'].includes(key))) {
+  const preserveFilename = has(payload, 'preserveFilename') && get(payload, 'preserveFilename') === true;
+  if (payload.size !== (preserveFilename ? 4 : 3) || !['metadata', 'filename', 'content'].every(key => has(payload, key))) {
     throw new JobsError('upload body requires metadata, filename, and content');
   }
   object(get(payload, 'metadata'), 'upload metadata');
@@ -27,7 +28,7 @@ function upload(body: string): { metadata: Value; filename: string; content: Buf
   }
   const content = Buffer.from(encoded, 'base64');
   if (content.length > resumeLimit) throw new JobsError('decoded resume content is too large');
-  return { metadata: get(payload, 'metadata'), filename, content };
+  return { metadata: get(payload, 'metadata'), filename, content, preserveFilename };
 }
 function expected(value: Value): bigint {
   const payload = object(value, 'body');
@@ -55,7 +56,7 @@ export async function resumesHttp(service: ResumeService, method: string, path: 
       disposition: `${extension === '.docx' ? 'attachment' : 'inline'}; filename="resume-${string(get(record, 'id'))}${extension}"` };
   }
   if (method === 'POST' && path === '/api/resumes/import') {
-    const value = upload(body); return response(publicResume(await service.import(value.metadata, value.filename, value.content)));
+    const value = upload(body); return response(publicResume(await service.import(value.metadata, value.filename, value.content, value.preserveFilename)));
   }
   if (method === 'PATCH' && match) {
     const payload = object(parse(body), 'body');
@@ -69,7 +70,7 @@ export async function resumesHttp(service: ResumeService, method: string, path: 
     const id = decodeURIComponent(action[1]!);
     if (action[2] === 'default') return response(publicResume(await service.setDefault(id, expected(parse(body)))));
     const value = upload(body), revision = expected(value.metadata);
-    return response(publicResume(await service.replace(id, value.filename, value.content, revision, action[2] === 'adopt')));
+    return response(publicResume(await service.replace(id, value.filename, value.content, revision, action[2] === 'adopt', value.preserveFilename)));
   }
   return path.startsWith('/api/resumes') ? responseError(501, 'unsupported_native_workflow', 'This native resume workflow is not available yet.') : null;
 }

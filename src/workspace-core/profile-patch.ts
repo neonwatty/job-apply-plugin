@@ -1,4 +1,4 @@
-import { submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
+import { allowCaptchaPath, submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
 import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
@@ -23,7 +23,7 @@ function merge(target: Document, patch: Document, prefix = ''): [Document, strin
         updated.set(key, nested);
         changed.push(...(paths.length ? paths : [path]));
       }
-    } else if (path === submitAfterApprovalPath && typeof value === 'boolean' ? current !== value : !same(current, value)) {
+    } else if ((path === submitAfterApprovalPath || path === allowCaptchaPath) && typeof value === 'boolean' ? current !== value : !same(current, value)) {
       updated.set(key, value);
       changed.push(path);
     }
@@ -55,6 +55,7 @@ export function changedPaths(current: Value, next: Value, prefix = ''): string[]
       return !has(current, key) || !has(next, key) ? [path] : changedPaths(get(current, key), get(next, key), path);
     });
   }
+  if (prefix === allowCaptchaPath && current !== next && (typeof current === 'boolean' || typeof next === 'boolean')) return [prefix];
   return same(current, next) ? [] : [prefix || '/'];
 }
 const overlaps = (a: string, b: string): boolean => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
@@ -77,7 +78,10 @@ export function provenanceAfter(provenance: Document, changed: string[], source:
   for (const [key, record] of provenance.entries()) {
     const path = string(key)!;
     if (changed.some(item => item.startsWith(`${path}/`))) {
-      for (const leaf of leaves(at(current, path), path)) if (!has(stamped, leaf)) set(stamped, leaf, record);
+      // A parent stamp must never grant either permission via a sibling edit.
+      for (const leaf of leaves(at(current, path), path)) {
+        if (leaf !== allowCaptchaPath && leaf !== submitAfterApprovalPath && !has(stamped, leaf)) set(stamped, leaf, record);
+      }
     }
   }
   for (const path of changed) {

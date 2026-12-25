@@ -431,7 +431,9 @@ mutation, and two-way sync are not supported.
 
 ## Safety Features
 
-- **Never handles credentials** - Pauses for you to complete login, password, CAPTCHA, or MFA steps
+- **Never handles credentials** - Pauses for login, passwords, identity checks and MFA
+- **Allow agent to complete CAPTCHAs** in Companion Settings is off by default. Enable it for visible challenges during authorized applications where the host permits assistance. Submission requires separate approval.
+- **Résumé uploads** preserve the original filename using a private copy of the selected managed file. The guard verifies its revision and content before upload. Older browser imports without the original name need a replacement file in Companion before use.
 - **Account handling stays explicit** - The plugin pauses for Workday sign-in and other account steps. Reviewed direct Greenhouse application URLs need no account.
 - **Stops at Review by default** - Summarizes entered fields and supports optional, explicit approval for the agent to send the application
 - **Never enters payment info** - Skips premium features
@@ -447,7 +449,7 @@ Before applying:
 3. Keep your resume at a readable local path, then run `$job-apply:job-apply` in Codex or `/job-apply:job-apply` in Claude Code and provide a test or intended job URL.
 4. Confirm the agent can read the page before allowing it to fill any fields.
 
-If the skill cannot see the page, reconnect the active browser surface and refresh the tab. If login, CAPTCHA, MFA, or account creation appears, complete it yourself and then tell the agent to continue. ATS markup changes frequently; if the browser cannot reach an iframe, upload widget, or custom control, complete the remaining field manually. Claude Code may also use an already-configured Playwright integration for one blocked control. The plugin does not bypass blocked controls or guarantee every form on a platform will work.
+If the skill cannot see the page, reconnect the active browser surface and refresh the tab. If login, a CAPTCHA the agent cannot complete, MFA, or account creation appears, complete it yourself and then tell the agent to continue. ATS markup changes frequently; if the browser cannot reach an iframe, upload widget, or custom control, complete the remaining field manually. Claude Code may also use an already-configured Playwright integration for one blocked control. The plugin does not bypass blocked controls or guarantee every form on a platform will work.
 
 ## Get Help or Share Feedback
 

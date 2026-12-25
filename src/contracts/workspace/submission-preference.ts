@@ -17,6 +17,20 @@ export function submitAfterApprovalEnabled(profile: Value, provenance: Value): b
   return submitAfterApprovalValue(profile) === true && string(field(owner, 'source')) === 'user';
 }
 
+export const allowCaptchaPath = '/applicationPreferences/allowCaptcha';
+
+export function allowCaptchaValue(profile: Value): Value {
+  return field(field(profile, 'applicationPreferences'), 'allowCaptcha');
+}
+
+export function captchaEnabled(profile: Value, provenance: Value): boolean {
+  return allowCaptchaValue(profile) === true && string(field(field(provenance, allowCaptchaPath), 'source')) === 'user';
+}
+
+export function liveCaptchaEnabled(document: Document): boolean {
+  return captchaEnabled(get(document, 'profile'), field(get(document, 'metadata'), 'factProvenance'));
+}
+
 export function liveSubmissionEnabled(document: Document): boolean {
   return submitAfterApprovalEnabled(get(document, 'profile'), field(get(document, 'metadata'), 'factProvenance'));
 }

@@ -1,6 +1,6 @@
 import { factSources, validateProfile } from '../contracts/workspace/profile.js';
 import { copy, get, has, set, object, int, integer, text, JobsError } from '../contracts/workspace/values.js';
-import { submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
+import { allowCaptchaPath, allowCaptchaValue, captchaEnabled, submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { applyPatch, changedPaths, provenanceAfter } from './profile-patch.js';
 function inspectProfile(document) {
@@ -34,6 +34,10 @@ export class ProfileService {
                 && submitAfterApprovalValue(patch) === true && !changed.includes(submitAfterApprovalPath)
                 && !submitAfterApprovalEnabled(next, provenance))
                 changed.push(submitAfterApprovalPath);
+            if (source === 'user' && !atomic.includes('/applicationPreferences')
+                && allowCaptchaValue(patch) === true && !changed.includes(allowCaptchaPath)
+                && !captchaEnabled(next, provenance))
+                changed.push(allowCaptchaPath);
             return [next, changed];
         });
     }

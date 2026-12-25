@@ -321,6 +321,7 @@ export function Resumes({ client, dirtyChanged, openExtractions, refreshKey = 0 
                     statusChanged={status => setFactStatus(current => new Map(current).set(editor.base!.id, status))} />}
             </> : <>
                 <p className="resume-editor-intro">{editor.base ? 'Update the label and tags, or replace the file.' : 'Add a PDF, DOCX, or text resume.'}</p>
+                <p>Job Apply keeps the filename of each new or replacement file. Employers see this name when you apply.</p>
                 <div className="resume-editor-fields"><label>Label<input value={editor.label} onChange={event => setEditor({ ...editor, label: event.target.value })} disabled={busy} /></label>
                     <label>Tags, separated by commas<input value={editor.tagText} onChange={event => setEditor({ ...editor, tagText: event.target.value })} disabled={busy} /></label>
                     <label className="resume-file-field">{editor.base?.storageKind === 'managed' ? 'Replacement file' : editor.base ? 'File to adopt' : 'Resume file'}
