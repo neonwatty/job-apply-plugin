@@ -41,9 +41,11 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
     const needsInfo = string(get(job,'status')) === 'needs_info';
     const retained = tx.sessions.find(session => {
       const pending = get(session,'pendingFields');
+      const checklist = get(session,'handoffChecklist');
       return string(get(session,'applicationId')) === jobId
         && ((needsInfo && int(get(session,'attemptRevision')) === expected - 1n)
-          || (Array.isArray(pending) && pending.length > 0));
+          || (Array.isArray(pending) && pending.length > 0)
+          || (Array.isArray(checklist) && checklist.some(item => Object.hasOwn(signInActions,string(item) ?? ''))));
     });
     if (park !== undefined) {
       if (!eligible || !Object.hasOwn(recoverySteps,park)) throw new JobsError('cannot park this sign-in');

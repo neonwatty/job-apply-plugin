@@ -139,7 +139,7 @@ export function isCurrentHandoff(session: SessionSummary, jobRevision: bigint): 
 // Parking happens outside an attempt. Surface only the saved sign-in reminder
 // across job revisions, never prior form evidence or submission authority.
 export function savedSignInSteps(session: SessionSummary): string[] {
-  if (session.handoff !== 'required') return [];
+  if (session.handoff !== 'required' && session.handoff !== 'ready_for_owner') return [];
   return handoffChecklistLabels(session.handoffChecklist.filter(code => Object.hasOwn(signInActions,code)));
 }
 export interface AttentionItem {

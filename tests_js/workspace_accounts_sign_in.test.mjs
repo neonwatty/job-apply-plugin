@@ -202,4 +202,19 @@ async function checkHandoff(t,scenario) {
   const latest=await cli(fixture,store,'application-sign-in-status',args);
   await park(latest.sessionRevision);
   assert.deepEqual(await snapshot(store),after);
+  // Resolving the last question leaves the sign-in step, even across revisions.
+  const jobs=JSON.parse(after['jobs.json']);
+  jobs.jobs.job.revision=plain(resolution.result).job.revision;
+  await write(store,'jobs.json',jobs);
+  await write(store,path,plain(resolution.operation).session);
+  args[3]=String(jobs.jobs.job.revision);
+  const resumed=await cli(fixture,store,'application-sign-in-status',args);
+  assert.ok(resumed.sessionRevision);
+  const changed=await cli(fixture,store,'application-sign-in-park',[
+    ...args,'--reason','email','--expected-session-revision',resumed.sessionRevision]);
+  assert.equal(changed.retainedHandoff,true);
+  const replaced=JSON.parse((await snapshot(store))[path]);
+  assert.deepEqual(replaced.handoffChecklist,['resume_upload','sign_in_email']);
+  assert.deepEqual(replaced.pendingFields,[]);
+  assert.deepEqual(replaced.browserHandoff,saved.browserHandoff);
 }

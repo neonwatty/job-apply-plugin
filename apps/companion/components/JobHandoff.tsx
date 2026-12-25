@@ -20,7 +20,7 @@ export function JobHandoff({job, activity, children}: {
   const checked = session?.status === 'review' && session.reviewChecksRecorded
     && session.pending.length === 0 && session.blockers.length === 0 && session.handoffChecklist.length === 0;
   const blocked = job.status === 'needs_info' && session?.handoff === 'required';
-  if (job.status === 'needs_info' && saved && !session && !submission) {
+  if (job.status === 'needs_info' && saved && !blocked && !submission) {
     const steps = savedSignInSteps(saved);
     if (steps.length) return <section className="workspace-panel job-handoff" aria-labelledby={titleId}>
       <h3 id={titleId}>Saved sign-in step</h3>

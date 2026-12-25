@@ -36,7 +36,10 @@ test('Companion parses and labels closed handoff actions',()=>{
    assert.deepEqual(model.savedSignInSteps(parked.session),['Verify your phone on the job site.']);
  }
  assert.deepEqual(model.savedSignInSteps({...parked.session,handoff:'not_required'}),[]);
- assert.deepEqual(model.savedSignInSteps({...parked.session,handoff:'ready_for_owner'}),[]);
+ const retained={...parked.session,handoff:'ready_for_owner',handoffReason:'final-review-required',
+   handoffChecklist:['resume_upload','sign_in_email']};
+ assert.deepEqual(model.savedSignInSteps(retained),['Complete email verification on the job site.']);
+ assert.equal(model.isCurrentHandoff(retained,6n),false);
  assert.deepEqual(model.handoffChecklistLabels(['resume_upload','required_question','required_question']),['Attach resume','Answer required question (2)']);
  const uploadFallback=model.attentionProjection(JSON.stringify({items:[{...row,session:{
    handoffChecklist:['required_question'],browserHandoff:{state:'required',reasonCode:'owner-upload-required'},
