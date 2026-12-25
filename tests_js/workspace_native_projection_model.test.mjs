@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../apps/companion/components/projection-model.ts', import.meta.url), 'utf8');
 const emitted = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText
+  .replaceAll('../../../src/contracts/workspace/sign-in-actions',new URL('../runtime/contracts/workspace/sign-in-actions.js',import.meta.url).href)
   .replaceAll('../../../src/contracts/workspace/values', new URL('../runtime/contracts/workspace/values.js', import.meta.url).href)
   .replaceAll('../../../src/contracts/workspace/screening-sources', new URL('../runtime/contracts/workspace/screening-sources.js', import.meta.url).href);
 const model = await import(`data:text/javascript;base64,${Buffer.from(emitted).toString('base64')}`);
@@ -24,6 +25,12 @@ test('Companion parses and labels closed handoff actions',()=>{
  const older=model.attentionProjection(JSON.stringify({items:[{...row,session:{}}],snapshotSignature:'x'}));
  assert.equal(older.items[0].session.handoffChecklistRecorded,false);
  assert.equal(model.handoffActionLabels.resume_upload,'Attach resume');
+ const parked=model.attentionProjection(JSON.stringify({items:[{...row,revision:4,session:{
+   handoffChecklist:['resume_upload','sign_in_phone'],attemptRevision:3,
+   browserHandoff:{state:'required',reasonCode:'owner-upload-required'}
+ }}]})).items[0];
+ assert.equal(model.isCurrentHandoff(parked.session,parked.revision),true);
+ assert.deepEqual(model.recordedFormActions(parked.session),['Attach resume','Verify your phone on the job site.']);
  assert.deepEqual(model.handoffChecklistLabels(['resume_upload','required_question','required_question']),['Attach resume','Answer required question (2)']);
  const uploadFallback=model.attentionProjection(JSON.stringify({items:[{...row,session:{
    handoffChecklist:['required_question'],browserHandoff:{state:'required',reasonCode:'owner-upload-required'},

@@ -7,7 +7,7 @@ import { JobsError } from '../contracts/workspace/values.js';
 
 export const profileCommands: Record<string, string[]> = {
   'application-sign-in-check': ['--id', '--expected-revision', '--input'],
-  'application-sign-in-park': ['--id', '--expected-revision', '--reason'],
+  'application-sign-in-park': ['--id', '--expected-revision', '--reason', '--expected-session-revision'],
   'application-sign-in-status': ['--id', '--expected-revision'],
   'profile-get': [], 'profile-inspect': [], 'preferences-get': [],
   'profile-patch': ['--input', '--expected-revision', '--source'],
@@ -31,7 +31,7 @@ export async function runProfileCommand(command: string, repository: NativeJobsR
   };
   switch (command) {
     case 'application-sign-in-check': return applicationSignInStatus(repository, required('--id'), revision(), await payload());
-    case 'application-sign-in-park': return applicationSignInStatus(repository, required('--id'), revision(), undefined, required('--reason'));
+    case 'application-sign-in-park': return applicationSignInStatus(repository, required('--id'), revision(), undefined, required('--reason'), options.get('--expected-session-revision'));
     case 'application-sign-in-status': return applicationSignInStatus(repository, required('--id'), revision());
     case 'profile-get': return profile.get();
     case 'profile-inspect': return profile.inspect();

@@ -1,3 +1,4 @@
+import { signInActions } from '../../../src/contracts/workspace/sign-in-actions';
 import { get, has, int, object, parse, string } from '../../../src/contracts/workspace/values';
 import type { Document, Value } from '../../../src/contracts/workspace/values';
 import { screeningSourceAttribution, type ScreeningSource } from '../../../src/contracts/workspace/screening-sources';
@@ -9,6 +10,7 @@ export const attentionReasons = {
   verify_submission_status: 'Verify submission status', reconcile_submission_receipt: 'Record confirmed submission',
 } as const;
 export const handoffActionLabels: Record<string,string> = {
+  ...signInActions,
   resume_upload: 'Attach resume', passport_country: 'Answer passport country',
   country_of_residence: 'Answer country of residence', age_over_18: 'Answer over-18 question',
   profile_fact: 'Provide missing profile fact', saved_answer: 'Confirm saved answer',

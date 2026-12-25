@@ -1,20 +1,9 @@
 import { get, int, string, object, keys, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { signInPreferences } from '../contracts/workspace/sign-in-permissions.js';
+import { recoverySteps, type Block } from '../contracts/workspace/sign-in-actions.js';
 
 type Grants = ReturnType<typeof signInPreferences>;
-export const recoverySteps = {
-  phone: 'Verify your phone on the job site.',
-  security: 'Complete the password, identity or multi-factor check yourself.',
-  consent: 'Review additional access or required marketing consent.',
-  identity: 'Check the signed-in account and approved address.',
-  destination: 'Confirm the job site and original posting.',
-  permission: 'Check Authentication permissions in Settings.',
-  email: 'Complete email verification on the job site.',
-  interrupted: 'Check whether sign-in or registration already succeeded before resuming.',
-  tabs: 'Finish an open draft or free an agent tab.',
-} as const;
-export type Block = keyof typeof recoverySteps;
 
 function stop(reason: Block) {
   return { action: 'park', reason, next: recoverySteps[reason] };

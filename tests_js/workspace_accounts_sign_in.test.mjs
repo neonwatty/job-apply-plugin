@@ -121,24 +121,85 @@ test('a visible provider popup respects the tab budget, changed grants and retai
   assert.match(await draft.locator('input').inputValue(),/fixture\.pdf$/);
 });
 
-test('a new authentication challenge keeps an existing browser handoff current',async t=>{
+for (const scenario of ['new challenge','inherited checklist','partially resolved answers','reselected job']) {
+  test('sign-in preserves a pending browser handoff with ' + scenario,t=>checkHandoff(t,scenario));
+}
+
+async function checkHandoff(t,scenario) {
   const {nativeFixture}=await import('./exclusive_file_lock_support.mjs');
-  const {setup,plain,snapshot,cli}=await import('./workspace_native_claims_support.mjs');
+  const {setup,plain,snapshot,cli,write}=await import('./workspace_native_claims_support.mjs');
   const {fromJSON,text}=await import('../runtime/contracts/workspace/values.js');
   const fixture=await nativeFixture();
   t.after(()=>fixture.cleanup());
   const {root:store,claims}=await setup(fixture,'sign-in-preserves-checklist');
   await claims.select('job',1n,true);
   const attempt=plain(await claims.acquire('job',text('Fixture'),2n));
-  const pending=fromJSON({status:'active',handoffChecklist:['resume_upload'],
-    pendingFields:[{question:'Synthetic question',state:'missing'}]});
+  const handoffChecklist=['resume_upload'];
+  if (scenario==='inherited checklist') handoffChecklist.push('sign_in_phone');
+  const partial=scenario==='partially resolved answers';
+  const pendingFields=[{question:'Synthetic question',state:'missing'}];
+  if (partial) pendingFields.push({question:'Additional question',state:'missing'});
+  const pending=fromJSON({status:'active',handoffChecklist,pendingFields});
   await claims.progress('job',text(attempt.token),pending);
   const blocked=plain(await claims.handoff('job',text(attempt.token),'needs_info',pending,3n));
+  const {prepareAnswerResolution,sessionRevision}=await import('../runtime/contracts/workspace/answer-resolution.js');
+  function resolve(jobs,saved,revision) {
+    const field={...saved.pendingFields[0],answerKey:'answer'};
+    const session=fromJSON({...saved,pendingFields:[field,...saved.pendingFields.slice(1)]});
+    const answer=fromJSON({answers:{answer:{state:'confirmed',revision:1,value:'test'}}});
+    return prepareAnswerResolution(fromJSON(jobs),answer,session,{
+      jobId:'job',reference:field.reference,expectedJobRevision:BigInt(revision),
+      expectedSessionRevision:sessionRevision(session),expectedAnswerRevision:1n,ownerConfirmed:true,
+      at:new Date().toISOString(),operationId:'synthetic-resolution',
+    },true);
+  }
+  if (partial) {
+    const initial=await snapshot(store);
+    const jobs=JSON.parse(initial['jobs.json']);
+    const first=resolve(jobs,JSON.parse(initial['sessions/job.json']),blocked.job.revision);
+    assert.equal(plain(first.result).ready,false);
+    blocked.job.revision=plain(first.result).job.revision;
+    jobs.jobs.job.revision=blocked.job.revision;
+    await write(store,'jobs.json',jobs);
+    await write(store,'sessions/job.json',plain(first.operation).session);
+  }
+  const reselected=scenario==='reselected job';
+  if (reselected) {
+    const selected=plain(await claims.select('job',BigInt(blocked.job.revision),true));
+    assert.equal(selected.job.status,'ready');
+    blocked.job.revision=selected.job.revision;
+  }
   const before=await snapshot(store);
-  const result=await cli(fixture,store,'application-sign-in-park',[
-    '--id','job','--expected-revision',String(blocked.job.revision),'--reason','phone']);
-  assert.equal(result.retainedHandoff,true);
-  assert.equal(result.revision,blocked.job.revision);
-  assert.match(result.next,/phone/);
+  const args=['--id','job','--expected-revision',String(blocked.job.revision)];
+  const status=await cli(fixture,store,'application-sign-in-status',args);
+  const park=revision=>cli(fixture,store,'application-sign-in-park',[
+    ...args,'--reason','phone','--expected-session-revision',revision]);
+  await assert.rejects(park('0'),/session revision conflict/);
   assert.deepEqual(await snapshot(store),before);
-});
+  const result=await park(status.sessionRevision);
+  assert.equal(result.retainedHandoff,true);
+  assert.equal(result.revision,blocked.job.revision+Number(reselected));
+  assert.match(result.next,/phone/);
+  const after=await snapshot(store);
+  const path='sessions/job.json';
+  const prior=JSON.parse(before[path]);
+  const saved=JSON.parse(after[path]);
+  assert.deepEqual(saved,{...prior,updatedAt:saved.updatedAt,handoffChecklist:['resume_upload','sign_in_phone'],
+    browserHandoff:{state:'required',reasonCode:'login-required',revision:prior.browserHandoff.revision+1}});
+  const resolution=resolve(JSON.parse(after['jobs.json']),saved,result.revision);
+  assert.equal(plain(resolution.result).ready,false);
+  assert.equal(plain(resolution.result).job.status,'needs_info');
+  const expected={...before,[path]:after[path]};
+  if (reselected) {
+    const jobs=JSON.parse(after['jobs.json']).jobs;
+    assert.equal(jobs.job.status,'needs_info');
+    assert.deepEqual(jobs.other,JSON.parse(before['jobs.json']).jobs.other);
+    expected['jobs.json']=after['jobs.json'];
+    args[3]=String(result.revision);
+  }
+  assert.deepEqual(after,expected);
+  await assert.rejects(park(status.sessionRevision),/session revision conflict/);
+  const latest=await cli(fixture,store,'application-sign-in-status',args);
+  await park(latest.sessionRevision);
+  assert.deepEqual(await snapshot(store),after);
+}
