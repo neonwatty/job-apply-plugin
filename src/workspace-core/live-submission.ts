@@ -1,3 +1,5 @@
+import { mergeOutcome, requireRetryReason, requireRetrySource, retryReview,
+  type ActionRecord, type RetryBinding } from './submission-retry.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { requireJobUnclaimed } from '../contracts/workspace/claims.js';
 import { safeId, validateJob } from '../contracts/workspace/jobs.js';
@@ -15,9 +17,7 @@ import { activeApplicationRun } from '../contracts/workspace/application-runs.js
 type JobRevision = { jobId: string; jobRevision: string };
 type Item = JobRevision & { reviewFingerprint: string };
 type Bound = Item & { workspaceFingerprint: string };
-type Approval = { expiresAt: number; profileRevision: string; items: Bound[] };
-type ActionRecord = { approvalId: string; claimId: string; jobRevision: string; status: 'claimed' | 'uncertain' | 'confirmed';
-  confirmation?: string; targetFingerprint?: string; normalFixture?: string; attachmentDigest?: string };
+type Approval = { expiresAt: number; profileRevision: string; items: Bound[]; retry?: RetryBinding };
 type ReconciledReceipt = { status: 'confirmed'; receiptId: string; targetFingerprint: string };
 export interface SubmissionLedger {
   read(key: string): Promise<unknown>;
@@ -32,15 +32,16 @@ export { liveSubmissionJobKey } from './fixture-auto-send-hold.js';
 const check = (condition: unknown, reason: string) => { if (!condition) throw new JobsError(reason); };
 
 function receipt(jobId: string, action: ActionRecord | ReconciledReceipt, storeUpdated: boolean) {
-  const receiptId = 'receiptId' in action ? action.receiptId : `receipt:${sha(`${jobId}:${action.claimId}`)}`;
+  const receiptId = 'receiptId' in action ? action.receiptId : `receipt:${sha(`${jobId}:${action.confirmedClaimId ?? action.claimId}`)}`;
   return { status: 'confirmed_submitted' as const, evidence: 'agent_observed_portal_confirmation' as const,
-    receiptId, storeUpdated };
+    receiptId, storeUpdated, ...('previous' in action && action.previous ? { retryAttempted:true } : {}) };
 }
 
 export function projectSubmissionOutcome(jobId: string, value: unknown, applied: boolean) {
   const action = value as ActionRecord | ReconciledReceipt | null | undefined;
   if (!action) return null;
-  if (action.status !== 'confirmed') return { status: 'verify_submission_status' as const };
+  if (action.status !== 'confirmed') return { status: 'verify_submission_status' as const,
+    ...(action.previous ? { retryAttempted:true } : {}) };
   check('receiptId' in action ? /^receipt:[a-f0-9]{64}$/.test(action.receiptId) && fingerprint(action.targetFingerprint)
     : opaqueId(action.claimId) && fingerprint(action.confirmation), 'submission ledger is invalid');
   return receipt(jobId, action, applied);
@@ -181,6 +182,54 @@ export class LiveSubmissionService {
     });
   }
 
+  private async retrySource(tx: ClaimTransaction, target: JobRevision) {
+    const job = requireAgentSubmittableReview(tx, target);
+    const first = await this.ledger.read(liveSubmissionJobKey(target.jobId)) as ActionRecord | null;
+    if (!first || !opaqueId(first.approvalId)) throw new JobsError('no matching prior attempt');
+    const original = await this.ledger.read(`approval-${first.approvalId}`) as Approval | null;
+    if (!original || original.retry || !Array.isArray(original.items)) throw new JobsError('prior approval unavailable');
+    requireRetrySource(first, target.jobRevision, postingFingerprint(job), this.now(), original.expiresAt);
+    for (const other of original.items) {
+      if (other.jobId === target.jobId) continue;
+      const active = await this.ledger.read(liveSubmissionJobKey(other.jobId)) as ActionRecord | null;
+      check(active?.status !== 'claimed', 'check the previous application outcome before continuing');
+    }
+    const item = original.items.find(row => row.jobId === target.jobId);
+    if (!item || item.jobRevision !== target.jobRevision || !isSubmissionFingerprint(item.reviewFingerprint))
+      throw new JobsError('prior review unavailable');
+    this.verifyFingerprint(item, await this.fingerprintKey());
+    const workspace = await bind(tx, { ...target, reviewFingerprint: item.reviewFingerprint });
+    check(workspace.workspaceFingerprint === item.workspaceFingerprint, 'prior workspace changed');
+    return { first, workspace };
+  }
+
+  retry(input: unknown, approvedId?: string, acceptDuplicateRisk = false) {
+    const packet = fields(input, ['jobId', 'jobRevision', 'observation', 'correctionId', 'reason', 'evidence']);
+    const target = readJobRevision(packet);
+    const { reason, evidence } = packet;
+    if (typeof evidence !== 'string' || !fingerprint(evidence)) throw new JobsError('interruption evidence is required');
+    return this.repository.claimTransaction(async tx => {
+      const profile = profileRevision(tx);
+      requireRetryReason(reason, tx);
+      const { first, workspace } = await this.retrySource(tx, target);
+      const reviewFingerprint = retryReview(tx, target, await this.fingerprintKey(), workspace.reviewFingerprint,
+        reason, packet.observation, packet.correctionId);
+      const retry: RetryBinding = { claimId:first.claimId, priorApproval:first.approvalId,
+        reason, evidence, priorReview:workspace.reviewFingerprint };
+      const items = [{ ...workspace, reviewFingerprint }];
+      const previewId = revision({ profile, items, retry });
+      const risk = reason === 'captcha_interrupted';
+      if (approvedId === undefined) return { status:'awaiting_retry_approval', previewId, jobId:target.jobId,
+        reason, duplicateRisk:risk, reviewFingerprint };
+      check(approvedId === previewId, 'retry preview changed');
+      check(risk === acceptDuplicateRisk, 'interrupted CAPTCHA requires explicit duplicate-risk approval');
+      const approvalId = opaque(), expiresAt = this.now() + 300_000;
+      const approval: Approval = { profileRevision:profile, items, retry, expiresAt };
+      await this.ledger.write(`approval-${approvalId}`, approval);
+      return { status:'approved', approvalId, expiresAt:new Date(expiresAt).toISOString() };
+    });
+  }
+
   claim(approvalId: string, input: unknown) {
     check(opaqueId(approvalId), 'invalid submission approval');
     const item = readItem(input);
@@ -192,7 +241,16 @@ export class LiveSubmissionService {
       this.verifyFingerprint(item, await this.fingerprintKey());
       const permitted = approval!.items.find(row => row.jobId === item.jobId);
       check(permitted && JSON.stringify(permitted) === JSON.stringify(await bind(tx, item)), 'the application changed after approval');
-      check(await this.ledger.read(liveSubmissionJobKey(item.jobId)) === null, 'verify submission status before another attempt');
+      const key = liveSubmissionJobKey(item.jobId);
+      const retry = approval!.retry;
+      let previous: ActionRecord | undefined;
+      if (retry) {
+        requireRetryReason(retry.reason, tx);
+        const { first, workspace } = await this.retrySource(tx, { jobId:item.jobId, jobRevision:item.jobRevision });
+        check(approval!.items.length === 1 && first.claimId === retry.claimId && first.approvalId === retry.priorApproval
+          && fingerprint(retry.evidence) && workspace.reviewFingerprint === retry.priorReview, 'retry source changed');
+        previous = first;
+      } else check(await this.ledger.read(key) === null, 'verify submission status before another attempt');
       for (const other of approval!.items) {
         const active = await this.ledger.read(liveSubmissionJobKey(other.jobId)) as ActionRecord | null;
         check(active?.status !== 'claimed', 'check the previous application outcome before continuing');
@@ -202,12 +260,12 @@ export class LiveSubmissionService {
       const useBefore = Math.min(approval!.expiresAt, now + 15_000);
       const claimId = opaque();
       const action: ActionRecord = { approvalId, claimId, jobRevision: item.jobRevision, status: 'claimed',
-        targetFingerprint: postingFingerprint(activeJob(tx, item.jobId)!) };
-      const key = liveSubmissionJobKey(item.jobId);
+        targetFingerprint: postingFingerprint(activeJob(tx, item.jobId)!), useBefore,
+        ...(previous && retry ? { previous, retry } : {}) };
       await this.ledger.write(key, action);
       if (this.now() >= useBefore) {
         // The Store lock is still held and no caller has received the claim.
-        await this.ledger.write(key, null);
+        await this.ledger.write(key, previous ?? null);
         throw new JobsError('submission approval expired before the attempt was issued');
       }
       return { status: 'claimed', claimId, useBefore: new Date(useBefore).toISOString() };
@@ -306,14 +364,10 @@ export class LiveSubmissionService {
     return this.repository.claimTransaction(async tx => {
       const key = liveSubmissionJobKey(jobId);
       const prior = await this.ledger.read(key) as ActionRecord | null;
-      check(prior?.claimId === claimId, 'submission attempt does not match');
-      check(prior!.normalFixture === normalFixture, 'the fictional attempt requires independent portal verification');
-      const record: ActionRecord = prior!.status === 'confirmed' ? prior! : {
-        ...prior!, status: status as 'confirmed' | 'uncertain',
-        ...(typeof confirmation === 'string' ? { confirmation } : {}),
-      };
-      check(status !== 'confirmed' || record.confirmation === confirmation, 'the verified receipt cannot change');
-      if (prior!.status !== 'confirmed') await this.ledger.write(key, record);
+      if (!prior || !opaqueId(claimId)) throw new JobsError('submission attempt does not match');
+      check(prior.normalFixture === normalFixture, 'the fictional attempt requires independent portal verification');
+      const record = mergeOutcome(prior, claimId, typeof confirmation === 'string' ? confirmation : null);
+      if (record !== prior) await this.ledger.write(key, record);
       if (record.status !== 'confirmed') return { status: 'verify_submission_status' };
 
       const job = activeJob(tx, jobId);

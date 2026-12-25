@@ -150,17 +150,18 @@ export function attentionProjection(raw:string): {items:AttentionItem[]} {
   return {items};
 }
 export function filterAttention<T extends AttentionItem>(items:T[],reason:string):T[] { return reason ? items.filter(item=>item.reasonCode===reason) : items; }
-type SubmissionOutcome = { status: 'verify_submission_status' }
-  | { status: 'confirmed_submitted'; receiptId: string };
+type SubmissionOutcome = { status: 'verify_submission_status'; retryAttempted?: boolean }
+  | { status: 'confirmed_submitted'; receiptId: string; retryAttempted?: boolean };
 
 function submissionOutcome(value: Value | undefined): SubmissionOutcome | null {
   const outcome = nullableRecord(value);
   if (outcome === null) return null;
   const status = str(outcome, 'status');
-  if (status === 'verify_submission_status') return { status };
+  const retry = bool(outcome, 'retryAttempted', false) ? { retryAttempted:true } : {};
+  if (status === 'verify_submission_status') return { status, ...retry };
   if (status === 'confirmed_submitted' && str(outcome, 'evidence') === 'agent_observed_portal_confirmation') {
     const receiptId = str(outcome, 'receiptId');
-    if (/^receipt:[a-f0-9]{64}$/.test(receiptId)) return { status, receiptId };
+    if (/^receipt:[a-f0-9]{64}$/.test(receiptId)) return { status, receiptId, ...retry };
   }
   throw Error('Invalid submission outcome');
 }

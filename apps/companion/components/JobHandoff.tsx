@@ -29,7 +29,9 @@ export function JobHandoff({job, activity, children}: {
       {submission.status === 'confirmed_submitted' ? <>
         <p>The agent found confirmation on the employer portal.</p>
         <p>Receipt <code>{submission.receiptId}</code></p>
-      </> : <p>{attentionGuidance.verify_submission_status}</p>}
+      </> : <p>{submission.retryAttempted
+        ? 'The one-time retry was claimed. Check for confirmation before recording a result. Do not send again.'
+        : attentionGuidance.verify_submission_status}</p>}
       {children}
     </section>;
   }

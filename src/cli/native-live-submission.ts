@@ -19,10 +19,13 @@ import { loadNormalHandoffFixture } from '../workspace-core/normal-handoff-fixtu
 const options = {
   root: { type: 'string' }, input: { type: 'string' }, preview: { type: 'string' },
   approval: { type: 'string' }, id: { type: 'string' }, 'owner-confirmed': { type: 'boolean' },
+  'accept-duplicate-risk': { type: 'boolean' },
   'source-root': { type: 'string' }, 'expected-revision': { type: 'string' },
 } as const;
 const commands: Record<string, string[]> = {
   status: [], preview: ['input'], approve: ['input', 'preview', 'owner-confirmed'], claim: ['input', 'approval'],
+  'retry-preview': ['input'], 'retry-approve': ['input', 'preview', 'owner-confirmed'],
+  'retry-approve-interruption': ['input', 'preview', 'owner-confirmed', 'accept-duplicate-risk'],
   outcome: ['input'], inspect: ['id'], fingerprint: ['input'],
   'track-send': ['input'], 'track-verify': ['id'],
   reconcile: ['source-root', 'id', 'expected-revision', 'owner-confirmed'],
@@ -64,7 +67,7 @@ async function run(args: string[]) {
   }
   return withNativeStore(root, addon, async provider => {
     const input = parsed.values.input ? await privateInput(parsed.values.input,
-      command === 'fingerprint' || command === 'track-send' ? 256 * 1024 : 32_768) : null;
+      command === 'fingerprint' || command.startsWith('retry-') || command === 'track-send' ? 256 * 1024 : 32_768) : null;
     const service = make(root, provider);
     if (command === 'track-send' || command === 'track-verify') {
       const fixture = await loadNormalHandoffFixture(root);
@@ -74,6 +77,9 @@ async function run(args: string[]) {
     switch (command) {
       case 'status': return service.status();
       case 'fingerprint': return service.fingerprint(input);
+      case 'retry-preview': return service.retry(input);
+      case 'retry-approve': return service.retry(input, parsed.values.preview!);
+      case 'retry-approve-interruption': return service.retry(input, parsed.values.preview!, true);
       case 'preview': return service.preview(input);
       case 'approve': return service.preview(input, parsed.values.preview!);
       case 'claim': return service.claim(parsed.values.approval!, input);
