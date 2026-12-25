@@ -33,6 +33,12 @@ export function applicationSignInStatus(repository, id, expected, observation, p
         if (park !== undefined) {
             if (!eligible || !Object.hasOwn(recoverySteps, park))
                 throw new JobsError('cannot park this sign-in');
+            // Updating the row would detach the current handoff from its attempt revision.
+            const retained = string(get(job, 'status')) === 'needs_info' && tx.sessions.some(session => string(get(session, 'applicationId')) === jobId && int(get(session, 'attemptRevision')) === expected - 1n);
+            if (retained) {
+                return set(object(fromJSON({ id: jobId, status: 'needs_info', reason: park, claim: null,
+                    retainedHandoff: true, next: recoverySteps[park] }), 'retained handoff'), 'revision', get(job, 'revision'));
+            }
             const prior = get(job, 'notes');
             if (prior !== null && string(prior) === null)
                 throw new JobsError('preserve existing notes before parking');

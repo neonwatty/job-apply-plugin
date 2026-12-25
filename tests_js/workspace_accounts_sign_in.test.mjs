@@ -120,3 +120,25 @@ test('a visible provider popup respects the tab budget, changed grants and retai
   assert.equal(await draft.getByLabel('Draft').inputValue(),'preserved');
   assert.match(await draft.locator('input').inputValue(),/fixture\.pdf$/);
 });
+
+test('a new authentication challenge keeps an existing browser handoff current',async t=>{
+  const {nativeFixture}=await import('./exclusive_file_lock_support.mjs');
+  const {setup,plain,snapshot,cli}=await import('./workspace_native_claims_support.mjs');
+  const {fromJSON,text}=await import('../runtime/contracts/workspace/values.js');
+  const fixture=await nativeFixture();
+  t.after(()=>fixture.cleanup());
+  const {root:store,claims}=await setup(fixture,'sign-in-preserves-checklist');
+  await claims.select('job',1n,true);
+  const attempt=plain(await claims.acquire('job',text('Fixture'),2n));
+  const pending=fromJSON({status:'active',handoffChecklist:['resume_upload'],
+    pendingFields:[{question:'Synthetic question',state:'missing'}]});
+  await claims.progress('job',text(attempt.token),pending);
+  const blocked=plain(await claims.handoff('job',text(attempt.token),'needs_info',pending,3n));
+  const before=await snapshot(store);
+  const result=await cli(fixture,store,'application-sign-in-park',[
+    '--id','job','--expected-revision',String(blocked.job.revision),'--reason','phone']);
+  assert.equal(result.retainedHandoff,true);
+  assert.equal(result.revision,blocked.job.revision);
+  assert.match(result.next,/phone/);
+  assert.deepEqual(await snapshot(store),before);
+});

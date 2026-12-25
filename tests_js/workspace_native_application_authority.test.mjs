@@ -467,13 +467,17 @@ test('isolated browser and mailbox exercise the authentication decisions without
   assert.equal(entries,1);
   // Independent fresh challenge after resolving the first blocker.
   await page.reload();
+  observation.issuedAt=Date.now();
+  observation.expiresAt=observation.issuedAt+60000;
   assert.equal((await decide({})).action,'request-code');
   await page.getByText('Get code').click();
   requests++;
-  mailbox[0].code='912047';
+  await run();
+  assert.equal(entries,1);
+  mailbox.splice(0,1,{code:'912047',receivedAt:Date.now()});
   await run();
   assert.equal((await returned()).action,'resume');
-  assert.deepEqual({reads,entries,requests},{reads:5,entries:2,requests:2});
+  assert.deepEqual({reads,entries,requests},{reads:6,entries:2,requests:2});
   for (const stage of ['google','choose','consent']) {
     const context={stage,accounts:[account],scope:'basic',provider:'https://accounts.google.com'};
     assert.equal((await decide(context)).action,stage);
