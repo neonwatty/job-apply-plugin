@@ -17,6 +17,17 @@ export function submitAfterApprovalEnabled(profile: Value, provenance: Value): b
   return submitAfterApprovalValue(profile) === true && string(field(owner, 'source')) === 'user';
 }
 
+export const manualSignInPath = '/applicationPreferences/requireManualSignIn';
+
+export function manualSignInValue(profile: Value): Value {
+  return field(field(profile, 'applicationPreferences'), 'requireManualSignIn');
+}
+
+// Only an explicit owner opt-out relaxes the default, including for migrated profiles.
+export function manualSignInRequired(profile: Value, provenance: Value): boolean {
+  return manualSignInValue(profile) !== false || string(field(field(provenance, manualSignInPath), 'source')) !== 'user';
+}
+
 export const allowCaptchaPath = '/applicationPreferences/allowCaptcha';
 
 export function allowCaptchaValue(profile: Value): Value {

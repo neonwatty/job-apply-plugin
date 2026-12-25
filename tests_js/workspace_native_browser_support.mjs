@@ -324,6 +324,25 @@ export async function nativeJobsBrowser(buildRoot) {
     const jobTrash = await jobTrashBrowser(page, root, fixture, buildRoot);
     const reactTrash = await nativeReactTrashBrowser(page, root, fixture, buildRoot);
     await clickCompanionNav(page, 'Settings');
+    const manual = page.getByRole('switch', { name: 'Require manual sign-in', exact: true });
+    await manual.waitFor();
+    assert.equal(await manual.isChecked(), true);
+    await manual.click();
+    await page.getByText('Require manual sign-in is off.', { exact: true }).waitFor();
+    assert.equal(await manual.isChecked(), false);
+    const auth = page.getByRole('region', {name:'Authentication',exact:true});
+    const address = 'fixture@example.invalid';
+    await auth.getByLabel('Google account email').fill(address);
+    await auth.getByRole('button',{name:'Approve account'}).click();
+    const remove = auth.getByRole('button',{name:'Remove '+address});
+    await remove.waitFor();
+    const flags = ['Allow Google sign-in','Share basic Google profile','Create job-site accounts','Use Gmail verification codes'];
+    for (const label of flags) {
+      const control = auth.getByRole('switch',{name:label});
+      assert.equal(await control.isChecked(),false);
+      await control.click();
+      await page.getByText(label+' is on.',{exact:true}).waitFor();
+    }
     const captchaSwitch = page.getByRole('switch', { name: 'Allow agent to complete CAPTCHAs', exact: true });
     assert.equal(await captchaSwitch.isChecked(), false);
     await captchaSwitch.click();
@@ -334,6 +353,8 @@ export async function nativeJobsBrowser(buildRoot) {
     await submissionSwitch.click();
     await page.getByText('Submit after approval is on.', { exact: true }).waitFor();
     const liveProfile = JSON.parse(await readFile(join(root, 'profile.json'), 'utf8'));
+    assert.equal(liveProfile.profile.applicationPreferences.requireManualSignIn, false);
+    assert.equal(liveProfile.metadata.factProvenance['/applicationPreferences/requireManualSignIn'].source, 'user');
     assert.equal(liveProfile.profile.applicationPreferences.allowCaptcha, true);
     assert.equal(liveProfile.metadata.factProvenance['/applicationPreferences/allowCaptcha'].source, 'user');
     assert.equal(liveProfile.profile.applicationPreferences.submitAfterApproval, true);
@@ -341,6 +362,14 @@ export async function nativeJobsBrowser(buildRoot) {
     await page.reload();
     await clickCompanionNav(page, 'Settings');
     await submissionSwitch.waitFor();
+    await remove.waitFor();
+    for (const label of flags) assert.equal(await auth.getByRole('switch',{name:label}).isChecked(),true);
+    await remove.click();
+    await remove.waitFor({state:'detached'});
+    assert.equal(await manual.isChecked(), false);
+    await manual.click();
+    await page.getByText('Require manual sign-in is on.', { exact: true }).waitFor();
+    assert.equal(await manual.isChecked(), true);
     assert.equal(await captchaSwitch.isChecked(), true);
     await captchaSwitch.click();
     await page.getByText('CAPTCHA assistance is off.', { exact: true }).waitFor();

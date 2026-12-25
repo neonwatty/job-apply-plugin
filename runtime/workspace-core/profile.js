@@ -1,6 +1,7 @@
+import { confirmSignInGrants } from '../contracts/workspace/sign-in-permissions.js';
 import { factSources, validateProfile } from '../contracts/workspace/profile.js';
 import { copy, get, has, set, object, int, integer, text, JobsError } from '../contracts/workspace/values.js';
-import { allowCaptchaPath, allowCaptchaValue, captchaEnabled, submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
+import { allowCaptchaPath, allowCaptchaValue, captchaEnabled, manualSignInPath, manualSignInValue, manualSignInRequired, submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { applyPatch, changedPaths, provenanceAfter } from './profile-patch.js';
 function inspectProfile(document) {
@@ -38,6 +39,13 @@ export class ProfileService {
                 && allowCaptchaValue(patch) === true && !changed.includes(allowCaptchaPath)
                 && !captchaEnabled(next, provenance))
                 changed.push(allowCaptchaPath);
+            if (source === 'user' && !atomic.includes('/applicationPreferences')
+                && manualSignInValue(patch) === false && !changed.includes(manualSignInPath)
+                && manualSignInRequired(next, provenance))
+                changed.push(manualSignInPath);
+            if (source === 'user' && !atomic.includes('/applicationPreferences')) {
+                confirmSignInGrants(patch, provenance, changed);
+            }
             return [next, changed];
         });
     }

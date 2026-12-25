@@ -1,0 +1,64 @@
+import { applicationAuthorityProjection } from '../contracts/workspace/application-authority.js';
+import { activeApplicationRun, currentRunJobIds } from '../contracts/workspace/application-runs.js';
+import { requireJobUnclaimed } from '../contracts/workspace/claims.js';
+import { safeId, validateJob } from '../contracts/workspace/jobs.js';
+import { manualSignInRequired } from '../contracts/workspace/submission-preference.js';
+import { signInPreferences } from '../contracts/workspace/sign-in-permissions.js';
+import { fromJSON, get, int, integer, JobsError, object, set, string, text } from '../contracts/workspace/values.js';
+import { isScheduledRun } from './track-preparation.js';
+import { recoverySteps, signInDecision } from './sign-in-decision.js';
+export function applicationSignInStatus(repository, id, expected, observation, park) {
+    const jobId = safeId(id);
+    return repository.claimTransaction(async (tx) => {
+        const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), jobId), 'job');
+        if (get(job, 'deletedAt') !== null || int(get(job, 'revision')) !== expected) {
+            throw new JobsError('sign-in job revision conflict');
+        }
+        requireJobUnclaimed(tx.coordinator, jobId);
+        const metadata = object(get(tx.profile, 'metadata'), 'profile metadata');
+        const profile = get(tx.profile, 'profile');
+        const provenance = get(metadata, 'factProvenance');
+        const manual = manualSignInRequired(profile, provenance);
+        const grants = signInPreferences(profile, provenance);
+        const revision = int(get(metadata, 'revision')) ?? 1n;
+        const run = activeApplicationRun(tx.jobs);
+        const now = new Date();
+        const authority = applicationAuthorityProjection(tx.authority, now.toISOString());
+        const delivery = await tx.readLiveSubmissions?.([jobId]);
+        const eligible = run !== null && currentRunJobIds(run).includes(jobId)
+            && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
+            && ['saved', 'ready'].includes(string(get(job, 'status')) ?? '')
+            && string(get(authority, 'mode')) === 'guided' && delivery?.get(jobId) === null
+            && !tx.history.some(event => string(get(event, 'applicationId')) === jobId && ['event', 'status'].some(key => ['completed', 'submitted', 'confirmed_submitted', 'applied'].includes(string(get(event, key)) ?? '')));
+        if (park !== undefined) {
+            if (!eligible || !Object.hasOwn(recoverySteps, park))
+                throw new JobsError('cannot park this sign-in');
+            const prior = get(job, 'notes');
+            if (prior !== null && string(prior) === null)
+                throw new JobsError('preserve existing notes before parking');
+            const message = 'Sign-in paused. ' + recoverySteps[park];
+            const notes = string(prior) ?? '';
+            if (!notes.endsWith(message))
+                set(job, 'notes', text(notes ? notes + '\n' + message : message));
+            set(job, 'status', text('needs_info'));
+            set(job, 'revision', integer(expected + 1n));
+            set(job, 'updatedAt', text(now.toISOString()));
+            set(object(get(tx.jobs, 'metadata'), 'jobs metadata'), 'updatedAt', get(job, 'updatedAt'));
+            validateJob(jobId, job);
+            await tx.saveJobs(tx.jobs);
+            return set(object(fromJSON({ id: jobId, status: 'needs_info', reason: park, claim: null }), 'parked job'), 'revision', get(job, 'revision'));
+        }
+        if (observation !== undefined) {
+            if (!eligible)
+                throw new JobsError('job is not eligible for Guided authentication');
+            return fromJSON(signInDecision(observation, job, grants, revision, manual, now.getTime()));
+        }
+        const enabled = eligible && !manual && grants.approvedGoogleAccounts.length > 0;
+        return set(object(fromJSON({
+            eligible, requireManualSignIn: manual,
+            allowExistingGoogleSignIn: enabled && grants.allowGoogleSignIn && grants.shareGoogleProfile,
+            allowSignup: enabled && grants.createJobAccounts,
+            allowGmailCodes: enabled && grants.allowGmailCodes,
+        }), 'sign-in status'), 'profileRevision', integer(revision));
+    });
+}

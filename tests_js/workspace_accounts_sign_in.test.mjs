@@ -44,3 +44,17 @@ test('account mutations are revisioned and public removal is allowlisted',async(
   assert.match(http,/\/api\\\/employer-accounts\\\/\(\[\^\/\]\+\)\\\/delete\$/);
   assert.match(routes,/"POST",\s*"\/api\/employer-accounts\/\{id\}\/delete"/);
 });
+
+test('Guided sign-in uses the native job guard, matching session and exact posting before selection',async()=>{
+  const route='account-readiness.md#guided-google-sign-in';
+  for (const path of ['job-apply/SKILL.md','account-setup/SKILL.md','application-setup/SKILL.md',
+    'job-apply/references/browser.md','job-apply/references/application.md']) {
+    assert.ok((await read('skills/'+path)).includes(route),path);
+  }
+  const guide=await read('skills/job-apply/references/account-readiness.md');
+  assert.match(guide,/application-sign-in-status --id <job-id> --expected-revision <current-job-revision>/);
+  assert.match(guide,/requireManualSignIn: false.*allowExistingGoogleSignIn: true/);
+  assert.match(guide,/no unique match.*stop for the owner/);
+  assert.match(guide,/exact employer and posting.*before ordinary selection/);
+  assert.match(guide,/Sign-in never authorizes filling or submission/);
+});

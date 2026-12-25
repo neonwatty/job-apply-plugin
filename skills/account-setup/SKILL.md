@@ -28,6 +28,6 @@ Never request, read, copy, print, transmit, or persist passwords, email values, 
 
 Use public redacted Store results only. Never read Store files directly or call authenticated Companion HTTP routes with hand-built session data. The Accounts & Sign-in workspace owns revision-safe clearing and removal controls and displays browser-session readiness separately; it does not establish or infer a live session. A revision conflict requires a fresh inspection and user review; never retry blindly.
 
-Persisted configuration, portable classification, and native execution readiness are separate facts. A saved account record is not evidence of an active browser session, a usable credential, or authority to operate a live ATS. Leave sign-in, account creation, email-code entry, CAPTCHA, MFA, legal consent, and recovery to the user.
+Persisted configuration, portable classification, and native execution readiness are separate facts. A saved account record is not evidence of an active browser session, a usable credential, or authority to operate a live ATS. Account Setup never signs in. For a selected application return to [Guided Google sign-in](../job-apply/references/account-readiness.md#guided-google-sign-in) to check the owner's separate preference. Account Setup cannot use these permissions. Only the Guided workflow may handle an authorized signup or job-site email code.
 
 When setup is complete or deferred, hand ordinary application work back to [job-apply](../job-apply/SKILL.md). This handoff does not grant browser-fill or final-action authority.

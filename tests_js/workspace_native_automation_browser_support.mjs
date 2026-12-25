@@ -99,7 +99,7 @@ export async function nativeAutomationBrowser(page, root) {
   await clickCompanionNav(page, 'Accounts & Sign-in');
   const accountsWorkspace=page.locator('.accounts-workspace');
   await accountsWorkspace.getByRole('heading',{name:'Accounts & Sign-in',exact:true}).waitFor();
-  await accountsWorkspace.getByText('Sign-in is yours to complete',{exact:true}).waitFor();
+  await accountsWorkspace.getByText('Browser sign-in',{exact:true}).waitFor();
   assert.equal(await accountsWorkspace.getByLabel('Workday credential strategy').count(),0);
   assert.equal(await accountsWorkspace.getByLabel(/Allow protected Workday preparation/).count(),0);
   assert.equal(await accountsWorkspace.getByRole('button',{name:'Save settings',exact:true}).count(),0);

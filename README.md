@@ -101,7 +101,7 @@ app. See the [workspace details](skills/job-workspace/references/workspace.md).
 | `job-apply:job-apply` | Prepare applications for Review and handle exact submission approval when enabled |
 | `job-apply:answer-memory` | Safely manage your local profile, reusable answers, application history, and resumable sessions |
 | `job-apply:application-setup` | Choose browser and review defaults, plus optional sources for factual screening answers |
-| `job-apply:account-setup` | Classify supported account flows and manage only redacted metadata; passwords, email values, verification codes, and live sign-in remain outside the skill |
+| `job-apply:account-setup` | Classify supported account flows and manage only redacted metadata; passwords, email values, verification codes, and live sign-in through Account Setup remain outside the skill |
 | `job-apply:job-search` | Research current jobs across LinkedIn, Hacker News, and Twitter/X using saved titles and demonstrated skills |
 | `job-apply:saved-jobs` | Read and filter canonical saved jobs without changing them |
 | `job-apply:job-title-discovery` | Research related job titles with visible job-board evidence and return reviewable suggestions without changing saved preferences |
@@ -431,7 +431,7 @@ mutation, and two-way sync are not supported.
 
 ## Safety Features
 
-- **Never handles credentials** - Pauses for login, passwords, identity checks and MFA
+- **Require manual sign-in** is on by default under Companion → Settings. Turn it off and choose approved accounts in Authentication for [Guided sign-in](skills/job-apply/references/account-readiness.md#guided-google-sign-in). Google sign-in, basic profile sharing, job-site signup and Gmail verification codes have separate controls. The agent needs a connected matching Gmail mailbox for a current job-site code. Passwords, MFA and additional permissions stay with you.
 - **Allow agent to complete CAPTCHAs** in Companion Settings is off by default. Enable it for visible challenges during authorized applications where the host permits assistance. Submission requires separate approval.
 - **Résumé uploads** preserve the original filename using a private copy of the selected managed file. The guard verifies its revision and content before upload. Older browser imports without the original name need a replacement file in Companion before use.
 - **Account handling stays explicit** - The plugin pauses for Workday sign-in and other account steps. Reviewed direct Greenhouse application URLs need no account.
@@ -445,7 +445,7 @@ mutation, and two-way sync are not supported.
 Before applying:
 
 1. In Codex, enable the Browser plugin and select its visible browser surface. In Claude Code, connect Claude in Chrome.
-2. Sign in to the job site yourself in the visible tab you want the agent to use.
+2. Use your signed-in browser or choose your sign-in preference in Settings.
 3. Keep your resume at a readable local path, then run `$job-apply:job-apply` in Codex or `/job-apply:job-apply` in Claude Code and provide a test or intended job URL.
 4. Confirm the agent can read the page before allowing it to fill any fields.
 
