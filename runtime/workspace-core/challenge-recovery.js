@@ -55,9 +55,15 @@ export function challengeDenial(tx, input, job, run, binding, session, isolated)
         return 'captcha';
     if (session && string(get(session, 'status')) === 'active') {
         const handoff = get(session, 'browserHandoff');
-        if (handoff !== null && string(get(object(handoff, 'browser handoff'), 'state')) === 'required'
-            && string(get(object(handoff, 'browser handoff'), 'reasonCode')) !== 'captcha-required')
-            return 'captcha';
+        const steps = (get(session, 'handoffChecklist') ?? []);
+        if (handoff !== null && string(get(object(handoff, 'browser handoff'), 'state')) === 'required') {
+            const reason = string(get(object(handoff, 'browser handoff'), 'reasonCode'));
+            // Older parking commands used a generic login reason for a refined
+            // CAPTCHA reminder. A real login blocker still stops the check below.
+            const legacy = manual && reason === 'login-required' && steps.some(item => string(item) === 'sign_in_captcha');
+            if (reason !== 'captcha-required' && !legacy)
+                return 'captcha';
+        }
         if (!isolated && !manual && !blockers.some(item => {
             const blocker = object(item, 'blocker');
             return string(get(blocker, 'code')) === 'captcha-required'
@@ -69,7 +75,6 @@ export function challengeDenial(tx, input, job, run, binding, session, isolated)
             return string(get(blocker, 'type')) !== 'information' && string(get(blocker, 'code')) !== 'captcha-required';
         }))
             return 'captcha';
-        const steps = (get(session, 'handoffChecklist') ?? []);
         if (steps.some(item => !challengeStep(item) && (string(item)?.startsWith('sign_in') || string(item) === 'verification'))
             || steps.filter(challengeStep).length > 1)
             return 'captcha';

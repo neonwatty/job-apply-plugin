@@ -6,7 +6,8 @@ import { safeId, validateJob } from '../contracts/workspace/jobs.js';
 import { strip } from '../contracts/workspace/job-url.js';
 import { copy, fromJSON, get, has, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
-import { applicationAuthorityProjection, consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { effectiveAuthority } from './application-authority.js';
 import { pendingChallenge, reselectedChallenge } from './challenge-recovery.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
@@ -341,7 +342,7 @@ export class ClaimsService {
     session(tx, job, incoming, now = this.now()) {
         const id = string(get(job, 'id'));
         const existing = tx.sessions.find(session => string(get(session, 'applicationId')) === id);
-        const authority = pendingChallenge(existing) ? applicationAuthorityProjection(tx.authority, now) : null;
+        const authority = pendingChallenge(existing) ? effectiveAuthority(tx, now) : null;
         const retainChallenge = authority !== null && string(get(authority, 'mode')) !== 'guided'
             && get(authority, 'jobIds').some(item => string(item) === id);
         return buildClaimSession(id, incoming, { now, attemptRevision: get(job, 'revision'), ats: get(job, 'ats'),

@@ -6,6 +6,7 @@ import { nativeFixture } from './exclusive_file_lock_support.mjs';
 import { plain, read, readyPacket, setup, snapshot } from './workspace_native_claims_support.mjs';
 import { fromJSON, text } from '../runtime/contracts/workspace/values.js';
 import { ApplicationAuthorityService } from '../runtime/workspace-core/application-authority.js';
+import { applicationSignInStatus } from '../runtime/workspace-core/application-sign-in.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { AttemptAuthority } from '../runtime/cli/attempt-authority.js';
 import { JobTracksService } from '../runtime/workspace-core/job-tracks.js';
@@ -150,6 +151,53 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     await state.claims.handoff('job', text(next.token), 'awaiting_review', fromJSON({
       status: 'review', handoffChecklist: [], readinessInput: readyPacket(6) }), 6n);
     assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
+  await t.test('a stale profile falls back to Guided for review as well as status', async () => {
+    const state = await configure(fixture, 'stale-guided', { campaign: true, enabled: false });
+    const first = await acquire(state);
+    await state.claims.handoff('job', text(first.token), 'needs_info', fromJSON(handoff()), 3n);
+    await state.profile.patch(fromJSON({ applicationPreferences: { preferredBrowser: 'chrome' } }), 1n, 'user');
+    assert.equal(plain(await state.authority.status()).status, 'stale');
+    await state.claims.select('job', 4n, true);
+    const next = await acquire(state, 5n);
+    assert.equal((await next.check(resume)).authorized, false);
+    await state.claims.handoff('job', text(next.token), 'awaiting_review', fromJSON({
+      status: 'review', handoffChecklist: [], readinessInput: readyPacket(6) }), 6n);
+    assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
+  await t.test('a full revised checklist releases the claim without restoring a completed upload', async () => {
+    const state = await configure(fixture, 'full');
+    const { token } = await acquire(state);
+    const questions = Array(31).fill('required_question');
+    await state.claims.progress('job', text(token), fromJSON({ handoffChecklist: ['resume_upload', ...questions] }));
+    const remaining = ['sign_in', ...questions];
+    const result = plain(await state.claims.handoff('job', text(token), 'needs_info',
+      fromJSON({ ...handoff('login-required'), handoffChecklist: remaining }), 3n));
+    assert.deepEqual(result.session.handoffChecklist, remaining);
+    assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
+  await t.test('a Guided CAPTCHA reminder on an existing question can be cleared after reselection', async () => {
+    const state = await configure(fixture, 'question-first');
+    const first = await acquire(state);
+    await state.claims.handoff('job', text(first.token), 'needs_info', fromJSON(pending), 3n);
+    await state.authority.revoke(1n);
+    const status = plain(await applicationSignInStatus(state.repository, 'job', 4n));
+    await applicationSignInStatus(state.repository, 'job', 4n, undefined, 'captcha', status.sessionRevision);
+    const saved = await read(state.root, 'sessions/job.json');
+    assert.equal(saved.browserHandoff.reasonCode, 'captcha-required');
+    assert.ok(saved.handoffChecklist.includes('sign_in_captcha'));
+    await state.claims.select('job', 4n, true);
+    const fresh = plain(await state.authority.set(fromJSON(grant), 2n));
+    const next = await acquire(state, 5n);
+    const decision = await next.check({ ...resume, challenge: { ...resume.challenge, authorityRevision: fresh.revision } });
+    assert.equal(decision.authorized, true);
+    const reviewed = await read(state.root, 'sessions/job.json');
+    assert.deepEqual(reviewed.handoffChecklist, pending.handoffChecklist);
+    assert.deepEqual(reviewed.pendingFields, saved.pendingFields);
+    await state.claims.handoff('job', text(next.token), 'needs_info', fromJSON({ status: 'active' }), 6n);
   });
 
   for (const reminder of ['captcha', 'sign_in_captcha']) {

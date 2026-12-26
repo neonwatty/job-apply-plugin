@@ -50,6 +50,15 @@ function authorityContextIsCurrent(record, jobs, profile) {
         && int(get(run, 'revision')) === int(get(record, 'runRevision'))
         && has(record, 'profileRevision') && int(get(record, 'profileRevision')) === profileRevision(profile);
 }
+export function effectiveAuthority(tx, now) {
+    const projection = applicationAuthorityProjection(tx.authority, now);
+    const record = activeApplicationAuthority(tx.authority);
+    if (record && string(get(projection, 'mode')) !== 'guided' && !authorityContextIsCurrent(record, tx.jobs, tx.profile)) {
+        set(projection, 'mode', text('guided'));
+        set(projection, 'status', text('stale'));
+    }
+    return projection;
+}
 export class ApplicationAuthorityService {
     repository;
     now;
@@ -60,14 +69,7 @@ export class ApplicationAuthorityService {
         this.normal = normal;
     }
     status() {
-        return this.repository.applicationAuthorityTransaction(async (tx) => {
-            const projection = applicationAuthorityProjection(tx.authority, this.now()), record = activeApplicationAuthority(tx.authority);
-            if (record !== null && string(get(projection, 'mode')) !== 'guided' && !authorityContextIsCurrent(record, tx.jobs, tx.profile)) {
-                set(projection, 'mode', text('guided'));
-                set(projection, 'status', text('stale'));
-            }
-            return projection;
-        });
+        return this.repository.applicationAuthorityTransaction(async (tx) => effectiveAuthority(tx, this.now()));
     }
     progress() {
         return this.repository.applicationAuthorityTransaction(async (tx) => {

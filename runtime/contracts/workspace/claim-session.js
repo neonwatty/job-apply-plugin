@@ -20,12 +20,17 @@ export function hasPendingChallenge(session) {
         list.some(item => member(item, ['captcha', 'sign_in_captcha'])));
 }
 function retainChecklist(existing, reported, newAttempt) {
+    const manual = (item) => string(item)?.startsWith('sign_in') || member(item, ['verification', 'captcha']);
+    // A gate-only update cannot describe the obscured form. When the host
+    // supplies a revised form inventory, use its exact counts instead.
+    if (reported.some(item => !manual(item)))
+        return reported;
     const result = [...reported];
     const unmatched = reported.map(string);
     for (const action of fallback(existing, 'handoffChecklist', [])) {
         // A reselected job can encounter a different gate after the owner
         // completed the previous one. Respect its updated list of manual steps.
-        if (newAttempt && (string(action)?.startsWith('sign_in') || member(action, ['verification', 'captcha'])))
+        if (newAttempt && manual(action))
             continue;
         const index = unmatched.indexOf(string(action));
         if (index < 0)
@@ -33,6 +38,10 @@ function retainChecklist(existing, reported, newAttempt) {
         else
             unmatched.splice(index, 1);
     }
+    // The typed browser handoff already identifies the current gate. Keep
+    // the entire prior list if adding that label would exceed the limit.
+    if (result.length > 32)
+        return fallback(existing, 'handoffChecklist', []);
     validateHandoffChecklist(result);
     return result;
 }

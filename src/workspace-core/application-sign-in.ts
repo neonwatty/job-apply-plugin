@@ -89,7 +89,8 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
           set(retained,'handoffChecklist',[...checklist,text(action)]);
           if (mustRequire) {
             const version = handoff ? int(get(handoff,'revision'))! : 0n;
-            const required = object(fromJSON({state:'required',reasonCode:'login-required'}),'sign-in handoff');
+            const reasonCode = park === 'captcha' ? 'captcha-required' : 'login-required';
+            const required = object(fromJSON({state:'required',reasonCode}),'sign-in handoff');
             set(retained,'browserHandoff',set(required,'revision',integer(version + 1n)));
           }
           set(retained,'updatedAt',text(now.toISOString()));
