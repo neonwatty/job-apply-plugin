@@ -126,6 +126,10 @@ test('current manual blockers explain signup and refine one generic verification
   assert.deepEqual(actions('account-creation-required', ['sign_in', 'resume_upload']),
     ['Create a job site account', 'Attach resume']);
   assert.deepEqual(actions('account-creation-required', []), ['Create a job site account']);
+  assert.deepEqual(actions('account-creation-required', ['sign_in_email']),
+    ['Complete email verification on the job site.']);
+  assert.deepEqual(actions('email-verification-required', ['resume_upload', 'sign_in_phone']),
+    ['Attach resume', 'Verify your phone on the job site.']);
   assert.deepEqual(actions('email-verification-required', ['verification']),
     ['Complete email verification on the job site.']);
   assert.deepEqual(actions('mfa-required', ['verification']), ['Complete multi-factor authentication']);

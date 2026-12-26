@@ -184,8 +184,21 @@ test('Guided permission requires explicit, current owner approval and one live f
   await answers.update('auth', fromJSON({ value: 'No' }), 4n, true);
   assert.equal(await check({ answerRevision: 5 }), false);
   assert.equal(await check(live, refs), true);
-  clock.now = '2026-09-10T13:00:00Z';
+  const observation = fromJSON({ question: sponsor.question, scope, state: 'missing' });
+  const beforeObservation = JSON.parse((await snapshot(root))['answers.json']).answers.sponsor;
+  const observed = plain(await answers.observe(observation));
+  assert.equal(observed.guidedUseAllowed, true);
+  assert.equal(observed.revision, 3);
+  const afterObservation = JSON.parse((await snapshot(root))['answers.json']).answers.sponsor;
+  assert.deepEqual(afterObservation.guidedUseGrant, { ...beforeObservation.guidedUseGrant, answerRevision: 3 });
+  assert.equal(afterObservation.value, beforeObservation.value);
   assert.equal(await check(live, refs), false);
+  const refreshed = { ...live, answerRevision: 3 };
+  assert.equal(await check(refreshed, refs), true);
+  clock.now = '2026-09-10T13:00:00Z';
+  assert.equal(await check(refreshed, refs), false);
+  await grant('sponsor', 3, 'revoke');
+  assert.equal(plain(await answers.observe(observation)).guidedUseAllowed, false);
 });
 
 test('reusable grants exclude unconfirmed, unscoped, nonbinary, consent and unrelated answers', async t => {

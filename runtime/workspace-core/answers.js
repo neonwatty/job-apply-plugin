@@ -327,6 +327,12 @@ export class AnswersService {
             set(updated, 'observationCount', integer((current ? int(fallback(current, 'observationCount', integer(0n))) : 0n) + 1n));
             set(updated, 'revision', integer(current ? answerRevision(current) + 1n : 1n));
             set(updated, 'updatedAt', now);
+            // A repeated observation changes only counters and timestamps. Preserve
+            // an exact, active owner decision without making stale field requests valid.
+            if (current && guidedUseAllowed(current)) {
+                const grant = copy(object(get(current, 'guidedUseGrant'), 'guided use grant'));
+                set(updated, 'guidedUseGrant', set(grant, 'answerRevision', get(updated, 'revision')));
+            }
             await this.save(document, updated, key, save);
             return answerProjection(updated, references, true);
         });

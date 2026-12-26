@@ -133,11 +133,9 @@ export function recordedFormActions(session: SessionSummary): string[] {
   const checklist = [...session.handoffChecklist];
   const manual = session.handoff === 'required' && manualActions.get(session.handoffReason ?? '');
   const specific = checklist.some(code => Object.hasOwn(signInActions, code));
-  const showManual = manual && !(specific && session.handoffReason === 'login-required')
-    && !(checklist.includes('sign_in_captcha') && session.handoffReason === 'captcha-required')
-    && !(checklist.includes('sign_in_signup') && session.handoffReason === 'account-creation-required')
-    && !(checklist.includes('sign_in_email') && session.handoffReason === 'email-verification-required')
-    && !(checklist.includes('sign_in_security') && session.handoffReason === 'mfa-required');
+  // A more recent sign-in check replaces the attempt's original gate.
+  // Other checklist items still represent independent outstanding work.
+  const showManual = manual && !specific;
   if (manual && showManual) {
     const generic = checklist.indexOf(manual.code);
     if (generic >= 0) checklist.splice(generic, 1);
