@@ -326,11 +326,17 @@ export async function nativeJobsBrowser(buildRoot) {
     await clickCompanionNav(page, 'Settings');
     const manual = page.getByRole('switch', { name: 'Require manual sign-in', exact: true });
     await manual.waitFor();
+    const readiness = page.getByRole('region', { name: 'Browser readiness' });
+    await readiness.getByText(/Companion can’t see the active profile or account/).waitFor();
+    assert.match(await readiness.innerText(), /Chrome profile you’ll use/);
     assert.equal(await manual.isChecked(), true);
     await manual.click();
     await page.getByText('Require manual sign-in is off.', { exact: true }).waitFor();
     assert.equal(await manual.isChecked(), false);
     const auth = page.getByRole('region', {name:'Authentication',exact:true});
+    assert.match(await auth.innerText(), /one approved Guided application at a time/);
+    assert.match(await auth.innerText(), /You handle new sign-ins in queues and scheduled runs/);
+    assert.match(await auth.innerText(), /Basic profile sharing needs separate permission/);
     const address = 'fixture@example.invalid';
     await auth.getByLabel('Google account email').fill(address);
     const draftProtected = () => page.evaluate(() =>
@@ -350,6 +356,9 @@ export async function nativeJobsBrowser(buildRoot) {
       await page.getByText(label+' is on.',{exact:true}).waitFor();
     }
     const captchaSwitch = page.getByRole('switch', { name: 'Allow agent to complete CAPTCHAs', exact: true });
+    const captchaScope = await page.locator('#application-captcha-description').innerText();
+    assert.match(captchaScope, /one approved application/);
+    assert.match(captchaScope, /You handle challenges in queues and scheduled runs/);
     assert.equal(await captchaSwitch.isChecked(), false);
     await captchaSwitch.click();
     await page.getByText('CAPTCHA assistance is on.', { exact: true }).waitFor();
@@ -365,8 +374,32 @@ export async function nativeJobsBrowser(buildRoot) {
     assert.equal(liveProfile.metadata.factProvenance['/applicationPreferences/allowCaptcha'].source, 'user');
     assert.equal(liveProfile.profile.applicationPreferences.submitAfterApproval, true);
     assert.equal(liveProfile.metadata.factProvenance['/applicationPreferences/submitAfterApproval'].source, 'user');
+    const preferred = page.getByLabel('Preferred Codex browser');
+    const fallback = page.getByLabel('If that browser is unavailable');
+    const saveSetup = page.getByRole('button', { name: 'Save setup', exact: true });
+    const original = await readiness.innerText();
+    await preferred.selectOption('chrome');
+    await fallback.selectOption('other_supported');
+    assert.equal(await readiness.innerText(), original, 'Unsaved choices do not change the reported default');
+    await saveSetup.click();
+    await readiness.getByText(/Codex prefers Chrome.*can use the Codex built-in browser/).waitFor();
+    assert.doesNotMatch(await readiness.innerText(), /@|signed in as/i);
+    const saved = JSON.parse(await readFile(join(root, 'profile.json'), 'utf8'));
+    assert.equal(saved.metadata.revision, liveProfile.metadata.revision + 1);
+    for (const [key, value] of Object.entries(liveProfile.profile.applicationPreferences)) {
+      if (['preferredBrowser', 'browserFallback'].includes(key)) continue;
+      assert.deepEqual(saved.profile.applicationPreferences[key], value);
+      const path = '/applicationPreferences/' + key;
+      assert.deepEqual(saved.metadata.factProvenance[path], liveProfile.metadata.factProvenance[path]);
+    }
+    await preferred.selectOption('codex_browser');
+    await fallback.selectOption('ask');
+    await saveSetup.click();
+    await readiness.getByText(/Codex prefers the Codex built-in browser.*asks before switching/).waitFor();
     await page.reload();
     await clickCompanionNav(page, 'Settings');
+    await readiness.getByText(/Codex prefers the Codex built-in browser.*asks before switching/).waitFor();
+    assert.match(await readiness.innerText(), /Companion can’t see the active profile or account/);
     await submissionSwitch.waitFor();
     await remove.waitFor();
     for (const label of flags) assert.equal(await auth.getByRole('switch',{name:label}).isChecked(),true);

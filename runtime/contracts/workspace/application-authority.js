@@ -34,7 +34,14 @@ function positive(value, label, zero = false) {
 }
 function validateApplicationAuthorityBinding(value) {
     const binding = object(value, 'application authority job binding');
-    exact(binding, ['jobId', 'destinationOrigin', 'resumeId', 'resumeRevision', 'contentRevision', 'factRevision'], 'application authority job binding contains unsupported fields');
+    const fields = ['jobId', 'destinationOrigin', 'resumeId', 'resumeRevision', 'contentRevision', 'factRevision'];
+    // Older v1 grants still support ordinary filling, but have no exact posting proof.
+    if (has(binding, 'postingFingerprint')) {
+        fields.push('postingFingerprint');
+        if (!/^sha256:[0-9a-f]{64}$/u.test(string(get(binding, 'postingFingerprint')) ?? ''))
+            throw new JobsError('application authority posting fingerprint is invalid');
+    }
+    exact(binding, fields, 'application authority job binding contains unsupported fields');
     safeId(string(get(binding, 'jobId')));
     safeId(string(get(binding, 'resumeId')));
     if (applicationOrigin(get(binding, 'destinationOrigin')) !== string(get(binding, 'destinationOrigin'))) {

@@ -122,6 +122,13 @@ export async function verifyManualQueue(buildRoot) {
     ownerView.setDefaultTimeout(12000);
     launcher = await launch(buildRoot, guided.root, fixture, ownerView);
     await ownerView.getByText('Complete the CAPTCHA on the job site.', { exact: true }).waitFor();
+    await ownerView.getByText(/Keep any draft and attachments in the original tab/).waitFor();
+    await cli(fixture, guided.root, 'application-sign-in-park',
+      ['--id', 'job', '--expected-revision', '2', '--reason', 'identity']);
+    await ownerView.getByRole('button', { name: 'Refresh attention' }).click();
+    await ownerView.getByText(/If the account is wrong or unclear/).waitFor();
+    assert.match(await ownerView.locator('#focus-decision').innerText(), /sign in to the intended account there/);
+    assert.doesNotMatch(await ownerView.locator('#focus-decision').innerText(), /CAPTCHA|@/);
     await launcher.stop();
     await ownerView.close();
     const portal = await browser.newContext();
@@ -153,6 +160,7 @@ export async function verifyManualQueue(buildRoot) {
         launcher = await launch(buildRoot, root, fixture, companion);
         assert.notEqual(launcher.child.pid, prior);
         await companion.getByText('Complete CAPTCHA · Answer required question', { exact: true }).waitFor();
+        await companion.getByText(/Ask the agent to recheck the browser profile, account, posting and draft/).waitFor();
         assert.equal((await progress()).counts.needsAttention, 1);
       }
     }

@@ -33,6 +33,18 @@ function displayAttention(item: AttentionItem) {
 
 const jobLabels = (raw: string) => workspaceState(object.parseJson(raw));
 
+function BrowserRecovery({ item }: { item: ReturnType<typeof displayAttention> }) {
+  const steps = item.parkedStep ? [item.parkedStep] : item.checklist;
+  const includes = (...codes: string[]) => codes.some(code => steps.includes(handoffActionLabels[code]!));
+  const account = includes('sign_in_identity', 'sign_in_login', 'sign_in');
+  if (!account && !includes('sign_in_captcha', 'captcha', 'sign_in_browser', 'sign_in_profile', 'sign_in_draft')) return null;
+  return <p className="focus-guidance">
+    Keep any draft and attachments in the original tab.
+    {account && ' If the account is wrong or unclear, check the browser profile and sign in to the intended account there.'}
+    {' '}Ask the agent to recheck the browser profile, account, posting and draft before resuming this job.
+  </p>;
+}
+
 export function NeedsAttention({client,openJob,selectedId,select,back,refreshKey=0}:{
   client:Client;openJob:(job:{id:string;revision:bigint},opener:string)=>void;
   selectedId?:string;select:(id:string)=>void;back:()=>void;refreshKey?:number;
@@ -122,6 +134,7 @@ export function NeedsAttention({client,openJob,selectedId,select,back,refreshKey
                 : selected.parkedStep ? selected.parkedStep
                 : confirmBrowserStep ? 'A browser action was recorded. Check your application tab or ask Job Apply to confirm the current step.'
                 : attentionGuidance[selected.reasonCode]}</p>
+              {selected.status === 'needs_info' && <BrowserRecovery item={selected}/>}
               <button className="primary" type="button" data-workspace-focus={`attention-action:${selected.jobId}`}
                 onClick={()=>openJob({id:selected.jobId, revision:selected.revision},`attention-action:${selected.jobId}`)}
                 disabled={loading || Boolean(error)}>{upload ? 'See upload steps'

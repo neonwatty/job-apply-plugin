@@ -1,5 +1,6 @@
-import { get, int, string, object, keys, JobsError } from '../contracts/workspace/values.js';
+import { get, has, int, string, object, keys, JobsError } from '../contracts/workspace/values.js';
 import { recoverySteps } from '../contracts/workspace/sign-in-actions.js';
+import { browserFields, browserReadiness, visibleAccount, visibleAddresses } from './browser-readiness.js';
 function stop(reason) {
     return { action: 'park', reason, next: recoverySteps[reason] };
 }
@@ -20,11 +21,28 @@ const boards = [
     ['https://builtin.com', 'https://accounts.builtin.com'],
     ['https://wellfound.com', 'https://www.wellfound.com'],
 ];
-const fields = new Set(['stage', 'site', 'returnVerified', 'risk', 'accounts', 'account', 'intendedAccount', 'profileRevision',
+function googleIdentityVerified(event, approved, account) {
+    const stage = string(get(event, 'stage'));
+    const verified = get(event, 'signedInVerified') === true;
+    if (has(event, 'signedInVerified') && !verified)
+        return false;
+    if (!has(event, 'accounts'))
+        return stage === 'return' || (stage !== 'choose' && verified);
+    const rows = get(event, 'accounts');
+    if (!Array.isArray(rows))
+        return false;
+    const addresses = rows.map(value => string(value) ?? '');
+    if (!visibleAddresses(addresses))
+        return false;
+    const matches = addresses.map(value => value.toLowerCase()).filter(value => approved.includes(value));
+    return matches.length === 1 && matches[0] === account;
+}
+const fields = new Set([...browserFields, 'signedInVerified',
+    'stage', 'site', 'returnVerified', 'risk', 'accounts', 'account', 'intendedAccount', 'profileRevision',
     'signup', 'provider', 'scope', 'agentTabs', 'opensTab', 'attempts', 'mailbox', 'issuer', 'recipient', 'issuedAt',
     'senderDomain', 'receivedAt', 'expiresAt', 'matches', 'purpose', 'unused', 'gateGone', 'postingVerified', 'postingUrl']);
 // The host attests visible facts. It never passes a credential, message or code.
-export function signInDecision(input, job, grants, revision, manual, now) {
+export function signInDecision(input, job, grants, revision, manual, now, profile) {
     const event = object(input, 'sign-in observation');
     if (keys(event).some(key => !fields.has(key)))
         throw new JobsError('unsupported sign-in observation field');
@@ -32,59 +50,67 @@ export function signInDecision(input, job, grants, revision, manual, now) {
     const number = (key) => int(get(event, key));
     const stage = read('stage');
     const risk = read('risk');
-    if (risk && Object.hasOwn(recoverySteps, risk))
-        return stop(risk);
-    if (risk !== 'none')
-        return stop('interrupted');
     const original = origin(string(get(job, 'url')));
-    const site = read('site');
-    if (!original || !site || origin(site) !== site || get(event, 'returnVerified') !== true
-        || !(site === original || boards.some(group => group.includes(original) && group.includes(site)))) {
-        return stop('destination');
+    const site = read('site') ?? '';
+    const google = ['google', 'choose', 'consent'].includes(stage ?? '');
+    const returning = stage === 'return';
+    const emailReturn = returning && !has(event, 'provider') && !has(event, 'scope') && has(event, 'mailbox');
+    let blocker = null;
+    if (risk !== 'none')
+        blocker = risk && Object.hasOwn(recoverySteps, risk) ? risk : 'interrupted';
+    else if (number('profileRevision') !== revision)
+        blocker = 'permission';
+    else if (!original || origin(site) !== site || get(event, 'returnVerified') !== true
+        || !(site === original || boards.some(group => group.includes(original) && group.includes(site)))
+        || ((returning || stage === 'readiness') && site !== original)
+        || get(event, 'postingVerified') !== true || read('postingUrl') !== string(get(job, 'url'))) {
+        blocker = 'destination';
     }
-    if (number('profileRevision') !== revision)
-        return stop('permission');
+    const result = browserReadiness(event, profile, stage !== 'readiness', blocker);
+    if (stage === 'readiness' || result.action === 'park')
+        return result;
     const approved = grants.approvedGoogleAccounts.map(value => value.toLowerCase());
-    const account = read('account')?.toLowerCase();
-    if (!account || read('intendedAccount')?.toLowerCase() !== account || !approved.includes(account))
+    const account = visibleAccount(event);
+    if (!account || !approved.includes(account) || has(event, 'session'))
         return stop('identity');
-    if (stage === 'return') {
-        return get(event, 'gateGone') === true && get(event, 'postingVerified') === true
-            && read('postingUrl') === string(get(job, 'url')) && site === original
-            ? { action: 'resume' } : stop('destination');
-    }
-    const tabs = number('agentTabs');
-    const opens = get(event, 'opensTab');
-    if (tabs === null || tabs < 0n || typeof opens !== 'boolean' || tabs + BigInt(opens) > 5n)
-        return stop('tabs');
-    if (number('attempts') !== 0n)
-        return stop('interrupted');
     const signup = get(event, 'signup');
     if (manual || typeof signup !== 'boolean' || (signup && !grants.createJobAccounts))
         return stop('permission');
-    if (['google', 'choose', 'consent'].includes(stage ?? '')) {
+    if (returning && get(event, 'gateGone') !== true)
+        return stop('destination');
+    if (google || (returning && !emailReturn)) {
         if (!grants.allowGoogleSignIn || !grants.shareGoogleProfile)
             return stop('permission');
         if (read('provider') !== 'https://accounts.google.com' || read('scope') !== 'basic')
             return stop('consent');
-        if (stage === 'choose') {
-            const rows = get(event, 'accounts');
-            if (!Array.isArray(rows) || rows.some(value => !string(value)))
-                return stop('identity');
-            const matches = rows.map(value => string(value).toLowerCase()).filter(value => approved.includes(value));
-            if (matches.length !== 1 || matches[0] !== account)
-                return stop('identity');
-        }
-        return { action: stage };
+        if (!googleIdentityVerified(event, approved, account))
+            return stop('identity');
+        if (returning)
+            return { action: 'resume' };
     }
-    if (!['request-code', 'lookup', 'read', 'enter'].includes(stage ?? ''))
-        return stop('interrupted');
+    if (!returning) {
+        const tabs = number('agentTabs');
+        const opens = get(event, 'opensTab');
+        if (tabs === null || tabs < 0n || typeof opens !== 'boolean' || tabs + BigInt(opens) > 5n)
+            return stop('tabs');
+        if (number('attempts') !== 0n)
+            return stop('interrupted');
+        if (google)
+            return { action: stage };
+        if (!['request-code', 'lookup', 'read', 'enter'].includes(stage ?? ''))
+            return stop('interrupted');
+    }
     if (!grants.allowGmailCodes)
         return stop('permission');
+    const issuer = read('issuer');
+    const knownIssuer = issuer === site || (emailReturn && issuer !== null
+        && boards.some(group => group.includes(site) && group.includes(issuer)));
     if (read('mailbox')?.toLowerCase() !== account || read('recipient')?.toLowerCase() !== account
-        || read('purpose') !== 'job-site' || read('issuer') !== site
+        || read('purpose') !== 'job-site' || !knownIssuer
         || /(^|\.)(google\.com|gmail\.com|googlemail\.com)$/.test(new URL(site).hostname))
         return stop('email');
+    if (emailReturn)
+        return { action: 'resume' };
     if (stage === 'request-code')
         return { action: stage };
     const issued = number('issuedAt');

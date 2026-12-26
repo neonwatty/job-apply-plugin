@@ -1,4 +1,5 @@
-import { liveCaptchaEnabled } from '../contracts/workspace/submission-preference.js';
+import type { ClaimRepository, ClaimTransaction } from './claims.js';
+import { challengeDenial, pendingChallenge, postingFingerprint, recordChallenge } from './challenge-recovery.js';
 import { randomUUID } from 'node:crypto';
 import { activeApplicationRun, currentRunJobIds } from '../contracts/workspace/application-runs.js';
 import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationAuthorityModes,
@@ -25,7 +26,7 @@ export interface ApplicationAuthorityTransaction {
   facts: Document; requests: Document; answers: Document; files: NativeResumeFiles;
   saveAuthority(document: Document): Promise<void>;
 }
-export interface ApplicationAuthorityRepository {
+export interface ApplicationAuthorityRepository extends ClaimRepository {
   applicationAuthorityTransaction<T>(operation: (transaction: ApplicationAuthorityTransaction) => Promise<T>): Promise<T>;
 }
 
@@ -62,19 +63,23 @@ function authorityContextIsCurrent(record: Document, jobs: Document, profile: Do
     && has(record, 'profileRevision') && int(get(record, 'profileRevision')) === profileRevision(profile);
 }
 
+export function effectiveAuthority(tx: Pick<ApplicationAuthorityTransaction, 'authority' | 'jobs' | 'profile'>, now: string) {
+  const projection = applicationAuthorityProjection(tx.authority, now);
+  const record = activeApplicationAuthority(tx.authority);
+  if (record && string(get(projection, 'mode')) !== 'guided' && !authorityContextIsCurrent(record, tx.jobs, tx.profile)) {
+    set(projection, 'mode', text('guided'));
+    set(projection, 'status', text('stale'));
+  }
+  return projection;
+}
+
 export class ApplicationAuthorityService {
   constructor(private readonly repository: ApplicationAuthorityRepository,
     private readonly now = () => new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z'),
     private readonly normal?: { fixture: NormalHandoffFixture; ledger: SubmissionLedger }) {}
 
   status(): Promise<Document> {
-    return this.repository.applicationAuthorityTransaction(async tx => {
-      const projection = applicationAuthorityProjection(tx.authority, this.now()), record = activeApplicationAuthority(tx.authority);
-      if (record !== null && string(get(projection, 'mode')) !== 'guided' && !authorityContextIsCurrent(record, tx.jobs, tx.profile)) {
-        set(projection, 'mode', text('guided')); set(projection, 'status', text('stale'));
-      }
-      return projection;
-    });
+    return this.repository.applicationAuthorityTransaction(async tx => effectiveAuthority(tx, this.now()));
   }
 
   progress(): Promise<Document> {
@@ -143,6 +148,7 @@ export class ApplicationAuthorityService {
         }
         const binding = doc({ jobId: id, destinationOrigin: applicationOrigin(get(job, 'normalizedUrl')), resumeId,
           resumeRevision: null, contentRevision: string(get(selection, 'contentRevision')), factRevision: null });
+        set(binding, 'postingFingerprint', text(postingFingerprint(job)));
         set(binding, 'resumeRevision', get(resume, 'revision')); set(binding, 'factRevision', get(selection, 'factRevision'));
         bindings.push(binding);
       }
@@ -234,7 +240,8 @@ export class ApplicationAuthorityService {
 
   evaluate(value: Value, trackRunId?: string): Promise<Document> {
     const input = object(value, 'application authority evaluation');
-    exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts'],
+    exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts',
+      ...(has(input, 'challenge') ? ['challenge'] : [])],
       'application authority evaluation');
     const flags = object(get(input, 'interrupts'), 'application authority interrupts');
     const interrupt = applicationAuthorityInterrupt(flags);
@@ -248,10 +255,12 @@ export class ApplicationAuthorityService {
       && !(trackRunId && operation === coverLetterPasteOperation))) throw new JobsError('application authority operations are invalid');
     const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
     const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
-    return this.repository.applicationAuthorityTransaction(async tx => {
-      // A single-application preference never authorizes a queue challenge.
-      if (isolated && (trackRunId || this.normal || !liveCaptchaEnabled(tx.profile) || answerRefs.length || sensitiveRefs.length
-        || string(get(applicationAuthorityProjection(tx.authority, this.now()), 'mode')) !== 'autofill_to_review')) {
+    return this.repository.claimTransaction(async tx => {
+      const session = tx.sessions.find(item => string(get(item, 'applicationId')) === id);
+      const checkChallenge = isolated || has(input, 'challenge') || pendingChallenge(session);
+      if (checkChallenge && (trackRunId !== undefined || this.normal
+        || ((isolated || !operations.length) && (answerRefs.length || sensitiveRefs.length))
+        || (isolated && string(get(applicationAuthorityProjection(tx.authority, this.now()), 'mode')) !== 'autofill_to_review'))) {
         return doc({ authorized:false, mode:'guided', reasonCode:'captcha', interrupt:true });
       }
       if (trackRunId) {
@@ -301,6 +310,10 @@ export class ApplicationAuthorityService {
       try { requireClaim(tx.coordinator, tx.jobs, id, token, now); }
       catch { return doc({ authorized:false, mode:'guided', reasonCode:'claim_missing_or_expired', interrupt:true }); }
       const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), id), 'job');
+      if (checkChallenge) {
+        const reasonCode = challengeDenial(tx, input, job, run, binding, session, isolated);
+        if (reasonCode) return doc({ authorized:false, mode:'guided', reasonCode, interrupt:true });
+      }
       const ready = await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs);
       const resume = object(get(object(get(tx.resumes, 'resumes'), 'resumes'), string(get(binding, 'resumeId'))!), 'resume');
       if (get(ready, 'ready') !== true || int(get(resume, 'revision')) !== int(get(binding, 'resumeRevision'))
@@ -320,13 +333,14 @@ export class ApplicationAuthorityService {
           return doc({ authorized:false, mode:'guided', reasonCode:'sensitive_current_use_not_approved', interrupt:true });
         }
       }
+      if (checkChallenge) await recordChallenge(tx, job, session, isolated, now);
       const result = doc({ authorized:true, mode:string(get(record, 'mode')), reasonCode:'authorized_to_review_boundary',
         interrupt:false, authorizationId:string(get(record, 'authorizationId')), revision:null, operations:operations });
       set(result, 'revision', get(object(get(authority, 'metadata'), 'authority metadata'), 'revision')); return result;
     });
   }
 
-  private async evaluateNormalTrack(tx: ApplicationAuthorityTransaction, id: string, token: Value, destination: Value,
+  private async evaluateNormalTrack(tx: ClaimTransaction, id: string, token: Value, destination: Value,
     operations: string[], answerRefs: string[], sensitiveRefs: string[]) {
     const normal = this.normal!;
     const posting = normal.fixture.origin + '/jobs/' + id;

@@ -27,11 +27,14 @@ export function applicationSignInStatus(repository, id, expected, observation, p
         const now = new Date();
         const authority = applicationAuthorityProjection(tx.authority, now.toISOString());
         const delivery = await tx.readLiveSubmissions?.([jobId]);
-        const eligible = run !== null && currentRunJobIds(run).includes(jobId)
-            && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
+        const ids = run ? currentRunJobIds(run) : [];
+        const inspectable = ids.includes(jobId)
             && ['saved', 'ready', 'needs_info'].includes(string(get(job, 'status')) ?? '')
-            && string(get(authority, 'mode')) === 'guided' && delivery?.get(jobId) === null
+            && delivery?.get(jobId) === null
             && !tx.history.some(event => string(get(event, 'applicationId')) === jobId && ['event', 'status'].some(key => ['completed', 'submitted', 'confirmed_submitted', 'applied'].includes(string(get(event, key)) ?? '')));
+        const canPark = inspectable && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
+            && string(get(authority, 'mode')) === 'guided';
+        const eligible = canPark && ids.length === 1;
         // Partial answer resolution advances the job revision but preserves the attempt.
         const needsInfo = string(get(job, 'status')) === 'needs_info';
         const retained = tx.sessions.find(session => {
@@ -43,7 +46,7 @@ export function applicationSignInStatus(repository, id, expected, observation, p
                     || (Array.isArray(checklist) && checklist.some(item => Object.hasOwn(signInActions, string(item) ?? ''))));
         });
         if (park !== undefined) {
-            if (!eligible || !Object.hasOwn(recoverySteps, park))
+            if (!canPark || !Object.hasOwn(recoverySteps, park))
                 throw new JobsError('cannot park this sign-in');
             // Updating the row would detach the current handoff from its attempt revision.
             if (expectedSession !== (retained ? String(sessionRevision(retained)) : undefined)) {
@@ -84,7 +87,8 @@ export function applicationSignInStatus(repository, id, expected, observation, p
                     set(retained, 'handoffChecklist', [...checklist, text(action)]);
                     if (mustRequire) {
                         const version = handoff ? int(get(handoff, 'revision')) : 0n;
-                        const required = object(fromJSON({ state: 'required', reasonCode: 'login-required' }), 'sign-in handoff');
+                        const reasonCode = park === 'captcha' ? 'captcha-required' : 'login-required';
+                        const required = object(fromJSON({ state: 'required', reasonCode }), 'sign-in handoff');
                         set(retained, 'browserHandoff', set(required, 'revision', integer(version + 1n)));
                     }
                     set(retained, 'updatedAt', text(now.toISOString()));
@@ -110,9 +114,12 @@ export function applicationSignInStatus(repository, id, expected, observation, p
             return set(object(fromJSON({ id: jobId, status: 'needs_info', reason: park, claim: null }), 'parked job'), 'revision', get(job, 'revision'));
         }
         if (observation !== undefined) {
-            if (!eligible)
+            if (!inspectable)
                 throw new JobsError('job is not eligible for Guided authentication');
-            return fromJSON(signInDecision(observation, job, grants, revision, manual, now.getTime()));
+            if (!eligible && string(get(object(observation, 'sign-in observation'), 'stage')) !== 'readiness') {
+                return fromJSON({ action: 'park', reason: 'permission', next: recoverySteps.permission });
+            }
+            return fromJSON(signInDecision(observation, job, grants, revision, manual, now.getTime(), profile));
         }
         const enabled = eligible && !manual && grants.approvedGoogleAccounts.length > 0;
         return set(object(fromJSON({

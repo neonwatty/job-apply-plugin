@@ -206,12 +206,14 @@ test('only an owner-enabled standalone CAPTCHA can interrupt and resume a scoped
       ...initial.profile.applicationPreferences, allowCaptcha:true,
     } });
     await assert.rejects(profile.patch(patch, 1n, 'user'), /revision conflict/);
+    await new ApplicationRunsService(state.repository, () => state.clock.now)
+      .update('run-fixture', 1n, fromJSON({ jobIds: ['job'] }));
     await state.claims.select('job', 1n, true);
     await service.set(fromJSON(authorityInput()), 0n);
     const { token } = plain(await state.claims.acquire('job', text('Challenge worker'), 2n));
-    const challenge = { operations:['solve_captcha'], interrupts:interrupts({ captcha:true }) };
+    const challenge = { operations:['solve_captcha'], interrupts:interrupts({ captcha:true }),
+      destinationUrl:'https://example.invalid/job', challenge:{state:'present', draftIntact:true, authorityRevision:1} };
     const check = async changes => plain(await service.evaluate(fromJSON(evaluation(token, { ...challenge, ...changes }))));
-    assert.equal((await check()).authorized, source === 'user');
     for (const flag of Object.keys(interrupts()).filter(key => key !== 'captcha')) {
       assert.equal((await check({ interrupts:interrupts({ captcha:true, [flag]:true }) })).authorized, false);
     }
@@ -223,6 +225,7 @@ test('only an owner-enabled standalone CAPTCHA can interrupt and resume a scoped
       assert.equal((await check(change)).authorized, false);
     }
     await assert.rejects(check({ interrupts:interrupts() }), /operations are invalid/);
+    assert.equal((await check()).authorized, source === 'user');
     await profile.patch(fromJSON({ applicationPreferences:{ allowCaptcha:false } }), BigInt(saved.revision), 'user');
     assert.equal((await check()).authorized, false);
   }
@@ -250,10 +253,11 @@ test('editing a browser preference does not promote a parent stamp into CAPTCHA 
   assert.equal(enabled.profile.applicationPreferences.preferredBrowser, 'chrome');
 });
 
-test('manual sign-in is the default and only an exact owner opt-out enables a queued Guided job', async t => {
+test('manual sign-in is the default and only an exact owner opt-out enables an individual Guided job', async t => {
   const fixture = await nativeFixture();
   t.after(() => fixture.cleanup());
   const { repository, root, claims } = await setup(fixture, 'session-choice');
+  await new ApplicationRunsService(repository).update('run-fixture',1n,fromJSON({jobIds:['job']}));
   const profile = new ProfileService(repository);
   const inspect = (id = 'job', rev = 1) => cli(fixture, root, 'application-sign-in-status',
     ['--id', id, '--expected-revision', String(rev)]);
@@ -330,6 +334,7 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
   const fixture = await nativeFixture();
   t.after(() => fixture.cleanup());
   const { root,repository,claims } = await setup(fixture,'scoped-sign-in');
+  await new ApplicationRunsService(repository).update('run-fixture',1n,fromJSON({jobIds:['job']}));
   const profile = new ProfileService(repository);
   const account = 'fixture@example.invalid';
   const site = 'https://example.invalid';
@@ -349,7 +354,8 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
   await assert.rejects(patch({approvedGoogleAccounts:[account,account.toUpperCase()]},accepted),/invalid authentication/);
   await assert.rejects(patch({allowGmailCodes:false},imported),/revision conflict/);
   const before = await snapshot(root);
-  const event = {stage:'choose',account,intendedAccount:account,accounts:['another@example.invalid',account],site,returnVerified:true,
+  const event = {host:'codex',browser:'chrome',browserProfile:'matched',draftVerified:true,postingUrl:site+'/job',postingVerified:true,
+    stage:'choose',account,intendedAccount:account,accounts:['another@example.invalid',account],site,returnVerified:true,
     risk:'none',signup:true,scope:'basic',provider:'https://accounts.google.com',agentTabs:4,opensTab:true,
     profileRevision:accepted.revision,attempts:0};
   const check = changes => cli(fixture,root,'application-sign-in-check',args,{...event,...changes});
@@ -382,6 +388,7 @@ test('Guided sign-in checks current grants at every boundary and parks only the 
     {...event,profileRevision:restored.revision,signup:false}),{action:'choose'});
   assert.equal((await read(root,'jobs.json')).jobs.job.status,'needs_info');
   assert.equal(jobs.other.revision,1);
+  await new ApplicationRunsService(repository).update('run-fixture',2n,fromJSON({jobIds:['job','other']}));
   assert.equal(plain(await claims.select('other',1n,true)).job.status,'ready');
   assert.doesNotMatch(JSON.stringify(await snapshot(root)),/SYNTHETIC-SECRET|another@example/);
 });
@@ -394,6 +401,7 @@ test('isolated browser and mailbox exercise the authentication decisions without
   const fixture = await nativeFixture();
   t.after(()=>fixture.cleanup());
   const {repository,root} = await setup(fixture,'auth-mail');
+  await new ApplicationRunsService(repository).update('run-fixture',1n,fromJSON({jobIds:['job']}));
   const {applicationSignInStatus} = await import('../runtime/workspace-core/application-sign-in.js');
   const profile = new ProfileService(repository);
   const account = 'fixture@example.invalid', site = 'https://example.invalid';
@@ -402,7 +410,8 @@ test('isolated browser and mailbox exercise the authentication decisions without
   const grants = await setupGrants({approvedGoogleAccounts:[account],allowGmailCodes:true,allowGoogleSignIn:true,
     shareGoogleProfile:true,createJobAccounts:true,requireManualSignIn:false});
   const current = Date.now();
-  const observation = {stage:'request-code',profileRevision:grants.revision,site,returnVerified:true,risk:'none',
+  const observation = {host:'codex',browser:'chrome',browserProfile:'matched',draftVerified:true,postingUrl:site+'/job',postingVerified:true,
+    stage:'request-code',profileRevision:grants.revision,site,returnVerified:true,risk:'none',
     account,intendedAccount:account,signup:true,agentTabs:1,opensTab:false,attempts:0,mailbox:account,recipient:account,issuer:site,
     purpose:'job-site',senderDomain:'notify.example.invalid',issuedAt:current-500,expiresAt:current+60000};
   const actions = [];

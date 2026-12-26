@@ -28,6 +28,7 @@ export default defineConfig([
     files: [
       'apps/companion/design-preview/*.mjs', 'qa/unified_task_spine_*.mjs',
       'tests_js/*browser*.mjs', 'tests_js/*_phase*.mjs', 'tests_js/normal_handoff_form_observation.mjs',
+      'tests_js/workspace_challenge_recovery.test.mjs',
       'tests_js/{recorder_capture_*,unified_task_spine_oracle,workspace,workspace_activity,workspace_answers,workspace_facts,workspace_normal_handoff}.test.mjs',
       'tests_js/{recorder_test,renderer_test,workspace_next_ux,workspace_track_auto_failure}_support.mjs',
     ],

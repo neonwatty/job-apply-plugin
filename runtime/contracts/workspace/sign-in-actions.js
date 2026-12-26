@@ -1,4 +1,7 @@
 export const recoverySteps = {
+    browser: 'Check the selected browser and fallback choice. Keep the draft open and check again.',
+    profile: 'Open the intended browser profile, sign in there yourself and check again.',
+    draft: 'Check the original tab, draft and attachments before continuing.',
     login: 'Sign in on the job site.',
     signup: 'Create an account on the job site.',
     captcha: 'Complete the CAPTCHA on the job site.',

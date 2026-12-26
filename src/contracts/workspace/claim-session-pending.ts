@@ -91,6 +91,18 @@ export function buildClaimPending(incoming: Document, existing: Document | null,
     return set(result,'reference',text(references?.shift() ?? `pending_${randomUUID().replaceAll('-','')}`));
   });
 }
+// A gate can obscure previously observed questions. Preserve their opaque
+// references even when the agent can report only a subset of the form.
+export function retainClaimPending(existing: Document, pending: Document[]): void {
+  const reported = new Set(pending.map(field => string(get(field, 'reference'))));
+  for (const value of fallback(existing, 'pendingFields', []) as Value[]) {
+    const field = object(value, 'pending field');
+    if (reported.has(string(get(field, 'reference')))) continue;
+    const retained = copy(field);
+    retained.delete(text('question'));
+    pending.push(retained);
+  }
+}
 export function currentClaimApprovals(existing: Document | null, pending: Document[], answers: Document, attempt: Value): Value[] {
   if (existing === null || !same(get(existing,'attemptRevision'),attempt)) return [];
   return (fallback(existing,'approvals',[]) as Value[]).filter(value => {

@@ -91,7 +91,7 @@ try {
   await run('codex', ['plugin', 'marketplace', 'add', fixture, '--json'], { CODEX_HOME: codexHome });
   await run('codex', ['plugin', 'add', 'job-apply@neonwatty-plugins', '--json'], { CODEX_HOME: codexHome });
   const installed = await installedCodex(codexHome, JSON.parse(await run('codex', ['plugin', 'list', '--json'], { CODEX_HOME: codexHome })), fixture);
-  await run(process.execPath, ['scripts/smoke/native_activation.mjs', installed, temporary]);
+  await run(process.execPath, ['scripts/smoke/native_activation.mjs', installed, temporary, sourceInstalls.claudeRoot]);
   console.log(JSON.stringify(await packagedTitleDiscoveryJourney({ codexRoot: installed, claudeConfigRoot: claudeHome,
     codexHost: 'available_unrun', claudeHost: 'available_unrun' })));
   console.log('Source-marketplace runtime and assembled-fixture install, cache upgrade, browser and restart checks passed');
