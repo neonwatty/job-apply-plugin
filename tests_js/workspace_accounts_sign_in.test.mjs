@@ -267,3 +267,54 @@ test('rechecking a CAPTCHA replaces one generic step without losing pending work
     assert.deepEqual(saved.handoffChecklist, ['required_question', 'sign_in_captcha']);
   }
 });
+
+test('a pre-claim step belongs to its pause, even with a previous attempt on file', async t => {
+  const { nativeFixture } = await import('./exclusive_file_lock_support.mjs');
+  const { setup, cli, plain } = await import('./workspace_native_claims_support.mjs');
+  const { text, fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const { JobTransitionsService } = await import('../runtime/workspace-core/job-transitions.js');
+  const { WorkspaceProjectionsService } = await import('../runtime/workspace-core/workspace-projections.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  for (const previous of [false, true]) {
+    const { root, claims, repository } = await setup(fixture, 'previous-' + previous);
+    if (previous) {
+      await claims.select('job', 1n, true);
+      const { token } = plain(await claims.acquire('job', text('fixture'), 2n));
+      await claims.handoff('job', text(token), 'needs_info', fromJSON({ status: 'active',
+        blockers: [{ type: 'browser_handoff', code: 'login-required' }] }), 3n);
+      await claims.select('job', 4n, true);
+    }
+    const service = new WorkspaceProjectionsService(repository);
+    const current = previous ? 5n : 1n;
+    await cli(fixture, root, 'application-sign-in-park',
+      ['--id', 'job', '--expected-revision', String(current), '--reason', 'captcha']);
+    const [paused] = plain(await service.attention()).items;
+    assert.equal(paused.reasonCode, 'browser_action_required');
+    assert.match(paused.guidance, /Complete the CAPTCHA/);
+    await claims.select('job', current + 1n, true);
+    await new JobTransitionsService(repository).transition('job', 'needs_info', current + 2n);
+    const [later] = plain(await service.attention()).items;
+    assert.equal(later.reasonCode, 'needs_information');
+    assert.doesNotMatch(later.guidance, /CAPTCHA/);
+  }
+});
+
+test('a new phone check leaves unrelated verification and upload reminders intact', async t => {
+  const { nativeFixture } = await import('./exclusive_file_lock_support.mjs');
+  const { setup, cli, plain, read: readStore } = await import('./workspace_native_claims_support.mjs');
+  const { text, fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root, claims } = await setup(fixture, 'other-verification');
+  await claims.select('job', 1n, true);
+  const { token } = plain(await claims.acquire('job', text('fixture'), 2n));
+  await claims.handoff('job', text(token), 'needs_info', fromJSON({ status: 'active',
+    handoffChecklist: ['verification', 'resume_upload'] }), 3n);
+  const args = ['--id', 'job', '--expected-revision', '4'];
+  const state = await cli(fixture, root, 'application-sign-in-status', args);
+  await cli(fixture, root, 'application-sign-in-park',
+    [...args, '--reason', 'phone', '--expected-session-revision', state.sessionRevision]);
+  const saved = await readStore(root, 'sessions/job.json');
+  assert.deepEqual(saved.handoffChecklist, ['verification', 'resume_upload', 'sign_in_phone']);
+});

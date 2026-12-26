@@ -132,7 +132,8 @@ async function attentionRows(tx: ProjectionTransaction, now: string): Promise<Do
         else if (reason === 4 && missing === 0 && consentOnly(session)) reason = 5;
       }
     }
-    const reminder = reason === 4 && projected === null ? parkedReminder(string(get(job, 'notes'))) : undefined;
+    const reminder = status === 'needs_info'
+      ? parkedReminder(string(get(job, 'notes')), int(get(job, 'revision'))!) : undefined;
     if (reminder) reason = 3;
     const [code, reasonLabel, defaultGuidance] = reasons[reason]!;
     const guidance = code === 'awaiting_human_review' && agentSubmissionEnabled

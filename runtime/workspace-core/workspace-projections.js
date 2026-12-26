@@ -142,7 +142,8 @@ async function attentionRows(tx, now) {
                     reason = 5;
             }
         }
-        const reminder = reason === 4 && projected === null ? parkedReminder(string(get(job, 'notes'))) : undefined;
+        const reminder = status === 'needs_info'
+            ? parkedReminder(string(get(job, 'notes')), int(get(job, 'revision'))) : undefined;
         if (reminder)
             reason = 3;
         const [code, reasonLabel, defaultGuidance] = reasons[reason];

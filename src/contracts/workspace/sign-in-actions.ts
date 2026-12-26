@@ -14,17 +14,26 @@ export const recoverySteps = {
 } as const;
 export type Block = keyof typeof recoverySteps;
 
-export function parkingMessage(reason: Block): string {
-  return (reason === 'captcha' ? 'Application paused. ' : 'Sign-in paused. ') + recoverySteps[reason];
+export function parkingMessage(reason: Block, revision: bigint): string {
+  return 'Application paused (revision ' + revision + '). ' + recoverySteps[reason];
 }
 
-// A pre-claim pause has no attempt or session. Match only a complete, known
-// final reminder line for display. Never expose note text or derive permission.
-const reminders = new Map((Object.keys(recoverySteps) as Block[]).map(reason =>
-  [parkingMessage(reason), recoverySteps[reason]]));
-export function parkedReminder(notes: string | null): string | undefined {
-  return notes ? reminders.get(notes.slice(notes.lastIndexOf('\n') + 1)) : undefined;
+// Show only a known last line written for this pause. Never project free-form
+// notes or let a reminder from a previous selection authorize any action.
+export function parkedReminder(notes: string | null, revision: bigint): string | undefined {
+  if (!notes) return undefined;
+  const last = notes.slice(notes.lastIndexOf('\n') + 1);
+  const reason = (Object.keys(recoverySteps) as Block[]).find(key => parkingMessage(key, revision) === last);
+  return reason && recoverySteps[reason];
 }
+
+export const reminderGates = new Map([
+  ['login', ['login-required', 'sign_in']],
+  ['signup', ['account-creation-required', 'sign_in']],
+  ['captcha', ['captcha-required', 'captcha']],
+  ['email', ['email-verification-required', 'verification']],
+  ['security', ['mfa-required', 'verification']],
+]);
 
 export const signInActions: Record<string,string> = Object.fromEntries(
   Object.entries(recoverySteps).map(([key, label]) => ['sign_in_' + key, label]));
