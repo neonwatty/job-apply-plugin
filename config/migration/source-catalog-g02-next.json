@@ -17,6 +17,11 @@
       "classification": "unreviewed"
     },
     {
+      "path": "apps/companion/components/AuthenticationSettings.tsx",
+      "sha256": "26352bab5ebf80579e1ee4e8b388546b290fff07653d4561e8ed00d76ebf7df4",
+      "classification": "unreviewed"
+    },
+    {
       "path": "apps/companion/components/Companion.tsx",
       "sha256": "c209f31bf747716d417533f9e37caeb1a74276fb0ba4861b52894cbb35c95e85",
       "classification": "unreviewed"

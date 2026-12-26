@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { Client } from './client';
 import { object, workspaceState } from './contracts';
-import { attentionGuidance, attentionProjection, attentionReasons, filterAttention, handoffActionLabels, isCurrentHandoff, recordedFormActions, type AttentionItem, type AttentionReason } from './projection-model';
+import { attentionGuidance, attentionProjection, attentionReasons, filterAttention, handoffActionLabels, isCurrentHandoff, recordedFormActions, savedSignInSteps, type AttentionItem, type AttentionReason } from './projection-model';
 import { formatActivityTime, useProjection } from './projection-view';
 import { awaitingTrackApproval, jobTrack } from './JobTracks';
 
@@ -23,11 +23,12 @@ function displayAttention(item: AttentionItem) {
   const {session, missingInformationCount} = item;
   const currentHandoff = item.status === 'needs_info' && isCurrentHandoff(session, item.revision);
   const browserHandoff = currentHandoff && session.handoff === 'required';
-  const checklist = currentHandoff ? recordedFormActions(session) : [];
+  const savedSteps = item.status === 'needs_info' && !currentHandoff ? savedSignInSteps(session) : [];
+  const checklist = currentHandoff ? recordedFormActions(session) : savedSteps;
   let {reasonCode} = item;
   if (reasonCode === 'needs_information' && browserHandoff && session.handoffReason === 'owner-upload-required'
     && missingInformationCount === 0n) reasonCode = 'browser_action_required';
-  return {...item, reasonCode, checklist, browserHandoff};
+  return {...item, reasonCode, checklist, browserHandoff, savedSignIn: savedSteps.length > 0};
 }
 
 const jobLabels = (raw: string) => workspaceState(object.parseJson(raw));
@@ -128,7 +129,7 @@ export function NeedsAttention({client,openJob,selectedId,select,back,refreshKey
                 <div><dt>{selected.reasonCode === 'verify_submission_status' || selected.reasonCode === 'reconcile_submission_receipt'
                   ? 'Job updated' : 'Since'}</dt><dd>{formatActivityTime(selected.attentionAt)}</dd></div>
                 {selected.missingInformationCount > 0n && <div><dt>Missing information</dt><dd>{String(selected.missingInformationCount)}</dd></div>}
-                {checklist.length > 0 && <div><dt>To do on form</dt><dd>{checklist.join(' · ')}</dd></div>}
+                {checklist.length > 0 && <div><dt>{selected.savedSignIn ? 'Saved sign-in step' : 'To do on form'}</dt><dd>{checklist.join(' · ')}</dd></div>}
               </dl>
               <span className="visually-hidden">Revision {String(selected.revision)}</span>
             </div>}

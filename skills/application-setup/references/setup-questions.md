@@ -6,7 +6,9 @@ language.
 
 ## Questions and stored values
 
-The optional **Allow agent to complete CAPTCHAs** switch (`allowCaptcha`) requires an explicit owner choice. Leave it off by default. Login, MFA and identity checks stay with the owner.
+**Require manual sign-in** (`requireManualSignIn`) defaults to on. Turn it off only at the owner's request to activate approved Authentication choices for Guided applications. Record allowed accounts, Google sign-in, basic profile sharing, job-site creation and Gmail verification separately. Leave unchanged during unrelated setup.
+
+The optional **Allow agent to complete CAPTCHAs** switch (`allowCaptcha`) requires an explicit owner choice. Leave it off by default. Passwords, MFA and identity checks stay with the owner.
 
 1. **Preferred browser (Codex only)** — `preferredBrowser`
    - `codex_browser`: the visible browser built into Codex

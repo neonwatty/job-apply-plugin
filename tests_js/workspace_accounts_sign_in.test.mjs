@@ -44,3 +44,177 @@ test('account mutations are revisioned and public removal is allowlisted',async(
   assert.match(http,/\/api\\\/employer-accounts\\\/\(\[\^\/\]\+\)\\\/delete\$/);
   assert.match(routes,/"POST",\s*"\/api\/employer-accounts\/\{id\}\/delete"/);
 });
+
+test('Guided sign-in uses the native job guard, matching session and exact posting before selection',async()=>{
+  const route='account-readiness.md#guided-google-sign-in';
+  for (const path of ['job-apply/SKILL.md','account-setup/SKILL.md','application-setup/SKILL.md',
+    'job-apply/references/browser.md','job-apply/references/application.md']) {
+    assert.ok((await read('skills/'+path)).includes(route),path);
+  }
+  const guide=await read('skills/job-apply/references/account-readiness.md');
+  assert.match(guide,/application-sign-in-status --id <job-id> --expected-revision <current-job-revision>/);
+  assert.match(guide,/requireManualSignIn: false.*allowExistingGoogleSignIn: true/);
+  assert.match(guide,/no unique match.*stop for the owner/);
+  assert.match(guide,/exact employer and posting.*before ordinary selection/);
+  assert.match(guide,/Sign-in never authorizes filling or submission/);
+});
+
+test('a visible provider popup respects the tab budget, changed grants and retained application draft', async t => {
+  const { chromium } = await import('playwright');
+  const { signInDecision } = await import('../runtime/workspace-core/sign-in-decision.js');
+  const { fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const browser = await chromium.launch({ headless:true });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const account = 'owner@example.invalid';
+  const site = 'https://example.invalid';
+  const provider = 'https://accounts.google.com';
+  const job = fromJSON({url:site+'/job'});
+  const grants = { approvedGoogleAccounts:[account],allowGoogleSignIn:true,shareGoogleProfile:true,
+    createJobAccounts:true,allowGmailCodes:false };
+  // Intercept every URL, including the provider, before any navigation.
+  await context.route('**/*', async route => {
+    const url = route.request().url();
+    if (url === site+'/job') return route.fulfill({contentType:'text/html',body:
+      '<h1>Synthetic Engineer</h1><button onclick="window.open(\'https://accounts.google.com/chooser\')">Continue</button>'+
+      '<output></output><script>window.addEventListener("message",event=>{if(event.origin!=="https://accounts.google.com")return;'+
+      'document.querySelector("output").textContent=event.data;document.querySelector("button").hidden=true})</script>'});
+    if (url === provider+'/chooser') return route.fulfill({contentType:'text/html',body:
+      '<button>other@example.invalid</button><button>owner@example.invalid</button>'+
+      '<script>for(const button of document.querySelectorAll("button"))button.onclick=()=>{'+
+      'opener.postMessage(button.textContent,"https://example.invalid");window.close()}</script>'});
+    return route.abort();
+  });
+  const user = await context.newPage();
+  const draft = await context.newPage();
+  await draft.setContent('<textarea aria-label="Draft"></textarea><input type="file">');
+  await draft.getByLabel('Draft').fill('preserved');
+  await draft.locator('input').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
+  const selected = await context.newPage();
+  await selected.goto(site+'/job');
+  const extras = await Promise.all([context.newPage(),context.newPage(),context.newPage()]);
+  const facts = {site,account,intendedAccount:account,provider,scope:'basic',profileRevision:2,
+    signup:true,risk:'none',attempts:0,returnVerified:true};
+  const count = () => context.pages().filter(page=>page!==user).length;
+  const check = (stage,details={},revision=2n) => signInDecision(fromJSON({
+    ...facts,stage,agentTabs:count(),opensTab:stage==='google',...details,
+  }),job,grants,revision,false,Date.now());
+  assert.equal(check('google').reason,'tabs');
+  assert.equal(count(),5);
+  await extras.pop().close();
+  assert.equal(check('google').action,'google');
+  const [popup] = await Promise.all([selected.waitForEvent('popup'),selected.getByText('Continue').click()]);
+  assert.equal(count(),5);
+  const accounts = await popup.getByRole('button').allTextContents();
+  assert.equal(check('choose',{accounts},3n).reason,'permission');
+  assert.equal(await selected.locator('output').innerText(),'');
+  assert.equal(check('choose',{accounts}).action,'choose');
+  await Promise.all([popup.waitForEvent('close'),popup.getByText(account,{exact:true}).click()]);
+  await selected.getByText(account,{exact:true}).waitFor();
+  const result=check('return',{account:await selected.locator('output').innerText(),postingUrl:selected.url(),
+    postingVerified:await selected.getByText('Synthetic Engineer').isVisible(),
+    gateGone:!await selected.getByText('Continue').isVisible()});
+  assert.equal(result.action,'resume');
+  for (const page of [selected,...extras]) await page.close();
+  assert.deepEqual(context.pages(),[user,draft]);
+  assert.equal(await draft.getByLabel('Draft').inputValue(),'preserved');
+  assert.match(await draft.locator('input').inputValue(),/fixture\.pdf$/);
+});
+
+for (const scenario of ['new challenge','inherited checklist','partially resolved answers','reselected job']) {
+  test('sign-in preserves a pending browser handoff with ' + scenario,t=>checkHandoff(t,scenario));
+}
+
+async function checkHandoff(t,scenario) {
+  const {nativeFixture}=await import('./exclusive_file_lock_support.mjs');
+  const {setup,plain,snapshot,cli,write}=await import('./workspace_native_claims_support.mjs');
+  const {fromJSON,text}=await import('../runtime/contracts/workspace/values.js');
+  const fixture=await nativeFixture();
+  t.after(()=>fixture.cleanup());
+  const {root:store,claims}=await setup(fixture,'sign-in-preserves-checklist');
+  await claims.select('job',1n,true);
+  const attempt=plain(await claims.acquire('job',text('Fixture'),2n));
+  const handoffChecklist=['resume_upload'];
+  if (scenario==='inherited checklist') handoffChecklist.push('sign_in_phone');
+  const partial=scenario==='partially resolved answers';
+  const pendingFields=[{question:'Synthetic question',state:'missing'}];
+  if (partial) pendingFields.push({question:'Additional question',state:'missing'});
+  const pending=fromJSON({status:'active',handoffChecklist,pendingFields});
+  await claims.progress('job',text(attempt.token),pending);
+  const blocked=plain(await claims.handoff('job',text(attempt.token),'needs_info',pending,3n));
+  const {prepareAnswerResolution,sessionRevision}=await import('../runtime/contracts/workspace/answer-resolution.js');
+  function resolve(jobs,saved,revision) {
+    const field={...saved.pendingFields[0],answerKey:'answer'};
+    const session=fromJSON({...saved,pendingFields:[field,...saved.pendingFields.slice(1)]});
+    const answer=fromJSON({answers:{answer:{state:'confirmed',revision:1,value:'test'}}});
+    return prepareAnswerResolution(fromJSON(jobs),answer,session,{
+      jobId:'job',reference:field.reference,expectedJobRevision:BigInt(revision),
+      expectedSessionRevision:sessionRevision(session),expectedAnswerRevision:1n,ownerConfirmed:true,
+      at:new Date().toISOString(),operationId:'synthetic-resolution',
+    },true);
+  }
+  if (partial) {
+    const initial=await snapshot(store);
+    const jobs=JSON.parse(initial['jobs.json']);
+    const first=resolve(jobs,JSON.parse(initial['sessions/job.json']),blocked.job.revision);
+    assert.equal(plain(first.result).ready,false);
+    blocked.job.revision=plain(first.result).job.revision;
+    jobs.jobs.job.revision=blocked.job.revision;
+    await write(store,'jobs.json',jobs);
+    await write(store,'sessions/job.json',plain(first.operation).session);
+  }
+  const reselected=scenario==='reselected job';
+  if (reselected) {
+    const selected=plain(await claims.select('job',BigInt(blocked.job.revision),true));
+    assert.equal(selected.job.status,'ready');
+    blocked.job.revision=selected.job.revision;
+  }
+  const before=await snapshot(store);
+  const args=['--id','job','--expected-revision',String(blocked.job.revision)];
+  const status=await cli(fixture,store,'application-sign-in-status',args);
+  const park=revision=>cli(fixture,store,'application-sign-in-park',[
+    ...args,'--reason','phone','--expected-session-revision',revision]);
+  await assert.rejects(park('0'),/session revision conflict/);
+  assert.deepEqual(await snapshot(store),before);
+  const result=await park(status.sessionRevision);
+  assert.equal(result.retainedHandoff,true);
+  assert.equal(result.revision,blocked.job.revision+Number(reselected));
+  assert.match(result.next,/phone/);
+  const after=await snapshot(store);
+  const path='sessions/job.json';
+  const prior=JSON.parse(before[path]);
+  const saved=JSON.parse(after[path]);
+  assert.deepEqual(saved,{...prior,updatedAt:saved.updatedAt,handoffChecklist:['resume_upload','sign_in_phone'],
+    browserHandoff:{state:'required',reasonCode:'login-required',revision:prior.browserHandoff.revision+1}});
+  const resolution=resolve(JSON.parse(after['jobs.json']),saved,result.revision);
+  assert.equal(plain(resolution.result).ready,false);
+  assert.equal(plain(resolution.result).job.status,'needs_info');
+  const expected={...before,[path]:after[path]};
+  if (reselected) {
+    const jobs=JSON.parse(after['jobs.json']).jobs;
+    assert.equal(jobs.job.status,'needs_info');
+    assert.deepEqual(jobs.other,JSON.parse(before['jobs.json']).jobs.other);
+    expected['jobs.json']=after['jobs.json'];
+    args[3]=String(result.revision);
+  }
+  assert.deepEqual(after,expected);
+  await assert.rejects(park(status.sessionRevision),/session revision conflict/);
+  const latest=await cli(fixture,store,'application-sign-in-status',args);
+  await park(latest.sessionRevision);
+  assert.deepEqual(await snapshot(store),after);
+  // Resolving the last question leaves the sign-in step, even across revisions.
+  const jobs=JSON.parse(after['jobs.json']);
+  jobs.jobs.job.revision=plain(resolution.result).job.revision;
+  await write(store,'jobs.json',jobs);
+  await write(store,path,plain(resolution.operation).session);
+  args[3]=String(jobs.jobs.job.revision);
+  const resumed=await cli(fixture,store,'application-sign-in-status',args);
+  assert.ok(resumed.sessionRevision);
+  const changed=await cli(fixture,store,'application-sign-in-park',[
+    ...args,'--reason','email','--expected-session-revision',resumed.sessionRevision]);
+  assert.equal(changed.retainedHandoff,true);
+  const replaced=JSON.parse((await snapshot(store))[path]);
+  assert.deepEqual(replaced.handoffChecklist,['resume_upload','sign_in_email']);
+  assert.deepEqual(replaced.pendingFields,[]);
+  assert.deepEqual(replaced.browserHandoff,saved.browserHandoff);
+}

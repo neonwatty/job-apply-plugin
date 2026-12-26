@@ -248,3 +248,240 @@ test('editing a browser preference does not promote a parent stamp into CAPTCHA 
   assert.equal(enabled.profile.applicationPreferences.submitAfterApproval, true);
   assert.equal(enabled.profile.applicationPreferences.preferredBrowser, 'chrome');
 });
+
+test('manual sign-in is the default and only an exact owner opt-out enables a queued Guided job', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { repository, root, claims } = await setup(fixture, 'session-choice');
+  const profile = new ProfileService(repository);
+  const inspect = (id = 'job', rev = 1) => cli(fixture, root, 'application-sign-in-status',
+    ['--id', id, '--expected-revision', String(rev)]);
+  const status = async (...args) => {
+    const { requireManualSignIn, allowExistingGoogleSignIn } = await inspect(...args);
+    return { requireManualSignIn, allowExistingGoogleSignIn };
+  };
+  const manual = { requireManualSignIn:true, allowExistingGoogleSignIn:false };
+  const allowed = { requireManualSignIn:false, allowExistingGoogleSignIn:true };
+  const path = '/applicationPreferences/requireManualSignIn';
+  const patch = value => fromJSON({ applicationPreferences:{ requireManualSignIn:value } });
+  const before = await snapshot(root);
+  assert.deepEqual(await status(), manual);
+  assert.deepEqual(await snapshot(root), before);
+  await assert.rejects(status('job', 2), /revision conflict/);
+  await assert.rejects(cli(fixture, root, 'application-sign-in-status', ['--id','job']));
+  const initial = plain(await profile.inspect());
+  const imported = plain(await profile.patch(patch(false), BigInt(initial.revision), 'migration'));
+  assert.deepEqual(await status(), manual);
+  const accepted = plain(await profile.patch(patch(false), BigInt(imported.revision), 'user'));
+  assert.equal(accepted.factProvenance[path].source, 'user');
+  assert.equal(accepted.revision, imported.revision + 1);
+  assert.deepEqual(accepted.profile, imported.profile);
+  assert.equal((await inspect()).allowExistingGoogleSignIn,false);
+  const configured=plain(await profile.patch(fromJSON({applicationPreferences:{
+    approvedGoogleAccounts:['owner@example.invalid'],allowGoogleSignIn:true,shareGoogleProfile:true,
+  }}),BigInt(accepted.revision),'user'));
+  assert.deepEqual(await status(), allowed);
+  await assert.rejects(profile.patch(patch(true), BigInt(imported.revision), 'user'), /revision conflict/);
+  assert.deepEqual(plain(await profile.inspect()), configured);
+  const saved = plain(await profile.patch(fromJSON({ applicationPreferences:{ allowCaptcha:true, preferredBrowser:'chrome' } }),
+    BigInt(configured.revision), 'user'));
+  assert.deepEqual(await status(), allowed);
+  const disabled = plain(await profile.patch(patch(true), BigInt(saved.revision), 'user'));
+  assert.deepEqual(disabled.profile, { ...saved.profile, applicationPreferences:{
+    ...saved.profile.applicationPreferences, requireManualSignIn:true,
+  } });
+  assert.deepEqual(await status(), manual);
+  await assert.rejects(profile.patch(patch(false), BigInt(disabled.revision), 'agent'), /user-provenanced/);
+  const malformed = plain(await profile.patch(patch(0), BigInt(disabled.revision), 'user'));
+  assert.deepEqual(await status(), manual);
+  await profile.patch(patch(false), BigInt(malformed.revision), 'user');
+  assert.deepEqual(await status(), allowed);
+  const selected = plain(await claims.select('job', 1n, true)).job;
+  assert.deepEqual(await status('job', selected.revision), allowed);
+  await new ApplicationAuthorityService(repository).set(fromJSON(authorityInput()), 0n);
+  assert.deepEqual(await status('job', selected.revision), { ...allowed, allowExistingGoogleSignIn:false });
+  const acquired = plain(await claims.acquire('job', text('Fixture'), BigInt(selected.revision)));
+  await assert.rejects(status('job', acquired.job.revision), /claim|worker|attempt|progress/);
+});
+
+test('a parent provenance stamp and sibling edits cannot silently authorize Google sign-in', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { repository, root } = await setup(fixture,'manual-sign-in-parent');
+  const profile = new ProfileService(repository);
+  const before = plain(await profile.inspect());
+  const parent = plain(await profile.replace(fromJSON({
+    ...before.profile, applicationPreferences:{ requireManualSignIn:false },
+  }), BigInt(before.revision), 'user'));
+  const patch = await profile.patch(fromJSON({ applicationPreferences:{ preferredBrowser:'chrome' } }),
+    BigInt(parent.revision), 'user');
+  assert.equal(plain(patch).factProvenance['/applicationPreferences/requireManualSignIn'], undefined);
+  const check = id => cli(fixture, root, 'application-sign-in-status',['--id',id,'--expected-revision','1']);
+  assert.equal((await check('job')).requireManualSignIn, true);
+  await profile.patch(fromJSON({ applicationPreferences:{ requireManualSignIn:false,
+    approvedGoogleAccounts:['owner@example.invalid'],allowGoogleSignIn:true,shareGoogleProfile:true } }), BigInt(plain(patch).revision), 'user');
+  await new ApplicationRunsService(repository).update('run-fixture',1n,fromJSON({jobIds:['other']}));
+  assert.equal((await check('job')).allowExistingGoogleSignIn, false);
+  assert.equal((await check('other')).allowExistingGoogleSignIn, true);
+});
+
+test('Guided sign-in checks current grants at every boundary and parks only the blocked row', async t => {
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root,repository,claims } = await setup(fixture,'scoped-sign-in');
+  const profile = new ProfileService(repository);
+  const account = 'fixture@example.invalid';
+  const site = 'https://example.invalid';
+  const args = ['--id','job','--expected-revision','1'];
+  const initial = plain(await profile.inspect());
+  const grants = {requireManualSignIn:false,approvedGoogleAccounts:[account,'second@example.invalid'],allowGoogleSignIn:true,
+    shareGoogleProfile:true,createJobAccounts:true,allowGmailCodes:true};
+  const patch = async (preferences,base,source = 'user') => plain(await profile.patch(
+    fromJSON({applicationPreferences:preferences}),BigInt(base.revision),source));
+  const status = () => cli(fixture,root,'application-sign-in-status',args);
+  const imported = await patch(grants,initial,'migration');
+  assert.equal((await status()).allowGmailCodes,false);
+  const accepted = await patch(grants,imported);
+  assert.deepEqual(accepted.profile,imported.profile);
+  for (const key of Object.keys(grants)) assert.equal(accepted.factProvenance['/applicationPreferences/'+key].source,'user');
+  assert.equal((await status()).allowGmailCodes,true);
+  await assert.rejects(patch({approvedGoogleAccounts:[account,account.toUpperCase()]},accepted),/invalid authentication/);
+  await assert.rejects(patch({allowGmailCodes:false},imported),/revision conflict/);
+  const before = await snapshot(root);
+  const event = {stage:'choose',account,intendedAccount:account,accounts:['another@example.invalid',account],site,returnVerified:true,
+    risk:'none',signup:true,scope:'basic',provider:'https://accounts.google.com',agentTabs:4,opensTab:true,
+    profileRevision:accepted.revision,attempts:0};
+  const check = changes => cli(fixture,root,'application-sign-in-check',args,{...event,...changes});
+  assert.deepEqual(await check({}),{action:'choose'});
+  for (const [changes,reason] of [
+    [{accounts:[account,account]},'identity'], [{account:'other@example.invalid'},'identity'],
+    [{stage:'return',account:'second@example.invalid',postingVerified:true,gateGone:true,postingUrl:site+'/job'},'identity'],
+    [{scope:'drive'},'consent'], [{agentTabs:5},'tabs'], [{attempts:1},'interrupted'],
+    [{site:'https://unrelated.invalid'},'destination'], [{returnVerified:false},'destination'],
+    [{stage:'return',postingVerified:true,gateGone:true,postingUrl:site+'/other'},'destination'],
+  ]) assert.equal((await check(changes)).reason,reason);
+  assert.deepEqual(await check({stage:'return',postingVerified:true,gateGone:true,postingUrl:site+'/job'}),{action:'resume'});
+  await assert.rejects(check({code:'SYNTHETIC-SECRET'}),error=>!error.message.includes('SYNTHETIC-SECRET'));
+  assert.deepEqual(await snapshot(root),before);
+  const revoked = await patch({createJobAccounts:false},accepted);
+  assert.equal((await check({})).reason,'permission');
+  assert.equal((await check({profileRevision:revoked.revision})).reason,'permission');
+  assert.equal((await check({profileRevision:revoked.revision,signup:false})).action,'choose');
+  const removed = await patch({approvedGoogleAccounts:[]},revoked);
+  assert.equal((await check({profileRevision:removed.revision})).reason,'identity');
+  const blocked = await cli(fixture,root,'application-sign-in-park',[...args,'--reason','phone']);
+  assert.deepEqual(blocked,{id:'job',status:'needs_info',reason:'phone',claim:null,revision:2});
+  await assert.rejects(check({}),/revision conflict/);
+  const jobs = (await read(root,'jobs.json')).jobs;
+  assert.match(jobs.job.notes,/Verify your phone/);
+  const retry = ['--id','job','--expected-revision','2'];
+  assert.deepEqual(await cli(fixture,root,'application-sign-in-park',[...retry,'--reason','phone']),blocked);
+  const restored = await patch({approvedGoogleAccounts:[account]},removed);
+  assert.deepEqual(await cli(fixture,root,'application-sign-in-check',retry,
+    {...event,profileRevision:restored.revision,signup:false}),{action:'choose'});
+  assert.equal((await read(root,'jobs.json')).jobs.job.status,'needs_info');
+  assert.equal(jobs.other.revision,1);
+  assert.equal(plain(await claims.select('other',1n,true)).job.status,'ready');
+  assert.doesNotMatch(JSON.stringify(await snapshot(root)),/SYNTHETIC-SECRET|another@example/);
+});
+
+test('isolated browser and mailbox exercise the authentication decisions without storing a code', async t => {
+  const {chromium} = await import('playwright');
+  const browser = await chromium.launch({headless:true});
+  t.after(()=>browser.close());
+  const page = await browser.newPage();
+  const fixture = await nativeFixture();
+  t.after(()=>fixture.cleanup());
+  const {repository,root} = await setup(fixture,'auth-mail');
+  const {applicationSignInStatus} = await import('../runtime/workspace-core/application-sign-in.js');
+  const profile = new ProfileService(repository);
+  const account = 'fixture@example.invalid', site = 'https://example.invalid';
+  const setupGrants = async prefs => plain(await profile.patch(fromJSON({applicationPreferences:prefs}),
+    BigInt(plain(await profile.inspect()).revision),'user'));
+  const grants = await setupGrants({approvedGoogleAccounts:[account],allowGmailCodes:true,allowGoogleSignIn:true,
+    shareGoogleProfile:true,createJobAccounts:true,requireManualSignIn:false});
+  const current = Date.now();
+  const observation = {stage:'request-code',profileRevision:grants.revision,site,returnVerified:true,risk:'none',
+    account,intendedAccount:account,signup:true,agentTabs:1,opensTab:false,attempts:0,mailbox:account,recipient:account,issuer:site,
+    purpose:'job-site',senderDomain:'notify.example.invalid',issuedAt:current-500,expiresAt:current+60000};
+  const actions = [];
+  const decide = async extra => {
+    const result = plain(await applicationSignInStatus(repository,'job',1n,fromJSON({...observation,...extra})));
+    actions.push(result);
+    return result;
+  };
+  const mailbox = [{receivedAt:current,code:'912047'}];
+  let reads=0,entries=0,requests=0;
+  await page.route(site+'/**',route=>route.fulfill({contentType:'text/html',body:
+    '<button onclick="this.hidden=true;document.querySelector(\'form\').hidden=false">Get code</button>'+
+    '<form hidden><input aria-label="Site code"><button type="button">Verify</button></form>'+
+    '<output></output><script>document.querySelector("form button").onclick=()=>{'+
+    'const ok = document.querySelector("input").value === "912047";'+
+    'document.querySelector("form").hidden=ok;'+
+    'document.querySelector("output").textContent=ok?"fixture@example.invalid":"Code rejected";'+
+    'if(ok) document.body.insertAdjacentHTML("beforeend","<h1>Synthetic Engineer</h1>");}</script>'}));
+  await page.goto(site+'/job');
+  if ((await decide({})).action==='request-code') {
+    requests++;
+    await page.getByText('Get code').click();
+  }
+  assert.equal(await page.getByLabel('Site code').isVisible(),true);
+  const run = async (extra={},beforeEntry=async()=>{},beforeRead=async()=>{}) => {
+    if ((await decide({stage:'lookup',...extra})).action!=='lookup') return;
+    await beforeRead();
+    if ((await decide({stage:'read',matches:mailbox.length,...extra})).action!=='read') return;
+    reads++;
+    const message = mailbox[0];
+    await beforeEntry();
+    const result=await decide({stage:'enter',matches:mailbox.length,receivedAt:message?.receivedAt,unused:true,...extra});
+    if(result.action!=='enter')return;
+    entries++;
+    await page.getByLabel('Site code').fill(message.code);
+    await page.getByText('Verify').click();
+  };
+  for(const extra of [{mailbox:'other@example.invalid'},{recipient:'wrong@example.invalid'},{issuer:'https://other.invalid'},
+    {senderDomain:'example.invalid.example.org'},{expiresAt:current-10},{issuedAt:current-310000},{purpose:'recovery'},
+    {attempts:1},{risk:'security'},{risk:'consent'},{risk:'phone'},{risk:'interrupted'}])await run(extra);
+  assert.equal(reads,0);
+  for(const extra of [{matches:0},{matches:2},{unused:false},{receivedAt:current-600}])await run(extra);
+  assert.equal(entries,0);
+  await run({},async()=>{await setupGrants({allowGmailCodes:false});});
+  assert.equal(entries,0);
+  const revoked = plain(await profile.inspect());
+  await run({profileRevision:revoked.revision});
+  assert.equal(reads,3);
+  observation.profileRevision=(await setupGrants({allowGmailCodes:true})).revision;
+  await run({},undefined,async()=>{await setupGrants({allowGmailCodes:false});});
+  assert.equal(reads,3);
+  const fresh = await setupGrants({allowGmailCodes:true});
+  observation.profileRevision=fresh.revision;
+  const returned = async () => decide({stage:'return',postingUrl:page.url(),
+    postingVerified:await page.getByRole('heading',{name:'Synthetic Engineer'}).isVisible(),
+    gateGone:!await page.getByLabel('Site code').isVisible(),
+    account:await page.locator('output').innerText()});
+  mailbox[0].code='000000';
+  await run();
+  assert.equal(await page.locator('output').innerText(),'Code rejected');
+  assert.equal((await returned()).action,'park');
+  await run({attempts:1});
+  assert.equal(entries,1);
+  // Independent fresh challenge after resolving the first blocker.
+  await page.reload();
+  observation.issuedAt=Date.now();
+  observation.expiresAt=observation.issuedAt+60000;
+  assert.equal((await decide({})).action,'request-code');
+  await page.getByText('Get code').click();
+  requests++;
+  await run();
+  assert.equal(entries,1);
+  mailbox.splice(0,1,{code:'912047',receivedAt:Date.now()});
+  await run();
+  assert.equal((await returned()).action,'resume');
+  assert.deepEqual({reads,entries,requests},{reads:6,entries:2,requests:2});
+  for (const stage of ['google','choose','consent']) {
+    const context={stage,accounts:[account],scope:'basic',provider:'https://accounts.google.com'};
+    assert.equal((await decide(context)).action,stage);
+    assert.equal((await decide({...context,provider:'https://accounts.google.com.example.invalid'})).action,'park');
+  }
+  assert.doesNotMatch(JSON.stringify([actions,await snapshot(root)]),/912047|notify\.example/);
+});

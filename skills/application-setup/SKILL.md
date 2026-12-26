@@ -29,7 +29,7 @@ For standard preferences, save only the changed keys beneath `applicationPrefere
 with `profile-patch`, the inspected revision, and source `user`. Read
 [agent model preferences](../answer-memory/references/agent-model-preferences.md)
 before changing model IDs or Codex reasoning effort. Confirm the stored choices from a fresh
-inspection. These preferences guide future agent behavior; they never grant fill,
+inspection. Browser, pacing and model preferences guide future agent behavior. They never grant fill,
 sensitive-answer, login, account, remember, or final-submission authority.
 
 `preferredAutomationMode` chooses which mode the application agent should offer. It
@@ -37,6 +37,8 @@ is not a live grant. Guided needs no durable authority; Autofill to Review and
 Campaign to Review still require the owner to approve the exact current job scope,
 expiration, and sensitive-answer references under
 [application automation](../job-apply/references/application-automation.md).
+
+**Require manual sign-in** defaults to on. On explicit owner request, set only `applicationPreferences.requireManualSignIn` to the requested boolean through the same exact-revision user patch. Verify the value and leaf provenance on readback. Off permits [Guided Google sign-in](../job-apply/references/account-readiness.md#guided-google-sign-in) under the saved permissions. For Authentication, selectively patch only explicitly approved leaves under `applicationPreferences` with user provenance and the current revision. Use `approvedGoogleAccounts` (array of exact addresses), `allowGoogleSignIn`, `shareGoogleProfile`, `createJobAccounts` and the separate opt-in `allowGmailCodes`. Read back each value and source privately. Preserve other accounts. Never infer grants from contact details.
 
 `applicationPreferences.allowCaptcha` is off by default. On explicit owner request patch only that boolean with user provenance and verify the [application CAPTCHA conditions](../job-apply/references/browser.md#application-captchas). It applies to visible application challenges only, independently of sending permission.
 

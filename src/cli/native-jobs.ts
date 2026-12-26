@@ -79,6 +79,9 @@ for (const family of nativeJobsCommandFamilies) for (const [command, fields] of 
   nativeJobsCommandFields[command] = fields;
 }
 export const storeRequiredOptions: Record<string, string[]> = {
+  'application-sign-in-check': ['--id', '--expected-revision', '--input'],
+  'application-sign-in-park': ['--id', '--expected-revision', '--reason'],
+  'application-sign-in-status': ['--id', '--expected-revision'],
   'profile-replace': ['--input', '--expected-revision', '--source'],
   'profile-patch': ['--input', '--expected-revision', '--source'],
   'fact-group-get': ['--id'],

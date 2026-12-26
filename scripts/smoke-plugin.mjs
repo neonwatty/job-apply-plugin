@@ -40,9 +40,29 @@ try {
   await run('codex', ['plugin', 'marketplace', 'add', prior, '--json'], { CODEX_HOME: upgradeHome });
   await run('codex', ['plugin', 'add', 'job-apply@neonwatty-plugins', '--json'], { CODEX_HOME: upgradeHome });
   assert.equal(await readFile(join(upgradeHome, 'plugins/cache/neonwatty-plugins/job-apply/1.1.0/runtime/cli/native-jobs.js'), 'utf8'), '# isolated-old-version-sentinel\n');
+  // Save private permissions in a disposable Store before replacing the cache.
+  const authStore = join(temporary, 'authentication-store');
+  const authInput = join(temporary, 'authentication.json');
+  const authCli = async (installed, ...args) => JSON.parse(await run(process.execPath,
+    [join(installed, 'apps/companion/command.mjs'), 'store', '--root', authStore, ...args],
+    { HOME: temporary, PATH: '' }, true));
+  await authCli(sourceInstalls.claudeRoot, '--legacy-profile', join(temporary, 'absent-profile.json'), 'init');
+  const initial = await authCli(sourceInstalls.claudeRoot, 'profile-inspect');
+  const grants = {requireManualSignIn:false, approvedGoogleAccounts:['fixture@example.invalid'],
+    allowGoogleSignIn:true, shareGoogleProfile:true, createJobAccounts:true, allowGmailCodes:true};
+  await writeFile(authInput, JSON.stringify({applicationPreferences:grants}), { mode:0o600 });
+  const saved = await authCli(sourceInstalls.claudeRoot, 'profile-patch', '--input', authInput,
+    '--expected-revision', String(initial.revision), '--source', 'user');
+  for (const key of Object.keys(grants)) {
+    assert.deepEqual(saved.profile.applicationPreferences[key], grants[key]);
+    assert.equal(saved.factProvenance['/applicationPreferences/' + key].source, 'user');
+  }
   await copyCritical(fixture, prior);
   await run('codex', ['plugin', 'add', 'job-apply@neonwatty-plugins', '--json'], { CODEX_HOME: upgradeHome });
-  await installedCodex(upgradeHome, JSON.parse(await run('codex', ['plugin', 'list', '--json'], { CODEX_HOME: upgradeHome })), fixture);
+  const upgraded = await installedCodex(upgradeHome, JSON.parse(await run('codex', ['plugin', 'list', '--json'], { CODEX_HOME: upgradeHome })), fixture);
+  assert.deepEqual(await authCli(upgraded, 'profile-inspect'), saved);
+  assert.deepEqual(await authCli(sourceInstalls.claudeRoot, 'profile-inspect'), saved);
+  console.log('Saved authentication permissions and user provenance survived Codex cache replacement and Claude readback.');
   const installedEnvironment = { JOB_WORKSPACE_TEST_ROOT: sourceInstalls.codexRoot };
   // Bound each packaged browser file separately. Its scenario timeouts remain active
   // and should have time to report and clean up before the parent kills the process.

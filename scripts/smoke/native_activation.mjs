@@ -85,6 +85,16 @@ try {
     '--expected-fact-revision', String(draft.revision), '--expected-content-revision', draft.contentRevision);
   await cli('store', 'application-run-start', '--resume-id', resume.id, '--expected-resume-revision', String(resume.revision),
     '--expected-fact-revision', String(confirmed.revision), '--owner-confirmed', '--input', await writeInput('queue', { jobIds: [job.id] }));
+  const initialProfile = await cli('store', 'profile-inspect');
+  const preferences = { requireManualSignIn:false, approvedGoogleAccounts:['fixture@example.invalid'],
+    allowGoogleSignIn:true, shareGoogleProfile:true, createJobAccounts:true, allowGmailCodes:true };
+  const saved = await cli('store','profile-patch','--input',await writeInput('permissions',{applicationPreferences:preferences}),
+    '--expected-revision',String(initialProfile.revision),'--source','user');
+  const signIn = await cli('store','application-sign-in-status','--id',job.id,'--expected-revision',String(job.revision));
+  if (!signIn.allowExistingGoogleSignIn || !signIn.allowSignup || !signIn.allowGmailCodes
+      || signIn.profileRevision !== saved.revision || JSON.stringify(signIn).includes('@')) {
+    throw new Error('installed sign-in policy failed to read owner permissions privately');
+  }
   const selected = await cli('task', 'select', '--id', job.id, '--expected-revision', String(job.revision), '--owner-confirmed');
   const acquired = await cli('attempt', 'start', '--id', job.id, '--owner', 'synthetic', '--expected-revision', String(selected.job.revision));
   if (acquired.event !== 'acquired') throw new Error('installed broker did not acquire the synthetic job');
@@ -95,6 +105,13 @@ try {
       if (page.status !== 200 || !/<html[\s>]/i.test(page.body)) throw new Error('installed Companion did not serve HTML');
       const boot = await request(running, 'GET', '/api/boot');
       if (boot.status !== 200 || boot.body.mode !== 'native-store-clone') throw new Error('installed native Store did not activate');
+      const settings = await request(running, 'GET', '/api/profile');
+      if (settings.status !== 200 || settings.body.revision !== saved.revision
+        || Object.entries(preferences).some(([key,value]) =>
+          JSON.stringify(settings.body.profile.applicationPreferences[key]) !== JSON.stringify(value)
+          || settings.body.factProvenance['/applicationPreferences/' + key]?.source !== 'user')) {
+        throw new Error('installed authentication preferences did not survive Companion restart');
+      }
       const jobs = await request(running, 'GET', '/api/jobs');
       const ids = jobs.body.jobs?.map(job => job.id) ?? jobs.body.map?.(job => job.id) ?? [];
       if (jobs.status !== 200 || !ids.includes('native-only-job')) throw new Error('installed native mutation did not survive restart');

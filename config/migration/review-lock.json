@@ -63,7 +63,7 @@
     },
     {
       "path": "browser-g02-next-surfaces.json",
-      "sha256": "cab0925ac0dd077ce55081f73a4f0a7104e40d4d5d53fe3cfc2a07e321847855"
+      "sha256": "acb91a1e7f6ca7c08766efce57e4eec6693e972bb9e83774cf84189e1e3bd869"
     },
     {
       "path": "browser-agent-model-preferences-surfaces.json",
@@ -99,7 +99,7 @@
     },
     {
       "path": "browser-native-projections-surfaces.json",
-      "sha256": "fe5966b560dec738474617224b79d2ba02b01ed118f6f2d463064e3287b22300"
+      "sha256": "48a76d34efd1bbc5b39fdf8c1593b8f53ac6ff63969f1f939446c6a04ba7c42e"
     },
     {
       "path": "browser-react-trash-surfaces.json",
@@ -411,7 +411,7 @@
     },
     {
       "path": "source-catalog-g02-next.json",
-      "sha256": "fb04308389ae17f753e93da97e57184d19898884cdcde2cb0aab767ea5654b01"
+      "sha256": "0f6609034b9d2f28635d90e99c9e5ae74e2fab90bf6e7ddd995a90f15099c1a3"
     },
     {
       "path": "source-catalog-m01.json",

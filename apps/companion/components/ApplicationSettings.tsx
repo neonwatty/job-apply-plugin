@@ -1,13 +1,21 @@
+import { AuthenticationSettings } from './AuthenticationSettings';
+import { signInPreferences } from '../../../src/contracts/workspace/sign-in-permissions';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { ApiError,type Client } from './client';
 import { applicationPreferencesPatch,readApplicationPreferences,type ApplicationPreferences } from './application-preferences-model';
 import { readAgentModelPreferences, validAgentModelId, validCodexReasoningEffort, type AgentModelPreferences } from './agent-model-preferences-model';
 import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
-import { captchaEnabled, submitAfterApprovalEnabled } from '../../../src/contracts/workspace/submission-preference';
+import { captchaEnabled, manualSignInRequired, submitAfterApprovalEnabled } from '../../../src/contracts/workspace/submission-preference';
 import { ScreeningSourcesSettings } from './ScreeningSourcesSettings';
 import { createSubmissionLabClient, type TrackAutoSettingsState } from './submission-lab-client';
 import './submission-lab.css';
+
+const permissions = {
+  requireManualSignIn: { label: 'Require manual sign-in', read: manualSignInRequired },
+  allowCaptcha: { label: 'CAPTCHA assistance', read: captchaEnabled },
+  submitAfterApproval: { label: 'Submit after approval', read: submitAfterApprovalEnabled },
+};
 
 const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
   &&a.browserFallback===b.browserFallback&&a.progressionMode===b.progressionMode
@@ -41,10 +49,12 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
   const canSave=!complete||dirty;
   const invalidModel=Boolean(models&&modelKeys.some(key=>!validAgentModelId(models[key].trim())));
   const invalidEffort=Boolean(models&&effortKeys.some(key=>!validCodexReasoningEffort(models[key].trim())));
+  const [accountDraft,setAccountDraft]=useState('');
+  const manualSignIn=!base || manualSignInRequired(base.profile,base.provenance);
   const allowCaptcha=base ? captchaEnabled(base.profile,base.provenance) : false;
   const approvalEnabled=base ? submitAfterApprovalEnabled(base.profile,base.provenance) : false;
   dirtyRef.current=dirty;
-  useEffect(()=>{dirtyChanged(dirty||busy);return()=>dirtyChanged(false);},[dirty,busy,dirtyChanged]);
+  useEffect(()=>{dirtyChanged(dirty||busy||Boolean(accountDraft));return()=>dirtyChanged(false);},[dirty,busy,accountDraft,dirtyChanged]);
   async function refresh(discard=false) {
     request.current?.abort();const controller=new AbortController();request.current=controller;const version=++generation.current;
     setLoading(true);setError('');
@@ -71,8 +81,9 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
       if(cause instanceof ApiError&&cause.status===409){try{const next=await client.profile(controller.signal);if(alive.current&&version===generation.current)setLatest(next);}catch{setError('Setup changed elsewhere. Refresh to load the current revision; your choices are retained.');}}
     } finally{if(alive.current&&version===generation.current)setBusy(false);}
   }
-  async function changePermission(key:'allowCaptcha'|'submitAfterApproval',enabled:boolean) {
-    if(!base||busy||latest)return;
+  async function changePermission(key:keyof typeof permissions | keyof ReturnType<typeof signInPreferences>,
+    enabled:boolean | string[],label?:string) {
+    if(!base||busy||loading||latest)return false;
     request.current?.abort();
     const controller=new AbortController();request.current=controller;
     const version=++generation.current;
@@ -81,14 +92,19 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
       const patch=object.stringifyJson({patch:{applicationPreferences:{[key]:enabled}},
         expectedRevision:base.revision,atomicPaths:[],deletedPaths:[]});
       const next=await client.patchProfile(patch,controller.signal);
-      if(!alive.current||version!==generation.current)return;
+      if(!alive.current||version!==generation.current)return false;
       setBase(next);
-      const isCaptcha=key==='allowCaptcha';
-      const effective=(isCaptcha?captchaEnabled:submitAfterApprovalEnabled)(next.profile,next.provenance);
-      if(effective!==enabled) setError('The requested permission did not take effect.');
-      else setNotice((isCaptcha?'CAPTCHA assistance':'Submit after approval')+(effective?' is on.':' is off.'));
+      const permission=key in permissions ? permissions[key as keyof typeof permissions] : null;
+      const grants=signInPreferences(next.profile,next.provenance);
+      const effective=permission ? permission.read(next.profile,next.provenance) : grants[key as keyof typeof grants];
+      if(JSON.stringify(effective)!==JSON.stringify(enabled)) {
+        setError('The requested permission did not take effect.');
+        return false;
+      }
+      setNotice((permission?.label ?? label)+(Array.isArray(enabled)?' saved.':effective?' is on.':' is off.'));
+      return true;
     } catch(cause) {
-      if(!alive.current||version!==generation.current)return;
+      if(!alive.current||version!==generation.current)return false;
       setError(cause instanceof Error?cause.message:'Unable to save permission');
       if(cause instanceof ApiError&&cause.status===409) {
         try {
@@ -96,6 +112,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           if(alive.current&&version===generation.current)setLatest(next);
         } catch { /* Keep the draft and let the user refresh. */ }
       }
+      return false;
     } finally {if(alive.current&&version===generation.current)setBusy(false);}
   }
   return <section className="settings-workspace" aria-labelledby="settings-workspace-title">
@@ -112,13 +129,22 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           checked={approvalEnabled} disabled={busy||loading||Boolean(latest)}
           onChange={event=>void changePermission('submitAfterApproval',event.target.checked)}/>
       </label>
+      <label className="lab-toggle"><span><strong>Require manual sign-in</strong>
+        <span id="application-sign-in-description">{manualSignIn
+          ? 'You handle new sign-ins. Job Apply can use a browser session that is already signed in.'
+          : 'Choose approved accounts and permissions under Authentication.'}</span></span>
+        <input type="checkbox" role="switch" aria-label="Require manual sign-in" aria-describedby="application-sign-in-description"
+          checked={manualSignIn} disabled={busy||loading||Boolean(latest)}
+          onChange={event=>void changePermission('requireManualSignIn',event.target.checked)}/>
+      </label>
       <label className="lab-toggle"><span><strong>Allow agent to complete CAPTCHAs</strong>
-        <span id="application-captcha-description">For authorized applications in supported browsers. Login, MFA and identity checks stay with you. Submission needs separate approval.</span></span>
+        <span id="application-captcha-description">For authorized applications in supported browsers. Passwords, MFA and identity checks stay with you. Submission needs separate approval.</span></span>
         <input type="checkbox" role="switch" aria-label="Allow agent to complete CAPTCHAs" aria-describedby="application-captcha-description"
           checked={allowCaptcha} disabled={busy||loading||Boolean(latest)}
           onChange={event=>void changePermission('allowCaptcha',event.target.checked)}/>
       </label>
     </div>}
+    {base&&<AuthenticationSettings draft={accountDraft} setDraft={setAccountDraft} base={base} disabled={busy||loading||Boolean(latest)} manual={manualSignIn} save={changePermission}/>}
     {trackAutoToken&&<TrackAutoSettings token={trackAutoToken} refreshKey={refreshKey} />}
     <ScreeningSourcesSettings client={client} refreshKey={refreshKey} />
     {base&&draft&&models&&<form className="workspace-panel settings-panel" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy||loading}><legend className="visually-hidden">Application and agent defaults</legend>
@@ -146,7 +172,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
       </details>
       {invalidModel&&<p role="alert" className="error">Open Advanced agent model defaults and use a model ID with letters, numbers, . _ : / + or -.</p>}
       {invalidEffort&&<p role="alert" className="error">Open Advanced agent model defaults and choose Host default, Low, Medium, or High for Codex reasoning effort.</p>}
-      <div className="settings-boundaries"><strong>Owner actions</strong><p>Login, passwords, identity verification, MFA, sensitive-answer approval, and legal consent still require your involvement.</p></div>
+      <div className="settings-boundaries"><strong>Owner actions</strong><p>Passwords, identity verification, MFA, sensitive-answer approval, and legal consent still require your involvement.</p></div>
       <div className="button-row settings-actions"><button className="primary" type="submit" disabled={!canSave||Boolean(latest)||invalidModel||invalidEffort}>Save setup</button><button className="secondary" type="button" disabled={!dirty} onClick={()=>{const parsed=readApplicationPreferences(base.profile);setDraft(parsed.preferences);setModels(readAgentModelPreferences(base.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Unsaved setup changes discarded.');}}>Discard changes</button></div>
     </fieldset></form>}
   </section>;

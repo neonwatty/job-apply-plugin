@@ -1,0 +1,12 @@
+export const recoverySteps = {
+    phone: 'Verify your phone on the job site.',
+    security: 'Complete the password, identity or multi-factor check yourself.',
+    consent: 'Review additional access or required marketing consent.',
+    identity: 'Check the signed-in account and approved address.',
+    destination: 'Confirm the job site and original posting.',
+    permission: 'Check Authentication permissions in Settings.',
+    email: 'Complete email verification on the job site.',
+    interrupted: 'Check whether sign-in or registration already succeeded before resuming.',
+    tabs: 'Finish an open draft or free an agent tab.',
+};
+export const signInActions = Object.fromEntries(Object.entries(recoverySteps).map(([key, label]) => ['sign_in_' + key, label]));

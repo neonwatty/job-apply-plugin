@@ -22,7 +22,7 @@ browser preferences never authorize authentication or data entry.
 
 - Use Codex Browser/Chrome or Claude in Chrome for LinkedIn and every external application portal, according to the active host.
 - Use the user's existing authenticated Chrome session, but never ask for, read, store, or enter credentials.
-- Pause for the user to handle login, password, MFA, identity checks or account creation. Handle a standalone CAPTCHA only under [Application CAPTCHAs](#application-captchas). For consent prompts, use [reusable consent intents](consent-intents.md) and act only after the required live-form approval.
+- For a sign-in gate follow [Guided Google sign-in](account-readiness.md#guided-google-sign-in) before selection. Otherwise pause for the user. Passwords, MFA and identity checks always require the owner. Handle a standalone CAPTCHA only under [Application CAPTCHAs](#application-captchas). For consent prompts, use [reusable consent intents](consent-intents.md) and act only after the required live-form approval.
 - Use Chrome's visible form controls and local file-upload support. Confirm the selected filename after an upload.
 - If an Apply link opens an external portal or a new tab, continue there in the same host-managed visible browser session.
 - When a Codex browser or Chrome tab must remain available for owner review or a later attempt, call `tab.markHandoff()` on the current application tab before ending the turn. Do this after either `awaiting_review` or a resumable `needs_info` handoff, and keep the tab visible for the owner. The Store handoff preserves value-free status. Reinspect the live form before resuming to check whether the draft survived and whether the portal shows a new outcome.

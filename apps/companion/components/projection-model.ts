@@ -1,3 +1,4 @@
+import { signInActions } from '../../../src/contracts/workspace/sign-in-actions';
 import { get, has, int, object, parse, string } from '../../../src/contracts/workspace/values';
 import type { Document, Value } from '../../../src/contracts/workspace/values';
 import { screeningSourceAttribution, type ScreeningSource } from '../../../src/contracts/workspace/screening-sources';
@@ -9,6 +10,7 @@ export const attentionReasons = {
   verify_submission_status: 'Verify submission status', reconcile_submission_receipt: 'Record confirmed submission',
 } as const;
 export const handoffActionLabels: Record<string,string> = {
+  ...signInActions,
   resume_upload: 'Attach resume', passport_country: 'Answer passport country',
   country_of_residence: 'Answer country of residence', age_over_18: 'Answer over-18 question',
   profile_fact: 'Provide missing profile fact', saved_answer: 'Confirm saved answer',
@@ -133,6 +135,12 @@ export function recordedFormActions(session: SessionSummary): string[] {
 export function isCurrentHandoff(session: SessionSummary, jobRevision: bigint): boolean {
   // A claim writes evidence for its attempt, then advances the job once on handoff.
   return session.attemptRevision === jobRevision - 1n;
+}
+// Parking happens outside an attempt. Surface only the saved sign-in reminder
+// across job revisions, never prior form evidence or submission authority.
+export function savedSignInSteps(session: SessionSummary): string[] {
+  if (session.handoff !== 'required' && session.handoff !== 'ready_for_owner') return [];
+  return handoffChecklistLabels(session.handoffChecklist.filter(code => Object.hasOwn(signInActions,code)));
 }
 export interface AttentionItem {
   jobId:string; status:string; revision:bigint; reasonCode:AttentionReason; attentionAt:string; missingInformationCount:bigint; session:SessionSummary;

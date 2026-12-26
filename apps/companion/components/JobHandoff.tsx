@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { screeningSourceLabels } from '../../../src/contracts/workspace/screening-sources';
 import type { Job } from './contracts';
-import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, type ActivityProjection } from './projection-model';
+import { attentionGuidance, attentionReasons, handoffActionLabels, isCurrentHandoff, recordedFormActions, savedSignInSteps, type ActivityProjection } from './projection-model';
 import { formatActivityTime, humanize, type ProjectionState } from './projection-view';
 
 export function JobHandoff({job, activity, children}: {
@@ -13,13 +13,21 @@ export function JobHandoff({job, activity, children}: {
   const titleId = useId();
   const {data, loading, error, refresh} = activity;
   const matchesJob = data?.job.revision === job.revision && data.job.status === job.status;
-  const session = matchesJob && !loading && !error && data.claim.state === 'none'
-    && data.session && isCurrentHandoff(data.session, job.revision) ? data.session : null;
+  const saved = matchesJob && !loading && !error && data.claim.state === 'none' ? data.session : null;
+  const session = saved && isCurrentHandoff(saved, job.revision) ? saved : null;
   const review = job.status === 'awaiting_review';
   const submission = matchesJob ? data.submission : null;
   const checked = session?.status === 'review' && session.reviewChecksRecorded
     && session.pending.length === 0 && session.blockers.length === 0 && session.handoffChecklist.length === 0;
   const blocked = job.status === 'needs_info' && session?.handoff === 'required';
+  if (job.status === 'needs_info' && saved && !blocked && !submission) {
+    const steps = savedSignInSteps(saved);
+    if (steps.length) return <section className="workspace-panel job-handoff" aria-labelledby={titleId}>
+      <h3 id={titleId}>Saved sign-in step</h3>
+      <p>Check the job site before resuming this application.</p>
+      <ul>{steps.map(step => <li key={step}>{step}</li>)}</ul>
+    </section>;
+  }
   if (!review && !blocked) return null;
 
   if (review && submission) {

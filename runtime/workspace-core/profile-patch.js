@@ -1,4 +1,5 @@
-import { allowCaptchaPath, submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
+import { signInPaths } from '../contracts/workspace/sign-in-permissions.js';
+import { allowCaptchaPath, manualSignInPath, submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
 import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
 const segment = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -27,7 +28,7 @@ function merge(target, patch, prefix = '') {
                 changed.push(...(paths.length ? paths : [path]));
             }
         }
-        else if ((path === submitAfterApprovalPath || path === allowCaptchaPath) && typeof value === 'boolean' ? current !== value : !same(current, value)) {
+        else if ((path === submitAfterApprovalPath || path === allowCaptchaPath || path === manualSignInPath || signInPaths.has(path)) && typeof value === 'boolean' ? current !== value : !same(current, value)) {
             updated.set(key, value);
             changed.push(path);
         }
@@ -65,7 +66,7 @@ export function changedPaths(current, next, prefix = '') {
             return !has(current, key) || !has(next, key) ? [path] : changedPaths(get(current, key), get(next, key), path);
         });
     }
-    if (prefix === allowCaptchaPath && current !== next && (typeof current === 'boolean' || typeof next === 'boolean'))
+    if ((prefix === allowCaptchaPath || prefix === manualSignInPath || signInPaths.has(prefix)) && current !== next && (typeof current === 'boolean' || typeof next === 'boolean'))
         return [prefix];
     return same(current, next) ? [] : [prefix || '/'];
 }
@@ -90,9 +91,9 @@ export function provenanceAfter(provenance, changed, source, now, current) {
     for (const [key, record] of provenance.entries()) {
         const path = string(key);
         if (changed.some(item => item.startsWith(`${path}/`))) {
-            // A parent stamp must never grant either permission via a sibling edit.
+            // A parent stamp must never grant a permission via a sibling edit.
             for (const leaf of leaves(at(current, path), path)) {
-                if (leaf !== allowCaptchaPath && leaf !== submitAfterApprovalPath && !has(stamped, leaf))
+                if (!signInPaths.has(leaf) && leaf !== allowCaptchaPath && leaf !== manualSignInPath && leaf !== submitAfterApprovalPath && !has(stamped, leaf))
                     set(stamped, leaf, record);
             }
         }

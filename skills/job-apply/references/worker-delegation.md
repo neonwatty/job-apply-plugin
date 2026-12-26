@@ -45,7 +45,7 @@ before resuming; do not launch a replacement against an unseen attempt.
 
 The filling agent runs the ordinary `task` and `attempt` commands itself. In
 Guided mode, it first completes the visible early account check before selection
-or acquisition; an authentication gate leaves the job queued without a claim.
+or acquisition. Leave the job queued without a claim if a gate remains. Only the top-level agent may perform [Guided Google sign-in](account-readiness.md#guided-google-sign-in).
 It then acquires the exact selected Ready job through the private attempt broker
 before form entry, and evaluates any active Autofill or Campaign authority
 before each action group. A model preference or task launch is never application
