@@ -91,8 +91,11 @@ export function signInDecision(input: Value, job: Document, grants: Grants, revi
     if (!['request-code','lookup','read','enter'].includes(stage ?? '')) return stop('interrupted');
   }
   if (!grants.allowGmailCodes) return stop('permission');
+  const issuer = read('issuer');
+  const knownIssuer = issuer === site || (emailReturn && issuer !== null
+    && boards.some(group => group.includes(site) && group.includes(issuer)));
   if (read('mailbox')?.toLowerCase() !== account || read('recipient')?.toLowerCase() !== account
-      || read('purpose') !== 'job-site' || read('issuer') !== site
+      || read('purpose') !== 'job-site' || !knownIssuer
       || /(^|\.)(google\.com|gmail\.com|googlemail\.com)$/.test(new URL(site).hostname)) return stop('email');
   if (emailReturn) return { action:'resume' };
   if (stage === 'request-code') return { action: stage };

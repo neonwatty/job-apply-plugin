@@ -17,10 +17,23 @@ export function pendingChallenge(session: Document | undefined): boolean {
 
 // A value-free blocker reference distinguishes a live isolated grant from
 // a manual handoff. A replaced grant or rotated claim cannot finish that grant.
-function challengeReference(tx: ClaimTransaction): string {
+function challengeReference(tx: ClaimTransaction, manual = false): string {
   const claim = object(get(tx.coordinator, 'claim'), 'claim');
   const binding = [string(get(tx.authority, 'activeAuthorityId')), string(get(claim, 'claimId'))];
+  if (manual) binding.push('owner-reselected');
   return 'pending_' + createHash('sha256').update(JSON.stringify(binding)).digest('hex').slice(0, 32);
+}
+
+// Progress saves advance attemptRevision. Carry the fact of reselection on
+// the existing blocker, scoped to the new claim and its current grant.
+export function reselectedChallenge(tx: ClaimTransaction, job: Document, session: Document) {
+  const previous = int(get(session, 'attemptRevision'));
+  if (previous !== null && previous < int(get(job, 'revision'))!) return challengeReference(tx, true);
+  return undefined;
+}
+
+function challengeStep(item: Value) {
+  return string(item) === 'captcha' || string(item) === 'sign_in_captcha';
 }
 
 // The browser attests continuity of the visible draft, including attachments.
@@ -32,8 +45,12 @@ export function challengeDenial(tx: ClaimTransaction, input: Document, job: Docu
     || postingFingerprint(job) !== string(get(binding, 'postingFingerprint'))) return 'unexpected_destination';
   if (!has(input, 'challenge') || isolated === pendingChallenge(session)
     || isScheduledRun(tx.jobs) || get(job, 'trackPreparation') !== null) return 'captcha';
-  const previous = session ? int(get(session, 'attemptRevision')) : null;
-  const manual = !isolated && previous !== null && previous < int(get(job, 'revision'))!;
+  const blockers = (session ? get(session, 'blockers') ?? [] : []) as Value[];
+  const manual = !isolated && session && (reselectedChallenge(tx, job, session) !== undefined || blockers.some(item => {
+    const blocker = object(item, 'blocker');
+    return string(get(blocker, 'code')) === 'captcha-required'
+      && string(get(blocker, 'reference')) === challengeReference(tx, true);
+  }));
   if (!manual && (currentRunJobIds(run).length !== 1 || !liveCaptchaEnabled(tx.profile))) return 'captcha';
   const observed = object(get(input, 'challenge'), 'challenge observation');
   if (observed.size !== 3 || get(observed, 'draftIntact') !== true
@@ -44,7 +61,6 @@ export function challengeDenial(tx: ClaimTransaction, input: Document, job: Docu
     const handoff = get(session, 'browserHandoff');
     if (handoff !== null && string(get(object(handoff, 'browser handoff'), 'state')) === 'required'
       && string(get(object(handoff, 'browser handoff'), 'reasonCode')) !== 'captcha-required') return 'captcha';
-    const blockers = (get(session, 'blockers') ?? []) as Value[];
     if (!isolated && !manual && !blockers.some(item => {
       const blocker = object(item, 'blocker');
       return string(get(blocker, 'code')) === 'captcha-required'
@@ -55,8 +71,8 @@ export function challengeDenial(tx: ClaimTransaction, input: Document, job: Docu
       return string(get(blocker, 'type')) !== 'information' && string(get(blocker, 'code')) !== 'captcha-required';
     })) return 'captcha';
     const steps = (get(session, 'handoffChecklist') ?? []) as Value[];
-    if (steps.some(item => string(item)?.startsWith('sign_in') || string(item) === 'verification')
-      || steps.filter(item => string(item) === 'captcha').length > 1) return 'captcha';
+    if (steps.some(item => !challengeStep(item) && (string(item)?.startsWith('sign_in') || string(item) === 'verification'))
+      || steps.filter(challengeStep).length > 1) return 'captcha';
   }
   return null;
 }
@@ -78,7 +94,7 @@ export async function recordChallenge(tx: ClaimTransaction, job: Document, sessi
   if (isolated) blockers.push(fromJSON({ type:'browser_handoff', code:'captcha-required', reference:challengeReference(tx) }));
   else if (has(updated, 'handoffChecklist')) {
     const steps = get(updated, 'handoffChecklist') as Value[];
-    set(updated, 'handoffChecklist', steps.filter(item => string(item) !== 'captcha'));
+    set(updated, 'handoffChecklist', steps.filter(item => !challengeStep(item)));
   }
   if (int(get(updated, 'attemptRevision')) !== int(get(job, 'revision'))) {
     set(updated, 'approvals', []);

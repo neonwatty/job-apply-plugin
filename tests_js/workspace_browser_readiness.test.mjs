@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { fromJSON } from '../runtime/contracts/workspace/values.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { applicationSignInStatus } from '../runtime/workspace-core/application-sign-in.js';
+import { signInDecision } from '../runtime/workspace-core/sign-in-decision.js';
 import { JobTracksService } from '../runtime/workspace-core/job-tracks.js';
 import { ProfileService } from '../runtime/workspace-core/profile.js';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
@@ -191,6 +192,20 @@ test('Google actions and return recheck the posting, Chrome context, visible ide
     }
     assert.equal((await check({ ...existing, profileRevision: changed })).action, 'ready');
   }
+});
+
+test('email return retains the known site issuer and requires the exact original posting', () => {
+  const site = 'https://builtin.com';
+  const issuer = 'https://accounts.builtin.com';
+  const postingUrl = site + '/job';
+  const event = { ...observed, stage: 'return', account, intendedAccount: account, gateGone: true,
+    site, postingUrl, mailbox: account, recipient: account, issuer, purpose: 'job-site', signup: false, profileRevision: 1 };
+  const check = changes => signInDecision(fromJSON({ ...event, ...changes }), fromJSON({ url: postingUrl }),
+    { ...grant, allowGmailCodes: true }, 1n, false, Date.now(), null);
+  assert.equal(check({}).action, 'resume');
+  assert.equal(check({ issuer: 'https://unrelated.invalid' }).reason, 'email');
+  assert.equal(check({ site: issuer }).reason, 'destination');
+  assert.equal(check({ signup: undefined }).reason, 'permission');
 });
 
 test('a Guided queue can inspect an existing session and park a manual step but cannot sign in', async t => {

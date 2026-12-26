@@ -139,6 +139,36 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     await state.claims.handoff('job', text(token), 'needs_info', fromJSON(handoff()), 3n);
   });
 
+  await t.test('an expired campaign does not reinstall a resolved challenge during Guided review', async () => {
+    const state = await configure(fixture, 'expired-guided', { campaign: true, enabled: false });
+    const first = await acquire(state);
+    await state.claims.handoff('job', text(first.token), 'needs_info', fromJSON(handoff()), 3n);
+    state.clock.now = state.active.expiresAt;
+    assert.equal(plain(await state.authority.status()).mode, 'guided');
+    await state.claims.select('job', 4n, true);
+    const next = await acquire(state, 5n);
+    await state.claims.handoff('job', text(next.token), 'awaiting_review', fromJSON({
+      status: 'review', handoffChecklist: [], readinessInput: readyPacket(6) }), 6n);
+    assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
+  for (const reminder of ['captcha', 'sign_in_captcha']) {
+    await t.test('progress preserves owner clearance for a reselected ' + reminder + ' handoff', async () => {
+      const state = await configure(fixture, reminder, { campaign: true, queue: true, enabled: false });
+      const first = await acquire(state);
+      await state.claims.handoff('job', text(first.token), 'needs_info',
+        fromJSON(handoff('captcha-required', reminder)), 3n);
+      await state.claims.select('job', 4n, true);
+      const next = await acquire(state, 5n);
+      await state.claims.progress('job', text(next.token), fromJSON({ status: 'active', handoffChecklist: [] }));
+      assert.equal((await next.check(fill)).authorized, false);
+      assert.equal((await next.check(resume)).authorized, true);
+      assert.deepEqual((await read(state.root, 'sessions/job.json')).handoffChecklist, []);
+      await state.claims.handoff('job', text(next.token), 'awaiting_review', fromJSON({
+        status: 'review', readinessInput: readyPacket(6) }), 6n);
+    });
+  }
+
   await t.test('a reselected campaign job can resume ordinary filling after owner clearance with challenges off', async () => {
     const state = await configure(fixture, 'manual-campaign', { campaign: true, queue: true, enabled: false });
     const first = await acquire(state);
@@ -153,6 +183,23 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     await state.claims.handoff('job', text(next.token), 'awaiting_review', fromJSON({
       status: 'review', readinessInput: readyPacket(6) }), 6n);
     assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
+  await t.test('a new manual gate replaces resolved sign-in while preserving unrelated pending work', async () => {
+    const state = await configure(fixture, 'two-gates', { campaign: true, queue: true, enabled: false });
+    const first = await acquire(state);
+    await state.claims.handoff('job', text(first.token), 'needs_info', fromJSON({
+      ...handoff('login-required', 'sign_in'), handoffChecklist: ['sign_in', 'required_question'],
+    }), 3n);
+    await state.claims.select('job', 4n, true);
+    const second = await acquire(state, 5n);
+    const parked = plain(await state.claims.handoff('job', text(second.token), 'needs_info', fromJSON(handoff()), 6n));
+    assert.deepEqual(parked.session.handoffChecklist, ['captcha', 'required_question']);
+    await state.claims.select('job', 7n, true);
+    const third = await acquire(state, 8n);
+    assert.equal((await third.check(resume)).authorized, true);
+    assert.deepEqual((await read(state.root, 'sessions/job.json')).handoffChecklist, ['required_question']);
+    await state.claims.handoff('job', text(third.token), 'needs_info', fromJSON({ status: 'active' }), 9n);
   });
 });
 

@@ -11,6 +11,7 @@ import type { Document, Value } from './values.js';
 export interface ClaimSessionContext {
   now:string; attemptRevision:Value; ats:Value; existing:Document|null; answers:Document;
   retainChallenge?: boolean;
+  reselectedChallenge?: string | undefined;
 }
 const clone = (value: Value): Value => parse(serialize(value));
 const manualGates = ['login-required', 'captcha-required', 'account-creation-required', 'mfa-required', 'email-verification-required'];
@@ -25,10 +26,13 @@ export function hasPendingChallenge(session: Document): boolean {
   return hasGate(session, ['captcha-required']) || (Array.isArray(list) &&
     list.some(item => member(item, ['captcha', 'sign_in_captcha'])));
 }
-function retainChecklist(existing: Document, reported: Value[]): Value[] {
+function retainChecklist(existing: Document, reported: Value[], newAttempt: boolean): Value[] {
   const result = [...reported];
   const unmatched = reported.map(string);
   for (const action of fallback(existing, 'handoffChecklist', []) as Value[]) {
+    // A reselected job can encounter a different gate after the owner
+    // completed the previous one. Respect its updated list of manual steps.
+    if (newAttempt && (string(action)?.startsWith('sign_in') || member(action, ['verification', 'captcha']))) continue;
     const index = unmatched.indexOf(string(action));
     if (index < 0) result.push(action);
     else unmatched.splice(index, 1);
@@ -66,7 +70,8 @@ export function buildClaimSession(applicationId: string, incoming: Document, con
     && (context.retainChallenge || hasGate(incoming, manualGates) || hasPendingChallenge(incoming));
   if (existing && string(status) === 'active') {
     if (gated || !has(incoming, 'pendingFields')) retainClaimPending(existing, pending);
-    if (gated) checklist = retainChecklist(existing, checklist as Value[]);
+    if (gated) checklist = retainChecklist(existing, checklist as Value[],
+      has(incoming, 'handoffChecklist') && !same(get(existing, 'attemptRevision'), attempt));
   }
   let readiness: Value = null;
   if (has(incoming,'readinessInput')) {
@@ -97,7 +102,9 @@ export function buildClaimSession(applicationId: string, incoming: Document, con
   if (context.retainChallenge && existing) {
     const previous = (fallback(existing, 'blockers', []) as Value[])
       .find(item => string(get(object(item, 'blocker'), 'code')) === 'captcha-required');
-    blockers.push(object(previous ?? fromJSON({ type:'browser_handoff', code:'captcha-required' }), 'challenge blocker'));
+    const blocker = object(clone(previous ?? fromJSON({ type:'browser_handoff', code:'captcha-required' })), 'challenge blocker');
+    if (context.reselectedChallenge) set(blocker, 'reference', text(context.reselectedChallenge));
+    blockers.push(blocker);
   }
   const unique = [...new Map(blockers.map(item => [canonicalJson(item),item])).values()];
   const browserReasons = [...agentCodes,'none','owner-upload-required','final-review-required','form-observation-inaccessible','required-control-inaccessible'];

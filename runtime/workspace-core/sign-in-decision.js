@@ -107,8 +107,11 @@ export function signInDecision(input, job, grants, revision, manual, now, profil
     }
     if (!grants.allowGmailCodes)
         return stop('permission');
+    const issuer = read('issuer');
+    const knownIssuer = issuer === site || (emailReturn && issuer !== null
+        && boards.some(group => group.includes(site) && group.includes(issuer)));
     if (read('mailbox')?.toLowerCase() !== account || read('recipient')?.toLowerCase() !== account
-        || read('purpose') !== 'job-site' || read('issuer') !== site
+        || read('purpose') !== 'job-site' || !knownIssuer
         || /(^|\.)(google\.com|gmail\.com|googlemail\.com)$/.test(new URL(site).hostname))
         return stop('email');
     if (emailReturn)
