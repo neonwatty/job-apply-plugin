@@ -1,4 +1,7 @@
 export const recoverySteps = {
+    login: 'Sign in on the job site.',
+    signup: 'Create an account on the job site.',
+    captcha: 'Complete the CAPTCHA on the job site.',
     phone: 'Verify your phone on the job site.',
     security: 'Complete the password, identity or multi-factor check yourself.',
     consent: 'Review additional access or required marketing consent.',
@@ -9,4 +12,23 @@ export const recoverySteps = {
     interrupted: 'Check whether sign-in or registration already succeeded before resuming.',
     tabs: 'Finish an open draft or free an agent tab.',
 };
+export function parkingMessage(reason, revision) {
+    return 'Application paused (revision ' + revision + '). ' + recoverySteps[reason];
+}
+// Show only a known last line written for this pause. Never project free-form
+// notes or let a reminder from a previous selection authorize any action.
+export function parkedReminder(notes, revision) {
+    if (!notes)
+        return undefined;
+    const last = notes.slice(notes.lastIndexOf('\n') + 1);
+    const reason = Object.keys(recoverySteps).find(key => parkingMessage(key, revision) === last);
+    return reason && recoverySteps[reason];
+}
+export const reminderGates = new Map([
+    ['login', ['login-required', 'sign_in']],
+    ['signup', ['account-creation-required', 'sign_in']],
+    ['captcha', ['captcha-required', 'captcha']],
+    ['email', ['email-verification-required', 'verification']],
+    ['security', ['mfa-required', 'verification']],
+]);
 export const signInActions = Object.fromEntries(Object.entries(recoverySteps).map(([key, label]) => ['sign_in_' + key, label]));

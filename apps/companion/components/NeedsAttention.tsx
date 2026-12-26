@@ -119,6 +119,7 @@ export function NeedsAttention({client,openJob,selectedId,select,back,refreshKey
               <h2 tabIndex={-1} data-workspace-focus="attention-detail">{attentionReasons[selected.reasonCode]}</h2>
               <p className="focus-guidance">{upload
                 ? 'The agent paused at the upload control. Attach your saved resume in your application tab.'
+                : selected.parkedStep ? selected.parkedStep
                 : confirmBrowserStep ? 'A browser action was recorded. Check your application tab or ask Job Apply to confirm the current step.'
                 : attentionGuidance[selected.reasonCode]}</p>
               <button className="primary" type="button" data-workspace-focus={`attention-action:${selected.jobId}`}

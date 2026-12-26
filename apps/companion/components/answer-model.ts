@@ -69,3 +69,12 @@ export function answerCreateMutation(draft: Document, remember: boolean): string
   set(result, 'rememberSensitive', remember);
   return serialize(result);
 }
+
+export function guidedUseMutation(base: Document, enabled: boolean): string {
+  const result = new PythonObject<Value>();
+  set(result, 'guidedUseId', get(base, 'guidedUseId'));
+  set(result, 'guidedUse', text(enabled ? 'allow' : 'revoke'));
+  set(result, 'expectedRevision', get(base, 'revision'));
+  set(result, 'ownerConfirmed', true);
+  return serialize(result);
+}

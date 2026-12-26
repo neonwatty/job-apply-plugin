@@ -95,6 +95,7 @@ export const storeRequiredOptions: Record<string, string[]> = {
   'answer-find': ['--question'],
   'answer-reveal': ['--key'],
   'answer-observe': ['--input'],
+  'answer-guided-use': ['--key', '--expected-id', '--decision', '--expected-revision', '--owner-confirmed'],
   'answer-review': ['--key', '--decision', '--expected-revision'],
   'answer-update': ['--key', '--input', '--expected-revision'],
   'answer-trash': ['--key', '--expected-revision'],

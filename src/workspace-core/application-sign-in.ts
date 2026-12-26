@@ -9,7 +9,7 @@ import type { Value } from '../contracts/workspace/values.js';
 import type { ClaimRepository } from './claims.js';
 import { isScheduledRun } from './track-preparation.js';
 import { sessionRevision } from '../contracts/workspace/answer-resolution.js';
-import { recoverySteps, signInActions, type Block } from '../contracts/workspace/sign-in-actions.js';
+import { parkedReminder, parkingMessage, recoverySteps, reminderGates, signInActions, type Block } from '../contracts/workspace/sign-in-actions.js';
 import { signInDecision } from './sign-in-decision.js';
 
 export function applicationSignInStatus(repository: ClaimRepository, id: string, expected: bigint,
@@ -74,6 +74,14 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
         const mustRequire = !handoff || ['not_required','complete'].includes(string(get(handoff,'state')) ?? '');
         if (mustRequire || !prior.some(item => string(item) === action)) {
           const checklist = prior.filter(item => !Object.hasOwn(signInActions,string(item) ?? ''));
+          // Only the first park can refine the attempt's original gate.
+          // Later parks replace the specific step, never a separate control.
+          const firstPark = checklist.length === prior.length;
+          const gate = firstPark ? reminderGates.get(park) : undefined;
+          const generic = gate && handoff && !mustRequire && string(get(handoff,'reasonCode')) === gate[0]
+            ? gate[1] : undefined;
+          const index = generic ? checklist.findIndex(item => string(item) === generic) : -1;
+          if (index >= 0) checklist.splice(index, 1);
           if (checklist.length >= 32) throw new JobsError('preserve the full existing handoff checklist');
           set(retained,'handoffChecklist',[...checklist,text(action)]);
           if (mustRequire) {
@@ -92,13 +100,13 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
       }
       const prior = get(job,'notes');
       if (prior !== null && string(prior) === null) throw new JobsError('preserve existing notes before parking');
-      const message = 'Sign-in paused. ' + recoverySteps[park as Block];
       const notes = string(prior) ?? '';
-      if (notes.endsWith(message) && string(get(job,'status')) === 'needs_info') {
+      if (needsInfo && parkedReminder(notes, expected) === recoverySteps[park as Block]) {
         return set(object(fromJSON({id:jobId,status:'needs_info',reason:park,claim:null}),'parked job'),
           'revision',get(job,'revision'));
       }
-      if (!notes.endsWith(message)) set(job,'notes',text(notes ? notes + '\n' + message : message));
+      const message = parkingMessage(park as Block, expected + 1n);
+      set(job,'notes',text(notes ? notes + '\n' + message : message));
       await markNeedsInfo();
       return set(object(fromJSON({id: jobId, status:'needs_info', reason:park, claim:null}),'parked job'),
         'revision', get(job,'revision'));

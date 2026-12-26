@@ -5,6 +5,7 @@ import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationA
   applicationAuthorityOperations, applicationAuthorityProjection, applicationOrigin, replaceAuthority,
   validateApplicationAuthority, validateApplicationAuthorityDocument, validateBoundSensitiveAnswer }
   from '../contracts/workspace/application-authority.js';
+import { matchesGuidedUse } from '../contracts/workspace/guided-answer-use.js';
 import { answerRevision, sensitiveAnswer } from '../contracts/workspace/answers.js';
 import { claimTime } from '../contracts/workspace/claim-time.js';
 import { requireClaim } from '../contracts/workspace/claims.js';
@@ -14,7 +15,7 @@ import { fromJSON, get, has, int, integer, keys, object, set, string, text, Jobs
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord } from './job-preflight.js';
-import { boundCoverLetter, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
+import { boundCoverLetter, isScheduledRun, sameScheduledDestination, scheduledOperation } from './track-preparation.js';
 import { matchesNormalHandoffPosting, type NormalHandoffFixture } from './normal-handoff-fixture.js';
 import { normalTrackPolicy, requireNormalTrack } from './normal-handoff-track-policy.js';
 import type { SubmissionLedger } from './live-submission.js';
@@ -98,7 +99,9 @@ export class ApplicationAuthorityService {
         if (raw !== null) set(item, 'revision', get(object(raw, 'job'), 'revision'));
         jobs.push(item); if (next === null && status === 'ready') next = item;
       }
-      set(result, 'jobs', jobs); if (next !== null) set(result, 'nextJob', next); return result;
+      set(result, 'jobs', jobs);
+      if (next !== null && string(get(projection, 'status')) === 'active') set(result, 'nextJob', next);
+      return result;
     });
   }
 
@@ -194,6 +197,41 @@ export class ApplicationAuthorityService {
     });
   }
 
+  // Only the attempt broker binds this one-field decision to its private live claim.
+  guidedAnswer(input: Document, attemptRevision: bigint, trackRunId?: string): Promise<Document> {
+    const deny = (reasonCode: string) => doc({ authorized: false, mode: 'guided', reasonCode, interrupt: true });
+    const interrupt = applicationAuthorityInterrupt(get(input, 'interrupts'));
+    if (interrupt) return Promise.resolve(deny(interrupt));
+    const operations = strings(get(input, 'operations'), 'guided operations');
+    const refs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
+    if (trackRunId !== undefined || this.normal || operations.length !== 1 || operations[0] !== 'fill_confirmed_answer'
+      || strings(get(input, 'answerRefs'), 'ordinary answers').length || refs.length !== 1) {
+      return Promise.resolve(deny('sensitive_current_use_not_approved'));
+    }
+    const id = safeId(string(get(input, 'jobId')));
+    return this.repository.applicationAuthorityTransaction(async tx => {
+      const now = this.now();
+      try { requireClaim(tx.coordinator, tx.jobs, id, get(input, 'claimToken'), now); }
+      catch { return deny('claim_missing_or_expired'); }
+      const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), id), 'job');
+      const destination = string(get(input, 'destinationUrl'));
+      if (!destination?.startsWith('https://') || destination !== string(get(job, 'url'))) {
+        return deny('unexpected_destination');
+      }
+      const authority = applicationAuthorityProjection(tx.authority, now);
+      if (int(get(job, 'revision')) !== attemptRevision || string(get(authority, 'mode')) !== 'guided' || string(get(authority, 'status')) !== 'active'
+        || isScheduledRun(tx.jobs) || get(job, 'trackPreparation') !== null
+        || get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true) {
+        return deny('canonical_data_changed');
+      }
+      const answer = currentAnswer(tx.answers, refs[0]!, true);
+      if (!answer || !matchesGuidedUse(answer, object(get(input, 'guidedUse'), 'guided use'), job)) {
+        return deny('sensitive_current_use_not_approved');
+      }
+      return doc({ authorized: true, mode: 'guided', reasonCode: 'guided_answer_authorized', interrupt: false, operations });
+    });
+  }
+
   evaluate(value: Value, trackRunId?: string): Promise<Document> {
     const input = object(value, 'application authority evaluation');
     exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts'],
@@ -211,7 +249,9 @@ export class ApplicationAuthorityService {
     const answerRefs = strings(get(input, 'answerRefs'), 'application answer references');
     const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
     return this.repository.applicationAuthorityTransaction(async tx => {
-      if (isolated && (!liveCaptchaEnabled(tx.profile) || answerRefs.length || sensitiveRefs.length)) {
+      // A single-application preference never authorizes a queue challenge.
+      if (isolated && (trackRunId || this.normal || !liveCaptchaEnabled(tx.profile) || answerRefs.length || sensitiveRefs.length
+        || string(get(applicationAuthorityProjection(tx.authority, this.now()), 'mode')) !== 'autofill_to_review')) {
         return doc({ authorized:false, mode:'guided', reasonCode:'captcha', interrupt:true });
       }
       if (trackRunId) {

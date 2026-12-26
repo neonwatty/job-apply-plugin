@@ -107,6 +107,7 @@ test('native application authority is revisioned, claim-bound, redacted, and fin
     let progress=plain(await authority.progress());assert.equal(progress.counts.ready,2);assert.equal(progress.nextJob.jobId,'job');
     const paused=plain(await authority.control('pause',1n));assert.equal(paused.status,'paused');assert.equal(paused.revision,2);
     await assert.rejects(()=>authority.control('pause',2n),/current state/);
+    assert.equal(plain(await authority.progress()).nextJob,null);
     const resumed=plain(await authority.control('resume',2n));assert.equal(resumed.status,'active');assert.equal(resumed.revision,3);
     const acquired=plain(await other.claims.acquire('job',text('Campaign worker'),2n));
     progress=plain(await authority.progress());assert.equal(progress.counts.inProgress,1);assert.equal(progress.nextJob.jobId,'other');

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { answerIntent, answerKey, answerNames, answerPatchFields, answerRevision, answerReviews, answerStates, answerView, consentIntent, fallback, normalizeAliases, normalizeAnswerQuestion, sameAnswerScope, sensitiveAnswer, validateAnswer, validateAnswers, validateConsentIntent } from '../contracts/workspace/answers.js';
+import { eligibleForGuidedUse, guidedUseAllowed, hasGuidedDecision } from '../contracts/workspace/guided-answer-use.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { copy, get, has, int, integer, keys, object, same, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
@@ -19,7 +21,11 @@ export interface AnswerQuery {
 }
 export function answerProjection(record: Document, references: AnswerReferenceCounts, detail = false, reveal = false): Document {
   const view = answerView(record), result = emptyObject();
-  for (const key of keys(view)) if (key !== 'value' && (key !== 'answerIntent' || reveal)) set(result, key, get(view, key));
+  for (const key of keys(view)) if (key !== 'guidedUseId' && key !== 'guidedUseGrant' && key !== 'guidedUseAllowed' && key !== 'value' && (key !== 'answerIntent' || reveal)) set(result, key, get(view, key));
+  if (eligibleForGuidedUse(record)) {
+    set(result, 'guidedUseAllowed', guidedUseAllowed(record));
+    set(result, 'guidedUseId', fallback(record, 'guidedUseId', text('legacy')));
+  }
   if (answerIntent(view) !== null) set(result, 'hasAnswerIntent', true);
   set(result, 'hasValue', get(view, 'value') !== null);
   set(result, 'valueRedacted', sensitiveAnswer(view) && get(view, 'value') !== null);
@@ -126,6 +132,42 @@ export class AnswersService {
       return set(result, 'hasMore', offset + Math.min(limit, Math.max(0, records.length - offset)) < records.length);
     });
   }
+  setGuidedUse(key: string, revision: bigint, decision: string, ownerConfirmed: boolean, expectedId: string): Promise<Document> {
+    if (!ownerConfirmed || !['allow', 'revoke'].includes(decision)) {
+      throw new JobsError('guided answer use requires an explicit owner decision');
+    }
+    return this.repository.answerTransaction(async (raw, save, references) => {
+      const document = validateAnswers(raw);
+      const current = object(get(object(get(document, 'answers'), 'answers'), key), 'answer');
+      if (answerRevision(current) !== revision) throw new JobsError('answer revision conflict');
+      if (!eligibleForGuidedUse(current)) throw new JobsError('answer is not eligible for guided reuse');
+      if (!expectedId || expectedId !== string(fallback(current, 'guidedUseId', text('legacy')))) {
+        throw new JobsError('answer revision conflict');
+      }
+      const enabled = decision === 'allow';
+      if (enabled) {
+        for (const [otherKey, rawAnswer] of object(get(document, 'answers'), 'answers').entries()) {
+          const other = object(rawAnswer, 'answer');
+          if (string(otherKey) !== key && guidedUseAllowed(other)
+            && same(get(other, 'fieldClass'), get(current, 'fieldClass'))) {
+            throw new JobsError('revoke the existing permission for this question first');
+          }
+        }
+      }
+      if (guidedUseAllowed(current) === enabled) return answerProjection(current, references, true);
+      const now = text(this.now());
+      const updated = copy(current);
+      const next = integer(revision + 1n);
+      const grant = set(set(emptyObject(), 'source', text('user')), 'enabled', enabled);
+      set(grant, 'answerRevision', next);
+      set(grant, 'updatedAt', now);
+      set(updated, 'guidedUseGrant', grant);
+      set(updated, 'revision', next);
+      set(updated, 'updatedAt', now);
+      await this.save(document, updated, key, save);
+      return answerProjection(updated, references, true);
+    });
+  }
   update(key: string, value: Value, revision: bigint, rememberSensitive = false, review: 'accepted' | 'declined' | null = null): Promise<Document> {
     const patch = object(value, 'answer patch');
     if ((!patch.size && review === null) || keys(patch).some(field => !answerPatchFields.has(field))) throw new JobsError('answer patch contains unsupported fields');
@@ -162,6 +204,9 @@ export class AnswersService {
   }
   put(value: Value, rememberSensitive = false, revision: bigint | null = null): Promise<Document> {
     const incoming = object(value, 'answer'), scope = object(fallback(incoming, 'scope', emptyObject()), 'answer scope');
+    if (has(incoming, 'guidedUseId') || has(incoming, 'guidedUseGrant') || has(incoming, 'guidedUseAllowed')) {
+      throw new JobsError('set guided use separately from saving an answer');
+    }
     const question = string(get(incoming, 'question'));
     if (get(incoming, 'key') !== null && string(get(incoming, 'key')) === null) throw new JobsError('answer key must be a non-empty string');
     const key = string(get(incoming, 'key')) ?? (question === null ? null : answerKey(question, scope));
@@ -232,11 +277,24 @@ export class AnswersService {
       set(updated, 'observationCount', integer((current ? int(fallback(current, 'observationCount', integer(0n)))! : 0n) + 1n));
       set(updated, 'revision', integer(current ? answerRevision(current) + 1n : 1n));
       set(updated, 'updatedAt', now);
+      // A repeated observation changes only counters and timestamps. Preserve
+      // the current owner decision without making stale field requests valid.
+      if (current && hasGuidedDecision(current)) {
+        const grant = copy(object(get(current, 'guidedUseGrant'), 'guided use grant'));
+        set(updated, 'guidedUseGrant', set(grant, 'answerRevision', get(updated, 'revision')));
+      }
       await this.save(document, updated, key, save);
       return answerProjection(updated, references, true);
     });
   }
   private async save(document: Document, record: Document, key: string, save: (document: Document) => Promise<void>): Promise<void> {
+    // Only pre-upgrade records can have a legacy identity. Even a same-key
+    // replacement created in the same second has a fresh identity.
+    if (eligibleForGuidedUse(record) && !has(record, 'guidedUseId')) set(record, 'guidedUseId', text(randomUUID()));
+    const grant = get(record, 'guidedUseGrant');
+    if (grant !== null && int(get(object(grant, 'guided use grant'), 'answerRevision')) !== answerRevision(record)) {
+      record.delete(text('guidedUseGrant'));
+    }
     validateAnswer(key, record);
     collision(document, record, key);
     const answers = set(copy(object(get(document, 'answers'), 'answers')), key, record);

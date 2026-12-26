@@ -1,4 +1,7 @@
 export const recoverySteps = {
+  login: 'Sign in on the job site.',
+  signup: 'Create an account on the job site.',
+  captcha: 'Complete the CAPTCHA on the job site.',
   phone: 'Verify your phone on the job site.',
   security: 'Complete the password, identity or multi-factor check yourself.',
   consent: 'Review additional access or required marketing consent.',
@@ -10,6 +13,27 @@ export const recoverySteps = {
   tabs: 'Finish an open draft or free an agent tab.',
 } as const;
 export type Block = keyof typeof recoverySteps;
+
+export function parkingMessage(reason: Block, revision: bigint): string {
+  return 'Application paused (revision ' + revision + '). ' + recoverySteps[reason];
+}
+
+// Show only a known last line written for this pause. Never project free-form
+// notes or let a reminder from a previous selection authorize any action.
+export function parkedReminder(notes: string | null, revision: bigint): string | undefined {
+  if (!notes) return undefined;
+  const last = notes.slice(notes.lastIndexOf('\n') + 1);
+  const reason = (Object.keys(recoverySteps) as Block[]).find(key => parkingMessage(key, revision) === last);
+  return reason && recoverySteps[reason];
+}
+
+export const reminderGates = new Map([
+  ['login', ['login-required', 'sign_in']],
+  ['signup', ['account-creation-required', 'sign_in']],
+  ['captcha', ['captcha-required', 'captcha']],
+  ['email', ['email-verification-required', 'verification']],
+  ['security', ['mfa-required', 'verification']],
+]);
 
 export const signInActions: Record<string,string> = Object.fromEntries(
   Object.entries(recoverySteps).map(([key, label]) => ['sign_in_' + key, label]));

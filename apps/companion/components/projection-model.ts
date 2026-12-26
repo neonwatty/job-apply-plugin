@@ -119,14 +119,31 @@ function summary(d: Document | null): SessionSummary {
     ...(d && has(d,'attemptRevision') && get(d,'attemptRevision') !== null ? {attemptRevision:revision(d,'attemptRevision')} : {}),
   };
 }
+const manualActions = new Map([
+  ['login-required', { code: 'sign_in', label: 'Sign in' }],
+  ['account-creation-required', { code: 'sign_in', label: 'Create a job site account' }],
+  ['captcha-required', { code: 'captcha', label: 'Complete CAPTCHA' }],
+  ['email-verification-required', { code: 'verification', label: signInActions.sign_in_email! }],
+  ['mfa-required', { code: 'verification', label: 'Complete multi-factor authentication' }],
+]);
 const uploadBlockerCodes = new Set([
   'owner-upload-required', 'required-upload-missing', 'external-upload-capability-unavailable',
 ]);
 export function recordedFormActions(session: SessionSummary): string[] {
-  const checklist = session.handoffChecklist;
+  const checklist = [...session.handoffChecklist];
+  const manual = session.handoff === 'required' && manualActions.get(session.handoffReason ?? '');
+  const specific = checklist.some(code => Object.hasOwn(signInActions, code));
+  // A more recent sign-in check replaces the attempt's original gate.
+  // Other checklist items still represent independent outstanding work.
+  const showManual = manual && !specific;
+  if (manual && showManual) {
+    const generic = checklist.indexOf(manual.code);
+    if (generic >= 0) checklist.splice(generic, 1);
+  }
   const uploadRequired = session.handoff === 'required' && session.handoffReason === 'owner-upload-required';
   const actions = handoffChecklistLabels(uploadRequired && !checklist.includes('resume_upload')
     ? ['resume_upload', ...checklist] : checklist);
+  if (manual && showManual) actions.unshift(manual.label);
   if (uploadRequired && actions.length === 1 && session.blockers.some(({code}) => !uploadBlockerCodes.has(code))) {
     actions.push('Review the remaining form checks');
   }
@@ -143,6 +160,7 @@ export function savedSignInSteps(session: SessionSummary): string[] {
   return handoffChecklistLabels(session.handoffChecklist.filter(code => Object.hasOwn(signInActions,code)));
 }
 export interface AttentionItem {
+  parkedStep?: string;
   jobId:string; status:string; revision:bigint; reasonCode:AttentionReason; attentionAt:string; missingInformationCount:bigint; session:SessionSummary;
 }
 export function attentionProjection(raw:string): {items:AttentionItem[]} {
@@ -150,7 +168,11 @@ export function attentionProjection(raw:string): {items:AttentionItem[]} {
   const items=array(doc,'items').map(value=>{
     const item=object(value,'attention item'), reasonCode=str(item,'reasonCode');
     if (!Object.hasOwn(attentionReasons,reasonCode)) throw Error('Invalid attention reason');
+    const guidance = string(get(item,'guidance'));
+    const parkedStep = reasonCode === 'browser_action_required' && guidance && Object.values(signInActions).includes(guidance)
+      ? guidance : undefined;
     return {jobId:str(item,'jobId'),status:str(item,'status'),revision:revision(item,'revision'),reasonCode:reasonCode as AttentionReason,
+      ...(parkedStep ? { parkedStep } : {}),
       attentionAt:str(item,'attentionAt'),missingInformationCount:revision(item,'missingInformationCount',0n),session:summary(nullableRecord(get(item,'session')))};
   });
   if (new Set(items.map(item=>item.jobId)).size !== items.length) throw Error('Duplicate attention job');

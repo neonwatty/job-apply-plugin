@@ -1,3 +1,4 @@
+import { parkedReminder } from '../contracts/workspace/sign-in-actions.js';
 import { taskJobProjection } from './task-job-projection.js';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../contracts/workspace/canonical-json.js';
@@ -131,10 +132,13 @@ async function attentionRows(tx: ProjectionTransaction, now: string): Promise<Do
         else if (reason === 4 && missing === 0 && consentOnly(session)) reason = 5;
       }
     }
+    const reminder = status === 'needs_info'
+      ? parkedReminder(string(get(job, 'notes')), int(get(job, 'revision'))!) : undefined;
+    if (reminder) reason = 3;
     const [code, reasonLabel, defaultGuidance] = reasons[reason]!;
     const guidance = code === 'awaiting_human_review' && agentSubmissionEnabled
       ? 'Open Job details and check the draft in your application tab. You can submit it yourself or approve the reviewed application in chat.'
-      : defaultGuidance;
+      : reminder ?? defaultGuidance;
     const row = doc({jobId:id, status, reasonCode:code, reasonLabel, guidance, missingInformationCount:missing});
     set(row, 'revision', get(job, 'revision'));
     set(row, 'priority', get(job, 'priority') ?? integer(0n));

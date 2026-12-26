@@ -121,7 +121,9 @@ Semantic lookup is a read-only adapter over the frozen deterministic matcher. Th
 
 Cleanup is always two-phase. Preview recomputes unambiguous accepted-winner/pending-duplicate proposals without mutation. Approval requires the exact preview token, both exact revisions, the selected pair, and explicit owner confirmation; drift rejects before the existing crash-safe merge journal. No automatic cleanup occurs.
 
-Only a non-sensitive `confirmed` answer with matching scope may be reused without asking. `inferred`, `missing`, and every `sensitive` record require review. A stored sensitive value must carry the helper-generated consent timestamp, and the agent still reconfirms it before use.
+A non-sensitive `confirmed` answer with matching scope may be reused without asking. For the two supported US questions check [reusable Guided permission](answers.md#reusable-guided-permission) at the live control. `inferred`, `missing`, and every `sensitive` record require review. A stored sensitive value must carry the helper-generated consent timestamp, and the agent still verifies current authority before use.
+
+Use the returned revision and guidedUseId for permission changes. A replacement answer has its own identity even when its key and revision match a deleted record.
 
 Answer records carry orthogonal `reviewStatus` (`accepted`, `pending`, or `declined`) and optimistic revisions. Legacy active records default to accepted; their stable key and exact scope do not change. Generic put creates accepted records only. Observed questions are canonical pending missing/inferred answer records, never a second store; only dedicated review can decline them. Declined records remain durable to deduplicate later observations. Within one exact scope, normalized questions and aliases cannot collide across records. Derived-key and redirect fallback must match the target record's current exact scope; observation fails without mutation when a historical stable key is occupied at another scope.
 
