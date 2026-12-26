@@ -3,7 +3,7 @@ import type { ProfileSnapshot } from './facts-model';
 
 type Flag = typeof signInFlags[number];
 const descriptions: Record<Flag, [string, string]> = {
-  allowGoogleSignIn: ['Allow Google sign-in', 'Use an approved account already signed in to Google in Chrome.'],
+  allowGoogleSignIn: ['Allow Google sign-in', 'Use only one clearly matching approved account already signed in to Google in Chrome. Basic profile sharing needs separate permission.'],
   shareGoogleProfile: ['Share basic Google profile', 'Share only your name, email address and profile picture with the job site.'],
   createJobAccounts: ['Create job-site accounts', 'Allow signup on the selected job site, including combined sign-in and registration.'],
   allowGmailCodes: ['Use Gmail verification codes', 'Read only a matching job-site code for an active challenge in the approved mailbox. Excludes Google security and account recovery.'],
@@ -23,8 +23,9 @@ export function AuthenticationSettings({ base, disabled, manual, save, draft, se
   const valid = validAccounts(proposed);
   return <section className="workspace-panel lab-panel" aria-label="Authentication">
     <h2>Authentication</h2>
-    <p>{manual ? 'Manual sign-in is on. Saved permissions are paused.' :
-      'Guided applications can use these permissions only for a matching account.'} Marketing and additional access always require your decision.</p>
+    <p>{manual && <strong>Manual sign-in is on. Saved sign-in permissions are paused. </strong>}
+      These permissions apply only to one approved Guided application at a time. You handle new sign-ins in queues and scheduled runs.
+      Marketing and additional access always require your decision.</p>
     <fieldset className="settings-group" disabled={disabled}>
       <legend>Approved Google accounts</legend>
       {accounts.map(address => <div className="button-row" key={address}>

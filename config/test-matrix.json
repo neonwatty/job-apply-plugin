@@ -1372,6 +1372,8 @@
         "tests_js/workspace_activity_helpers_ts.test.mjs",
         "tests_js/workspace_answer_helpers_reference.test.mjs",
         "tests_js/workspace_answer_helpers_ts.test.mjs",
+        "tests_js/workspace_browser_readiness.test.mjs",
+        "tests_js/workspace_challenge_recovery.test.mjs",
         "tests_js/workspace_consent_intent_variants.test.mjs",
         "tests_js/workspace_helpers_browser_ts.test.mjs",
         "tests_js/workspace_job_upsert_model.test.mjs",

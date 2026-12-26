@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
-const [installedArgument, smokeArgument] = process.argv.slice(2);
+const [installedArgument, smokeArgument, claudeRoot] = process.argv.slice(2);
 if (!installedArgument || !smokeArgument) throw new Error('usage: native_activation.mjs /installed/plugin /smoke/root');
 const installed = await realpath(resolve(installedArgument));
 const smokeRoot = await realpath(resolve(smokeArgument));
@@ -14,7 +14,6 @@ const store = join(work, 'store');
 const legacyProfile = join(work, 'absent-legacy-profile.json');
 const emptyPath = await mkdtemp(join(work, 'empty-path-'));
 const nativeEnv = { ...process.env, PATH: emptyPath };
-const command = join(installed, 'apps/companion/command.mjs');
 const supervisorPath = join(installed, 'apps/companion/supervise.mjs');
 
 async function startSupervisor() {
@@ -60,11 +59,12 @@ async function request(running, method, path, value) {
   return { status: response.status, body: type.includes('application/json') ? await response.json() : await response.text() };
 }
 
-async function cli(surface, ...args) {
-  const result = await execute(process.execPath, [command, surface, '--root', store, ...args],
-    { cwd: installed, env: nativeEnv, timeout: 20_000 });
+async function installedCommand(root, surface, ...args) {
+  const result = await execute(process.execPath, [join(root, 'apps/companion/command.mjs'), surface, '--root', store, ...args],
+    { cwd: root, env: nativeEnv, timeout: 20_000 });
   return JSON.parse(result.stdout);
 }
+const cli = (...args) => installedCommand(installed, ...args);
 
 async function writeInput(name, value) {
   const path = join(work, name + '.json');
@@ -94,6 +94,30 @@ try {
   if (!signIn.allowExistingGoogleSignIn || !signIn.allowSignup || !signIn.allowGmailCodes
       || signIn.profileRevision !== saved.revision || JSON.stringify(signIn).includes('@')) {
     throw new Error('installed sign-in policy failed to read owner permissions privately');
+  }
+  const account = preferences.approvedGoogleAccounts[0];
+  const verify = async (name, observed, host) => {
+    const input = await writeInput(name, {
+      stage: 'readiness', profileRevision: saved.revision, host, browser: 'chrome',
+      browserProfile: 'matched', site: new URL(job.url).origin, risk: 'none', returnVerified: true,
+      postingVerified: true, postingUrl: job.url, draftVerified: true,
+      session: 'signed_in', intendedAccount: account, account, ...observed,
+    });
+    const result = await installedCommand(host === 'claude' ? claudeRoot : installed,
+      'store', 'application-sign-in-check', '--id', job.id,
+      '--expected-revision', String(job.revision), '--input', input);
+    if (JSON.stringify(result).includes('@')) throw new Error('installed readiness exposed an address');
+    return result;
+  };
+  for (const host of claudeRoot ? ['codex', 'claude'] : ['codex']) {
+    const wrong = await verify('silent-selection', { account: 'other@example.invalid' }, host);
+    const unknown = await verify('unknown-profile', { browserProfile: 'unknown' }, host);
+    const corrected = await verify('owner-corrected', {}, host);
+    if (wrong.action !== 'park' || wrong.reason !== 'identity' || unknown.reason !== 'profile'
+        || corrected.action !== 'ready' || corrected.browser !== 'chrome' || corrected.browserProfile !== 'matched') {
+      throw new Error('installed browser recovery failed for ' + host);
+    }
+    console.log('Verified installed browser recovery for ' + host);
   }
   const selected = await cli('task', 'select', '--id', job.id, '--expected-revision', String(job.revision), '--owner-confirmed');
   const acquired = await cli('attempt', 'start', '--id', job.id, '--owner', 'synthetic', '--expected-revision', String(selected.job.revision));

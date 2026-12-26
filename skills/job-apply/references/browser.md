@@ -18,6 +18,8 @@ If no valid value is saved, ask. Changing to another form instance after private
 was entered still requires fresh action-time consent under the rules below. Saved
 browser preferences never authorize authentication or data entry.
 
+Before filling, tell the owner which browser is in use and whether its profile matches, differs or cannot be observed. For Google sign-in, the intended Google account must already be signed in to that Chrome profile. Follow the [browser and profile check](account-readiness.md#browser-and-profile-check) for Guided jobs. In other modes use the same visible checks and the active attempt's interrupt and handoff procedure. Never transfer an open draft to a different browser or sign the owner out to resolve a mismatch.
+
 ### Visible-Browser Rules
 
 - Use Codex Browser/Chrome or Claude in Chrome for LinkedIn and every external application portal, according to the active host.

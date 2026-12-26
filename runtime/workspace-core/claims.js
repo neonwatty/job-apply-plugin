@@ -6,7 +6,8 @@ import { safeId, validateJob } from '../contracts/workspace/jobs.js';
 import { strip } from '../contracts/workspace/job-url.js';
 import { copy, fromJSON, get, has, int, integer, object, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
-import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { activeApplicationAuthority, consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { pendingChallenge } from './challenge-recovery.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 const doc = (value) => object(fromJSON(value), 'claim result');
@@ -339,7 +340,11 @@ export class ClaimsService {
     }
     session(tx, job, incoming, now = this.now()) {
         const id = string(get(job, 'id'));
+        const existing = tx.sessions.find(session => string(get(session, 'applicationId')) === id);
+        const authority = activeApplicationAuthority(tx.authority);
+        const retainChallenge = pendingChallenge(existing) && authority !== null
+            && get(authority, 'jobBindings').some(item => string(get(object(item, 'binding'), 'jobId')) === id);
         return buildClaimSession(id, incoming, { now, attemptRevision: get(job, 'revision'), ats: get(job, 'ats'),
-            existing: tx.sessions.find(session => string(get(session, 'applicationId')) === id) ?? null, answers: tx.answers });
+            existing: existing ?? null, answers: tx.answers, retainChallenge });
     }
 }

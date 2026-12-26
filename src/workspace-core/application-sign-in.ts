@@ -31,12 +31,15 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
     const now = new Date();
     const authority = applicationAuthorityProjection(tx.authority, now.toISOString());
     const delivery = await tx.readLiveSubmissions?.([jobId]);
-    const eligible = run !== null && currentRunJobIds(run).includes(jobId)
-      && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
+    const ids = run ? currentRunJobIds(run) : [];
+    const inspectable = ids.includes(jobId)
       && ['saved', 'ready', 'needs_info'].includes(string(get(job, 'status')) ?? '')
-      && string(get(authority, 'mode')) === 'guided' && delivery?.get(jobId) === null
+      && delivery?.get(jobId) === null
       && !tx.history.some(event => string(get(event,'applicationId')) === jobId && ['event','status'].some(key =>
         ['completed','submitted','confirmed_submitted','applied'].includes(string(get(event,key)) ?? '')));
+    const canPark = inspectable && !isScheduledRun(tx.jobs) && get(job, 'trackPreparation') === null
+      && string(get(authority, 'mode')) === 'guided';
+    const eligible = canPark && ids.length === 1;
     // Partial answer resolution advances the job revision but preserves the attempt.
     const needsInfo = string(get(job,'status')) === 'needs_info';
     const retained = tx.sessions.find(session => {
@@ -48,7 +51,7 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
           || (Array.isArray(checklist) && checklist.some(item => Object.hasOwn(signInActions,string(item) ?? ''))));
     });
     if (park !== undefined) {
-      if (!eligible || !Object.hasOwn(recoverySteps,park)) throw new JobsError('cannot park this sign-in');
+      if (!canPark || !Object.hasOwn(recoverySteps,park)) throw new JobsError('cannot park this sign-in');
       // Updating the row would detach the current handoff from its attempt revision.
       if (expectedSession !== (retained ? String(sessionRevision(retained)) : undefined)) {
         throw new JobsError('sign-in session revision conflict');
@@ -112,8 +115,11 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
         'revision', get(job,'revision'));
     }
     if (observation !== undefined) {
-      if (!eligible) throw new JobsError('job is not eligible for Guided authentication');
-      return fromJSON(signInDecision(observation, job, grants, revision, manual, now.getTime()));
+      if (!inspectable) throw new JobsError('job is not eligible for Guided authentication');
+      if (!eligible && string(get(object(observation, 'sign-in observation'), 'stage')) !== 'readiness') {
+        return fromJSON({action:'park', reason:'permission', next:recoverySteps.permission});
+      }
+      return fromJSON(signInDecision(observation, job, grants, revision, manual, now.getTime(), profile));
     }
     const enabled = eligible && !manual && grants.approvedGoogleAccounts.length > 0;
     return set(object(fromJSON({

@@ -1,4 +1,6 @@
 import { AuthenticationSettings } from './AuthenticationSettings';
+import { PythonObject } from '../../../src/contracts/python-object';
+import { get, string, type Document } from '../../../src/contracts/workspace/values';
 import { signInPreferences } from '../../../src/contracts/workspace/sign-in-permissions';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { ApiError,type Client } from './client';
@@ -10,6 +12,23 @@ import { captchaEnabled, manualSignInRequired, submitAfterApprovalEnabled } from
 import { ScreeningSourcesSettings } from './ScreeningSourcesSettings';
 import { createSubmissionLabClient, type TrackAutoSettingsState } from './submission-lab-client';
 import './submission-lab.css';
+
+function BrowserReadiness({ profile }: { profile: Document }) {
+  // The editor proposes defaults even when no preference has been saved.
+  const saved = get(profile, 'applicationPreferences');
+  const read = (key: string) => saved instanceof PythonObject ? string(get(saved, key)) : null;
+  const browser = read('preferredBrowser');
+  const preferred = browser === 'chrome' ? 'Chrome' : browser === 'codex_browser' ? 'the Codex built-in browser' : null;
+  const alternate = browser === 'chrome' ? 'the Codex built-in browser' : 'Chrome';
+  return <section className="workspace-panel lab-panel" aria-label="Browser readiness">
+    <h2>Browser readiness</h2>
+    <p>{preferred ? <>Codex prefers <strong>{preferred}</strong>. If unavailable, Codex {read('browserFallback') === 'other_supported'
+      ? <>can use {alternate} for a new job.</> : 'asks before switching.'}</>
+      : 'No browser preference saved. Codex chooses a browser for the job.'} Claude Code uses Chrome.</p>
+    <p>Companion can’t see the active profile or account. For Google sign-in, sign in to the account you want
+      in the Chrome profile you’ll use. Ask the agent to check the browser, profile and account before filling.</p>
+  </section>;
+}
 
 const permissions = {
   requireManualSignIn: { label: 'Require manual sign-in', read: manualSignInRequired },
@@ -120,6 +139,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
     <p className="workspace-status" role="status">{loading?'Loading setup…':notice}</p>
     {error&&<p className="error" role="alert">{error} <button disabled={busy||loading} onClick={()=>void refresh()}>Retry loading setup</button></p>}
     {latest&&base&&draft&&models&&<aside className="notice facts-conflict" role="alert"><p><strong>Setup changed elsewhere.</strong> Your choices are retained.</p><button disabled={busy} onClick={()=>{setDraft(reapplyPreferences(base,draft,latest));setModels(reapplyModels(base,models,latest));setBase(latest);setComplete(readApplicationPreferences(latest.profile).complete);setLatest(null);setError('');setNotice('Only your changed choices were reapplied to the latest revision. Review before saving.');}}>Reapply my setup choices</button><button disabled={busy} onClick={()=>{const parsed=readApplicationPreferences(latest.profile);setBase(latest);setDraft(parsed.preferences);setModels(readAgentModelPreferences(latest.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Saved setup loaded.');}}>Load saved setup</button></aside>}
+    {base&&<BrowserReadiness profile={(latest ?? base).profile}/>}
     {base&&<div className="workspace-panel lab-panel">
       <label className="lab-toggle"><span><strong>Submit after approval</strong>
         <span id="application-submission-description">{approvalEnabled
@@ -131,14 +151,15 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
       </label>
       <label className="lab-toggle"><span><strong>Require manual sign-in</strong>
         <span id="application-sign-in-description">{manualSignIn
-          ? 'You handle new sign-ins. Job Apply can use a browser session that is already signed in.'
+          ? 'You handle new sign-ins. Job Apply can use an existing session after checking the account.'
           : 'Choose approved accounts and permissions under Authentication.'}</span></span>
         <input type="checkbox" role="switch" aria-label="Require manual sign-in" aria-describedby="application-sign-in-description"
           checked={manualSignIn} disabled={busy||loading||Boolean(latest)}
           onChange={event=>void changePermission('requireManualSignIn',event.target.checked)}/>
       </label>
       <label className="lab-toggle"><span><strong>Allow agent to complete CAPTCHAs</strong>
-        <span id="application-captcha-description">For authorized applications in supported browsers. Passwords, MFA and identity checks stay with you. Submission needs separate approval.</span></span>
+        <span id="application-captcha-description">Only for standalone CAPTCHAs on one approved application in a supported browser.
+          You handle challenges in queues and scheduled runs, or if assistance fails. Sign-in and submission need separate approval.</span></span>
         <input type="checkbox" role="switch" aria-label="Allow agent to complete CAPTCHAs" aria-describedby="application-captcha-description"
           checked={allowCaptcha} disabled={busy||loading||Boolean(latest)}
           onChange={event=>void changePermission('allowCaptcha',event.target.checked)}/>
@@ -149,8 +170,9 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
     <ScreeningSourcesSettings client={client} refreshKey={refreshKey} />
     {base&&draft&&models&&<form className="workspace-panel settings-panel" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy||loading}><legend className="visually-hidden">Application and agent defaults</legend>
       <fieldset className="settings-group"><legend>Browser preferences</legend>
-      <label>Preferred Codex browser<select value={draft.preferredBrowser} onChange={event=>setDraft({...draft,preferredBrowser:event.target.value as ApplicationPreferences['preferredBrowser']})}><option value="codex_browser">Codex built-in browser</option><option value="chrome">Chrome</option></select><span className="field-help">Claude Code continues to use Claude in Chrome.</span></label>
-      <label>If that browser is unavailable<select value={draft.browserFallback} onChange={event=>setDraft({...draft,browserFallback:event.target.value as ApplicationPreferences['browserFallback']})}><option value="ask">Ask before switching</option><option value="other_supported">Use the other browser</option></select></label>
+      <label>Preferred Codex browser<select value={draft.preferredBrowser} onChange={event=>setDraft({...draft,preferredBrowser:event.target.value as ApplicationPreferences['preferredBrowser']})}><option value="codex_browser">Codex built-in browser</option><option value="chrome">Chrome</option></select></label>
+      <label>If that browser is unavailable<select value={draft.browserFallback} onChange={event=>setDraft({...draft,browserFallback:event.target.value as ApplicationPreferences['browserFallback']})}><option value="ask">Ask before switching</option><option value="other_supported">Use {draft.preferredBrowser==='chrome'?'Codex built-in browser':'Chrome'}</option></select></label>
+      <span className="field-help">Save setup to change defaults for new jobs. A browser you request for a job takes priority. Keep existing drafts in their original tabs.</span>
       </fieldset>
       <fieldset className="settings-group"><legend>Application preferences</legend>
       <label>Page transitions<select aria-label="Page transitions" aria-describedby="page-transition-help" value={draft.progressionMode} onChange={event=>setDraft({...draft,progressionMode:event.target.value as ApplicationPreferences['progressionMode']})}><option value="standard">Standard</option><option value="guided">Guided</option></select>

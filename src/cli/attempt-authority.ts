@@ -118,8 +118,10 @@ export class AttemptAuthority {
           if (!has(incoming, field)) throw new Error('invalid request'); set(evaluation, field, get(incoming, field));
         }
         const guided = has(incoming, 'guidedUse');
-        if (incoming.size !== (guided ? 6 : 5)) throw new Error('invalid request');
+        const challenge = has(incoming, 'challenge');
+        if ((guided && challenge) || incoming.size !== (guided || challenge ? 6 : 5)) throw new Error('invalid request');
         if (guided) set(evaluation, 'guidedUse', get(incoming, 'guidedUse'));
+        if (challenge) set(evaluation, 'challenge', get(incoming, 'challenge'));
         set(evaluation, 'jobId', text(this.#jobId!)); set(evaluation, 'claimToken', this.#token);
         const response = attemptSuccess('authority_evaluated');
         const decision = guided

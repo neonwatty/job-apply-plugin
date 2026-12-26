@@ -8,7 +8,8 @@ import { copy, fromJSON, get, has, int, integer, object, set, string, text, Jobs
 import type { Document, Value } from '../contracts/workspace/values.js';
 import type { NativeResumeFiles } from '../store/native-resume-files.js';
 import { preflightJobRecord, reviewedInputsFingerprint } from './job-preflight.js';
-import { consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { activeApplicationAuthority, consumeAutofillAuthority } from '../contracts/workspace/application-authority.js';
+import { pendingChallenge } from './challenge-recovery.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 import type { ScreeningSource } from '../contracts/workspace/screening-sources.js';
@@ -294,7 +295,11 @@ export class ClaimsService {
   }
   private session(tx:ClaimTransaction,job:Document,incoming:Document,now=this.now()):Document {
     const id = string(get(job,'id'))!;
+    const existing = tx.sessions.find(session => string(get(session,'applicationId')) === id);
+    const authority = activeApplicationAuthority(tx.authority);
+    const retainChallenge = pendingChallenge(existing) && authority !== null
+      && (get(authority, 'jobBindings') as Value[]).some(item => string(get(object(item, 'binding'), 'jobId')) === id);
     return buildClaimSession(id,incoming,{now,attemptRevision:get(job,'revision'),ats:get(job,'ats'),
-      existing:tx.sessions.find(session => string(get(session,'applicationId')) === id) ?? null, answers:tx.answers});
+      existing:existing ?? null, answers:tx.answers, retainChallenge});
   }
 }

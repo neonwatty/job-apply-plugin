@@ -94,11 +94,13 @@ test('a visible provider popup respects the tab budget, changed grants and retai
   await selected.goto(site+'/job');
   const extras = await Promise.all([context.newPage(),context.newPage(),context.newPage()]);
   const facts = {site,account,intendedAccount:account,provider,scope:'basic',profileRevision:2,
+    host:'codex',browser:'chrome',browserProfile:'matched',draftVerified:true,signedInVerified:true,
+    postingVerified:await selected.getByText('Synthetic Engineer').isVisible(),postingUrl:selected.url(),
     signup:true,risk:'none',attempts:0,returnVerified:true};
   const count = () => context.pages().filter(page=>page!==user).length;
   const check = (stage,details={},revision=2n) => signInDecision(fromJSON({
     ...facts,stage,agentTabs:count(),opensTab:stage==='google',...details,
-  }),job,grants,revision,false,Date.now());
+  }),job,grants,revision,false,Date.now(),fromJSON({applicationPreferences:{preferredBrowser:'chrome'}}));
   assert.equal(check('google').reason,'tabs');
   assert.equal(count(),5);
   await extras.pop().close();

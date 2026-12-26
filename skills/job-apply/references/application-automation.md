@@ -81,6 +81,10 @@ Run `node "<plugin-root>/apps/companion/command.mjs" attempt [--root <resolved-r
 
 In Campaign or scheduled preparation, hand off any challenge to the owner. For a standalone visible application CAPTCHA during single-job Autofill, first check [owner permission](browser.md#application-captchas). Request only `["solve_captcha"]` with `captcha: true`, all other interrupts false and both answer arrays empty. Keep any actual additional interrupt set and stop. A challenge grant authorizes only that challenge. Recheck the draft and request a fresh evaluation for filling.
 
+For those two evaluations, add `challenge` with `state` (`present` at the interruption, `cleared` on the first ordinary fill after confirmed clearance), `draftIntact: true` and `authorityRevision` from the original authorization. Check the exact posting, original tab, text, managed attachment and outstanding questions before each evaluation. Do not substitute a newer revision. If the challenge expired, the outcome is uncertain, another gate remains or any check fails, preserve the draft and hand off. Never replay the action.
+
+After a manual challenge handoff, wait for the owner to resolve the gate and explicitly choose that job again. In Autofill or Campaign, repeat the same checks and include `cleared` with the current authorization revision for that newly selected attempt. This permits a fresh decision about ordinary filling only. Scheduled work must leave the job parked.
+
 Proceed only when the response says `authorized: true`, the returned mode is the expected higher mode, and the operations exactly cover the intended group. A denial or interrupt reverts that action surface to Guided; do not retry it against unseen state. Final-action evaluation must always set `finalAction: true`, must be denied, and must be followed by the visible manual-review handoff—not by activating the control.
 
 Only include a non-sensitive `answerRef` after the current canonical lookup confirms it. Include a sensitive reference in `sensitiveAnswerRefs` only when the active grant names that exact answer revision. A newly supplied or revised sensitive answer requires a new owner grant.
