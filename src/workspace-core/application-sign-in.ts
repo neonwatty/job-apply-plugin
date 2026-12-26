@@ -74,8 +74,10 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
         const mustRequire = !handoff || ['not_required','complete'].includes(string(get(handoff,'state')) ?? '');
         if (mustRequire || !prior.some(item => string(item) === action)) {
           const checklist = prior.filter(item => !Object.hasOwn(signInActions,string(item) ?? ''));
-          // Refine one generic reminder for this gate, retaining other controls.
-          const gate = reminderGates.get(park);
+          // Only the first park can refine the attempt's original gate.
+          // Later parks replace the specific step, never a separate control.
+          const firstPark = checklist.length === prior.length;
+          const gate = firstPark ? reminderGates.get(park) : undefined;
           const generic = gate && handoff && !mustRequire && string(get(handoff,'reasonCode')) === gate[0]
             ? gate[1] : undefined;
           const index = generic ? checklist.findIndex(item => string(item) === generic) : -1;

@@ -35,7 +35,7 @@ export function eligibleForGuidedUse(answer) {
         && get(answer, 'consentIntent') === null && get(answer, 'answerIntent') === null
         && sameAnswerScope(get(answer, 'scope'), fromJSON({ country: 'US' }));
 }
-export function guidedUseAllowed(answer) {
+export function hasGuidedDecision(answer) {
     if (!eligibleForGuidedUse(answer))
         return false;
     const raw = get(answer, 'guidedUseGrant');
@@ -43,8 +43,12 @@ export function guidedUseAllowed(answer) {
         return false;
     const grant = object(raw, 'guided use grant');
     return grant.size === 4 && string(get(grant, 'source')) === 'user'
-        && get(grant, 'enabled') === true && !!string(get(grant, 'updatedAt'))
+        && typeof get(grant, 'enabled') === 'boolean' && !!string(get(grant, 'updatedAt'))
         && int(get(grant, 'answerRevision')) === answerRevision(answer);
+}
+export function guidedUseAllowed(answer) {
+    return hasGuidedDecision(answer)
+        && get(object(get(answer, 'guidedUseGrant'), 'guided use grant'), 'enabled') === true;
 }
 export function matchesGuidedUse(answer, request, job) {
     const fields = ['guidedUseId', 'answerRevision', 'attemptRevision', 'scope', 'fieldClass', 'sensitivity', 'question', 'formApproved'];

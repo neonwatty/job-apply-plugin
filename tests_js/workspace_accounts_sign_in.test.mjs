@@ -318,3 +318,25 @@ test('a new phone check leaves unrelated verification and upload reminders intac
   const saved = await readStore(root, 'sessions/job.json');
   assert.deepEqual(saved.handoffChecklist, ['verification', 'resume_upload', 'sign_in_phone']);
 });
+
+test('returning to a parked email gate preserves a second verification control', async t => {
+  const { nativeFixture } = await import('./exclusive_file_lock_support.mjs');
+  const { setup, cli, plain, read: readStore } = await import('./workspace_native_claims_support.mjs');
+  const { text, fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root, claims } = await setup(fixture, 'multiple-verifications');
+  await claims.select('job', 1n, true);
+  const { token } = plain(await claims.acquire('job', text('fixture'), 2n));
+  await claims.handoff('job', text(token), 'needs_info', fromJSON({ status: 'active',
+    handoffChecklist: ['verification', 'verification'],
+    blockers: [{ type: 'browser_handoff', code: 'email-verification-required' }] }), 3n);
+  const args = ['--id', 'job', '--expected-revision', '4'];
+  for (const reason of ['email', 'interrupted', 'email']) {
+    const state = await cli(fixture, root, 'application-sign-in-status', args);
+    await cli(fixture, root, 'application-sign-in-park',
+      [...args, '--reason', reason, '--expected-session-revision', state.sessionRevision]);
+    const saved = await readStore(root, 'sessions/job.json');
+    assert.deepEqual(saved.handoffChecklist, ['verification', 'sign_in_' + reason]);
+  }
+});

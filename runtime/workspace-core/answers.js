@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { answerIntent, answerKey, answerNames, answerPatchFields, answerRevision, answerReviews, answerStates, answerView, consentIntent, fallback, normalizeAliases, normalizeAnswerQuestion, sameAnswerScope, sensitiveAnswer, validateAnswer, validateAnswers, validateConsentIntent } from '../contracts/workspace/answers.js';
-import { eligibleForGuidedUse, guidedUseAllowed } from '../contracts/workspace/guided-answer-use.js';
+import { eligibleForGuidedUse, guidedUseAllowed, hasGuidedDecision } from '../contracts/workspace/guided-answer-use.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
 import { copy, get, has, int, integer, keys, object, same, set, string, text, JobsError } from '../contracts/workspace/values.js';
 import { semanticLookup } from './answer-match.js';
@@ -328,8 +328,8 @@ export class AnswersService {
             set(updated, 'revision', integer(current ? answerRevision(current) + 1n : 1n));
             set(updated, 'updatedAt', now);
             // A repeated observation changes only counters and timestamps. Preserve
-            // an exact, active owner decision without making stale field requests valid.
-            if (current && guidedUseAllowed(current)) {
+            // the current owner decision without making stale field requests valid.
+            if (current && hasGuidedDecision(current)) {
                 const grant = copy(object(get(current, 'guidedUseGrant'), 'guided use grant'));
                 set(updated, 'guidedUseGrant', set(grant, 'answerRevision', get(updated, 'revision')));
             }

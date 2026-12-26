@@ -198,7 +198,12 @@ test('Guided permission requires explicit, current owner approval and one live f
   clock.now = '2026-09-10T13:00:00Z';
   assert.equal(await check(refreshed, refs), false);
   await grant('sponsor', 3, 'revoke');
+  const revoked = JSON.parse((await snapshot(root))['answers.json']).answers.sponsor.guidedUseGrant;
+  assert.equal(revoked.enabled, false);
+  assert.equal(revoked.source, 'user');
   assert.equal(plain(await answers.observe(observation)).guidedUseAllowed, false);
+  const latest = JSON.parse((await snapshot(root))['answers.json']).answers.sponsor;
+  assert.deepEqual(latest.guidedUseGrant, { ...revoked, answerRevision: 5 });
 });
 
 test('reusable grants exclude unconfirmed, unscoped, nonbinary, consent and unrelated answers', async t => {

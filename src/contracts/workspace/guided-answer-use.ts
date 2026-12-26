@@ -39,14 +39,19 @@ export function eligibleForGuidedUse(answer: Document) {
     && sameAnswerScope(get(answer, 'scope'), fromJSON({ country: 'US' }));
 }
 
-export function guidedUseAllowed(answer: Document) {
+export function hasGuidedDecision(answer: Document) {
   if (!eligibleForGuidedUse(answer)) return false;
   const raw = get(answer, 'guidedUseGrant');
   if (raw === null) return false;
   const grant = object(raw, 'guided use grant');
   return grant.size === 4 && string(get(grant, 'source')) === 'user'
-    && get(grant, 'enabled') === true && !!string(get(grant, 'updatedAt'))
+    && typeof get(grant, 'enabled') === 'boolean' && !!string(get(grant, 'updatedAt'))
     && int(get(grant, 'answerRevision')) === answerRevision(answer);
+}
+
+export function guidedUseAllowed(answer: Document) {
+  return hasGuidedDecision(answer)
+    && get(object(get(answer, 'guidedUseGrant'), 'guided use grant'), 'enabled') === true;
 }
 
 export function matchesGuidedUse(answer: Document, request: Document, job: Document) {
