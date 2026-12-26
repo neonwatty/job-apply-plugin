@@ -118,3 +118,17 @@ test('Companion only describes recorded form checks from the matching agent-atte
  assert.equal(check({...readiness,assertions:{...assertions,'final-action-untouched':'failed'}}),false);
  assert.equal(check(readiness,{state:'required',reasonCode:'unsupported-control'}),false);
 });
+
+test('current manual blockers explain signup and refine one generic verification step', () => {
+  const actions = (handoffReason, handoffChecklist) => model.recordedFormActions({
+    handoff: 'required', handoffReason, handoffChecklist, blockers: [],
+  });
+  assert.deepEqual(actions('account-creation-required', ['sign_in', 'resume_upload']),
+    ['Create a job site account', 'Attach resume']);
+  assert.deepEqual(actions('account-creation-required', []), ['Create a job site account']);
+  assert.deepEqual(actions('email-verification-required', ['verification']),
+    ['Complete email verification on the job site.']);
+  assert.deepEqual(actions('mfa-required', ['verification']), ['Complete multi-factor authentication']);
+  assert.deepEqual(actions('captcha-required', ['captcha', 'required_question']),
+    ['Complete CAPTCHA', 'Answer required question']);
+});

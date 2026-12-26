@@ -92,7 +92,7 @@ export function applicationSignInStatus(repository: ClaimRepository, id: string,
       }
       const prior = get(job,'notes');
       if (prior !== null && string(prior) === null) throw new JobsError('preserve existing notes before parking');
-      const message = 'Sign-in paused. ' + recoverySteps[park as Block];
+      const message = (park === 'captcha' ? 'Application paused. ' : 'Sign-in paused. ') + recoverySteps[park as Block];
       const notes = string(prior) ?? '';
       if (notes.endsWith(message) && string(get(job,'status')) === 'needs_info') {
         return set(object(fromJSON({id:jobId,status:'needs_info',reason:park,claim:null}),'parked job'),

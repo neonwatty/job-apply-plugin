@@ -218,3 +218,25 @@ async function checkHandoff(t,scenario) {
   assert.deepEqual(replaced.pendingFields,[]);
   assert.deepEqual(replaced.browserHandoff,saved.browserHandoff);
 }
+
+test('Guided queue parks manual gates before acquisition and leaves the next job ready to select', async t => {
+  const { nativeFixture } = await import('./exclusive_file_lock_support.mjs');
+  const { setup, cli, plain, read: readStore, snapshot } = await import('./workspace_native_claims_support.mjs');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  for (const [reason, step] of [['login', 'Sign in on'], ['signup', 'Create an account'], ['captcha', 'Complete the CAPTCHA']]) {
+    const { root: store, claims } = await setup(fixture, 'manual-' + reason);
+    const park = revision => cli(fixture, store, 'application-sign-in-park',
+      ['--id', 'job', '--expected-revision', revision, '--reason', reason]);
+    const result = await park('1');
+    assert.equal(result.status, 'needs_info');
+    assert.equal(result.claim, null);
+    assert.ok((await readStore(store, 'jobs.json')).jobs.job.notes.includes(step));
+    const parked = await snapshot(store);
+    await assert.rejects(park('1'), /revision conflict/);
+    assert.deepEqual(await park('2'), result);
+    assert.deepEqual(await snapshot(store), parked);
+    assert.equal(plain(await claims.status()).claim, null);
+    assert.equal(plain(await claims.select('other', 1n, true)).job.status, 'ready');
+  }
+});

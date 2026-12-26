@@ -5,7 +5,7 @@ import { AnswerCleanup } from './AnswerCleanup';
 import { PendingAnswers } from './PendingAnswers';
 import { DetailDrawer } from './DetailDrawer';
 import { string, get, has, int, object, parse, serialize, type Value } from '../../../src/contracts/workspace/values';
-import { answerCreateMutation, newAnswerDraft, answerDraft, answerMutation, answerPath, answerSnapshot, reapplyAnswer } from './answer-model';
+import { guidedUseMutation, answerCreateMutation, newAnswerDraft, answerDraft, answerMutation, answerPath, answerSnapshot, reapplyAnswer } from './answer-model';
 import type { AnswerClient, Document } from './answer-model';
 
 function AnswerListRow({item, consentOnly, disabled, open}: {
@@ -185,7 +185,6 @@ export function Answers({ client, dirtyChanged, consentOnly = false, refreshKey 
   async function changeGuidedUse(enabled: boolean) {
     if (!base || dirty || busy || pendingBusy || mergeBusy || editing || latest) return;
     const key = string(get(base, 'key'))!;
-    const revision = int(get(base, 'revision'))!;
     if (enabled && !confirm('Allow this saved answer on matching US questions in applications you approve through Review? Employers may save it immediately. Editing the answer ends permission.')) return;
     const controller = new AbortController();
     request.current?.abort();
@@ -195,9 +194,7 @@ export function Answers({ client, dirtyChanged, consentOnly = false, refreshKey 
     setNotice('');
     setError('');
     try {
-      const body = JSON.stringify({ guidedUseId: string(get(base, 'guidedUseId')), guidedUse: enabled ? 'allow' : 'revoke', ownerConfirmed: true,
-        expectedRevision: Number(revision) });
-      if (!Number.isSafeInteger(Number(revision))) throw Error('Answer revision is too large. Refresh the answer.');
+      const body = guidedUseMutation(base, enabled);
       const raw = await client.answerRequest(answerPath(key), 'PATCH', body, controller.signal);
       if (version !== generation.current) return;
       const next = answerSnapshot(raw);

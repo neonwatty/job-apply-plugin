@@ -1,4 +1,7 @@
 export const recoverySteps = {
+  login: 'Sign in on the job site.',
+  signup: 'Create an account on the job site.',
+  captcha: 'Complete the CAPTCHA on the job site.',
   phone: 'Verify your phone on the job site.',
   security: 'Complete the password, identity or multi-factor check yourself.',
   consent: 'Review additional access or required marketing consent.',

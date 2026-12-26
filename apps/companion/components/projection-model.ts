@@ -120,9 +120,11 @@ function summary(d: Document | null): SessionSummary {
   };
 }
 const manualActions = new Map([
-  ['login-required', 'sign_in'], ['account-creation-required', 'sign_in'],
-  ['captcha-required', 'captcha'], ['email-verification-required', 'sign_in_email'],
-  ['mfa-required', 'sign_in_security'],
+  ['login-required', { code: 'sign_in', label: 'Sign in' }],
+  ['account-creation-required', { code: 'sign_in', label: 'Create a job site account' }],
+  ['captcha-required', { code: 'captcha', label: 'Complete CAPTCHA' }],
+  ['email-verification-required', { code: 'verification', label: signInActions.sign_in_email! }],
+  ['mfa-required', { code: 'verification', label: 'Complete multi-factor authentication' }],
 ]);
 const uploadBlockerCodes = new Set([
   'owner-upload-required', 'required-upload-missing', 'external-upload-capability-unavailable',
@@ -130,12 +132,20 @@ const uploadBlockerCodes = new Set([
 export function recordedFormActions(session: SessionSummary): string[] {
   const checklist = [...session.handoffChecklist];
   const manual = session.handoff === 'required' && manualActions.get(session.handoffReason ?? '');
-  if (manual && !checklist.includes(manual) && !checklist.some(code => Object.hasOwn(signInActions, code))) {
-    checklist.unshift(manual);
+  const specific = checklist.some(code => Object.hasOwn(signInActions, code));
+  const showManual = manual && !(specific && session.handoffReason === 'login-required')
+    && !(checklist.includes('sign_in_captcha') && session.handoffReason === 'captcha-required')
+    && !(checklist.includes('sign_in_signup') && session.handoffReason === 'account-creation-required')
+    && !(checklist.includes('sign_in_email') && session.handoffReason === 'email-verification-required')
+    && !(checklist.includes('sign_in_security') && session.handoffReason === 'mfa-required');
+  if (manual && showManual) {
+    const generic = checklist.indexOf(manual.code);
+    if (generic >= 0) checklist.splice(generic, 1);
   }
   const uploadRequired = session.handoff === 'required' && session.handoffReason === 'owner-upload-required';
   const actions = handoffChecklistLabels(uploadRequired && !checklist.includes('resume_upload')
     ? ['resume_upload', ...checklist] : checklist);
+  if (manual && showManual) actions.unshift(manual.label);
   if (uploadRequired && actions.length === 1 && session.blockers.some(({code}) => !uploadBlockerCodes.has(code))) {
     actions.push('Review the remaining form checks');
   }

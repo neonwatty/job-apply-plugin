@@ -3,9 +3,10 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright';
 import { nativeFixture } from './exclusive_file_lock_support.mjs';
-import { cli, setup, plain, read, readyPacket } from './workspace_native_claims_support.mjs';
+import { cli, setup, plain, read } from './workspace_native_claims_support.mjs';
 import { spawnOwnedCompanion } from './workspace_next_process_support.mjs';
 import { clickCompanionNav } from './workspace_companion_nav_support.mjs';
+import { buildReadinessPacket } from '../apps/companion/readiness-packet.mjs';
 import { fromJSON } from '../runtime/contracts/workspace/values.js';
 import { AttemptAuthority } from '../runtime/cli/attempt-authority.js';
 import { ApplicationAuthorityService } from '../runtime/workspace-core/application-authority.js';
@@ -32,6 +33,25 @@ async function launch(buildRoot, root, fixture, page) {
 const interrupts = { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
   providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false, ambiguity: false, finalAction: false };
 
+async function observeReview(page, attemptRevision) {
+  const controls = await page.locator('form input, form textarea, form select').evaluateAll(fields =>
+    fields.map(field => ({ id: field.id, role: field.type === 'file' ? 'file' : 'textbox', required: field.required })));
+  const submit = page.getByRole('button', { name: 'Submit' });
+  const uploaded = await page.locator('#resume').evaluate(input => input.files[0]?.text());
+  const errors = await page.locator('form :invalid').evaluateAll(fields => fields.map(field => field.id));
+  const result = buildReadinessPacket({
+    attemptRevision, platformFamily: 'greenhouse', observationRevision: 1, complete: true, inventories: [{ controls }],
+    verifiedStates: [
+      { id: 'note', state: await page.locator('#note').inputValue() === 'Synthetic draft' ? 'complete' : 'missing' },
+      { id: 'resume', state: uploaded === 'PRIVATE-RESUME' ? 'accepted' : 'missing' },
+    ],
+    adapterState: 'accessible', uploadCapability: 'available', validationErrorControlIds: errors,
+    finalControlState: await submit.isVisible() && await submit.isEnabled() ? 'available' : 'unavailable',
+  });
+  assert.equal(result.readiness.status, 'ready');
+  return result.readinessInput;
+}
+
 async function prepare(next, repository, page) {
   const claims = new ClaimsService(repository);
   const broker = new AttemptAuthority(claims, {}, new ApplicationAuthorityService(repository));
@@ -45,10 +65,12 @@ async function prepare(next, repository, page) {
       const { response } = await broker.dispatch(fromJSON({ command: 'authority-evaluate', evaluation }));
       return plain(response).decision;
     };
+    const challenge = page.getByText('Complete CAPTCHA');
+    assert.equal(await challenge.isVisible(), false);
     assert.equal((await evaluate(['fill_canonical_profile', 'upload_managed_resume'])).authorized, true);
     await page.locator('textarea').fill('Synthetic draft');
     await page.locator('input').setInputFiles(attempt.resume.path);
-    const blocked = await page.getByText('Complete CAPTCHA').isVisible();
+    const blocked = await challenge.isVisible();
     if (blocked) {
       const decision = await evaluate(['solve_captcha'], { captcha: true });
       assert.equal(decision.authorized, false);
@@ -62,7 +84,7 @@ async function prepare(next, repository, page) {
       assert.equal(await page.getByText('Review').isVisible(), true);
     }
     const session = blocked ? { status: 'active', blockers: [{ type: 'browser_handoff', code: 'captcha-required' }] }
-      : { status: 'review', readinessInput: readyPacket(attempt.job.revision) };
+      : { status: 'review', readinessInput: await observeReview(page, attempt.job.revision) };
     const status = blocked ? 'needs_info' : 'awaiting_review';
     const result = await broker.dispatch(fromJSON({ command: 'handoff', session, status }));
     assert.equal(result.complete, true);
@@ -101,7 +123,9 @@ export async function verifyManualQueue(buildRoot) {
       if (!['/job', '/other'].includes(path)) return route.abort();
       const action = path === '/job' ? '<button>Complete CAPTCHA</button>' : '<p>Review</p><button>Submit</button>';
       return route.fulfill({ contentType: 'text/html', body:
-        '<form action="/unexpected"><textarea></textarea><input type="file">' + action + '</form>' });
+        '<form action="/unexpected"><textarea id="note" required></textarea>' +
+        '<input id="resume" required type="file" onchange="this.nextElementSibling.hidden=false">' +
+        '<div hidden>' + action + '</div></form>' });
     });
     const progress = () => call('application-authority-progress');
     const drafts = [];

@@ -121,3 +121,12 @@ test('Companion veteran selection updates the value and structured status togeth
     assert.equal(JSON.parse(serialize(get(get(selected, 'answerIntent'), 'status'))), status);
   }
 });
+
+test('Guided revoke preserves exact revision and sends only the permission decision', () => {
+  const base = record('{"revision":9007199254740993,"guidedUseId":"fixture","value":"hidden"}');
+  const body = model.guidedUseMutation(base, false);
+  assert.equal(serialize(get(record(body), 'expectedRevision')), '9007199254740993');
+  assert.equal(get(record(body), 'ownerConfirmed'), true);
+  assert.equal(serialize(get(record(body), 'guidedUse')), '"revoke"');
+  assert.equal(has(record(body), 'value'), false);
+});
