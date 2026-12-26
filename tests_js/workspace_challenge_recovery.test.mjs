@@ -94,6 +94,22 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     assert.doesNotMatch(JSON.stringify(final), /Private question|PRIVATE-|example.invalid|claimToken|draftIntact/);
   });
 
+  await t.test('verified clearance with no remaining actions ends at manual Review', async () => {
+    const state = await configure(fixture, 'review-only');
+    const { check, token } = await acquire(state);
+    assert.equal((await check(request)).authorized, true);
+    const cleared = { ...resume, operations: [] };
+    assert.equal((await check({ ...cleared, answerRefs: ['unrelated'] })).authorized, false);
+    const decision = await check(cleared);
+    assert.equal(decision.authorized, true);
+    assert.deepEqual(decision.operations, []);
+    assert.equal((await check({ ...fill, interrupts: { ...fill.interrupts, finalAction: true } })).authorized, false);
+    const result = plain(await state.claims.handoff('job', text(token), 'awaiting_review', fromJSON({
+      status: 'review', handoffChecklist: [], readinessInput: readyPacket(3) }), 3n));
+    assert.equal(result.job.status, 'awaiting_review');
+    assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
   for (const reason of ['permission-revoked', 'authority-revoked', 'grant-expired', 'grant-replaced', 'posting-edited']) {
     await t.test(reason + ' leaves the handoff intact', async () => {
       const state = await configure(fixture, reason);

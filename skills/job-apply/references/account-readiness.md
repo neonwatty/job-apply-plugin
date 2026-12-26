@@ -8,7 +8,7 @@ For a gate after acquisition, use the typed interrupt and `needs_info` handoff i
 
 ## Browser and profile check
 
-Before Guided selection, including after a manual correction, run the status command below for the current job revision. Status describes stored permissions. It cannot see a browser. Inspect the selected tab and run the [action check](#action-check) with `stage: "readiness"`. Use the same browser observations at every Google step and on return.
+Before Guided selection, including after a manual correction, run the status command below for the current job revision. Status describes stored permissions. It cannot see a browser. Inspect the selected tab and run the [action check](#action-check) with `stage: "readiness"`. Repeat the browser, profile, posting and draft checks before every sign-in action and on return, including any separately authorized email steps.
 
 - Report `host` (`codex` or `claude`), observed `browser` (`chrome`, `codex_browser` or `unavailable`) and `browserProfile` (`matched`, `wrong` or `unknown`). Never infer a profile from preferences. Use `requestedBrowser` only for an explicit current choice. Set `preferredUnavailable: true` only after observing that the saved preference is unavailable and following the [fallback rules](browser.md#browser-routing).
 - Include `site`, `returnVerified`, `risk`, `profileRevision`, the exact `postingUrl` checked against the visible job and `postingVerified`. Set `draftVerified: true` only after checking the original tab, form, text and attachments, or verifying a fresh form without an existing draft. A changed posting on the same site still blocks progress.

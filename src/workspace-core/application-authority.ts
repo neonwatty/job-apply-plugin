@@ -258,9 +258,9 @@ export class ApplicationAuthorityService {
     return this.repository.claimTransaction(async tx => {
       const session = tx.sessions.find(item => string(get(item, 'applicationId')) === id);
       const checkChallenge = isolated || has(input, 'challenge') || pendingChallenge(session);
-      if (checkChallenge && (trackRunId !== undefined || this.normal || !operations.length
-        || (isolated && (answerRefs.length || sensitiveRefs.length
-          || string(get(applicationAuthorityProjection(tx.authority, this.now()), 'mode')) !== 'autofill_to_review')))) {
+      if (checkChallenge && (trackRunId !== undefined || this.normal
+        || ((isolated || !operations.length) && (answerRefs.length || sensitiveRefs.length))
+        || (isolated && string(get(applicationAuthorityProjection(tx.authority, this.now()), 'mode')) !== 'autofill_to_review'))) {
         return doc({ authorized:false, mode:'guided', reasonCode:'captcha', interrupt:true });
       }
       if (trackRunId) {

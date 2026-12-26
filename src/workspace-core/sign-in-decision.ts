@@ -56,20 +56,17 @@ export function signInDecision(input: Value, job: Document, grants: Grants, revi
   const google = ['google','choose','consent'].includes(stage ?? '');
   const returning = stage === 'return';
   const emailReturn = returning && !has(event,'provider') && !has(event,'scope') && has(event,'mailbox');
-  const verifyBrowser = google || returning || stage === 'readiness';
   let blocker: Block | null = null;
   if (risk !== 'none') blocker = risk && Object.hasOwn(recoverySteps,risk) ? risk as Block : 'interrupted';
   else if (number('profileRevision') !== revision) blocker = 'permission';
   else if (!original || origin(site) !== site || get(event,'returnVerified') !== true
       || !(site === original || boards.some(group => group.includes(original) && group.includes(site)))
       || ((returning || stage === 'readiness') && site !== original)
-      || (verifyBrowser && (get(event,'postingVerified') !== true || read('postingUrl') !== string(get(job,'url'))))) {
+      || get(event,'postingVerified') !== true || read('postingUrl') !== string(get(job,'url'))) {
     blocker = 'destination';
   }
-  if (verifyBrowser) {
-    const result = browserReadiness(event, profile, stage !== 'readiness', blocker);
-    if (stage === 'readiness' || result.action === 'park') return result;
-  } else if (blocker) return stop(blocker);
+  const result = browserReadiness(event, profile, stage !== 'readiness', blocker);
+  if (stage === 'readiness' || result.action === 'park') return result;
   const approved = grants.approvedGoogleAccounts.map(value => value.toLowerCase());
   const account = visibleAccount(event);
   if (!account || !approved.includes(account) || has(event,'session')) return stop('identity');

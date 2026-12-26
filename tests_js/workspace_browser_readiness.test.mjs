@@ -206,6 +206,12 @@ test('email return retains the known site issuer and requires the exact original
   assert.equal(check({ issuer: 'https://unrelated.invalid' }).reason, 'email');
   assert.equal(check({ site: issuer }).reason, 'destination');
   assert.equal(check({ signup: undefined }).reason, 'permission');
+  for (const stage of ['request-code', 'lookup', 'read', 'enter']) {
+    const step = { stage, site: issuer, attempts: 0, agentTabs: 1, opensTab: false };
+    parked(check({ ...step, browserProfile: 'wrong' }), 'profile');
+    parked(check({ ...step, draftVerified: false }), 'draft');
+    parked(check({ ...step, postingVerified: false }), 'destination');
+  }
 });
 
 test('a Guided queue can inspect an existing session and park a manual step but cannot sign in', async t => {
