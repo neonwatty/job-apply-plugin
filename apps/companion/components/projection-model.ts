@@ -119,11 +119,20 @@ function summary(d: Document | null): SessionSummary {
     ...(d && has(d,'attemptRevision') && get(d,'attemptRevision') !== null ? {attemptRevision:revision(d,'attemptRevision')} : {}),
   };
 }
+const manualActions = new Map([
+  ['login-required', 'sign_in'], ['account-creation-required', 'sign_in'],
+  ['captcha-required', 'captcha'], ['email-verification-required', 'sign_in_email'],
+  ['mfa-required', 'sign_in_security'],
+]);
 const uploadBlockerCodes = new Set([
   'owner-upload-required', 'required-upload-missing', 'external-upload-capability-unavailable',
 ]);
 export function recordedFormActions(session: SessionSummary): string[] {
-  const checklist = session.handoffChecklist;
+  const checklist = [...session.handoffChecklist];
+  const manual = session.handoff === 'required' && manualActions.get(session.handoffReason ?? '');
+  if (manual && !checklist.includes(manual) && !checklist.some(code => Object.hasOwn(signInActions, code))) {
+    checklist.unshift(manual);
+  }
   const uploadRequired = session.handoff === 'required' && session.handoffReason === 'owner-upload-required';
   const actions = handoffChecklistLabels(uploadRequired && !checklist.includes('resume_upload')
     ? ['resume_upload', ...checklist] : checklist);

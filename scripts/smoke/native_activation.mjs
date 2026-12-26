@@ -74,7 +74,7 @@ async function writeInput(name, value) {
 
 try {
   if ((await readdir(emptyPath)).length) throw new Error('Native runtime PATH must be empty');
-  const input = await writeInput('job', { id: 'native-only-job', url: 'https://example.invalid/native', role: 'Native Engineer' });
+  const input = await writeInput('job', { id: 'native-only-job', url: 'https://example.invalid/native', role: 'Native Engineer', company: 'Synthetic' });
   const job = await cli('store', '--legacy-profile', legacyProfile, 'job-create', '--input', input);
   const resumePath = join(work, 'resume.txt');
   await writeFile(resumePath, 'Synthetic native engineer', { mode: 0o600 });
@@ -98,6 +98,25 @@ try {
   const selected = await cli('task', 'select', '--id', job.id, '--expected-revision', String(job.revision), '--owner-confirmed');
   const acquired = await cli('attempt', 'start', '--id', job.id, '--owner', 'synthetic', '--expected-revision', String(selected.job.revision));
   if (acquired.event !== 'acquired') throw new Error('installed broker did not acquire the synthetic job');
+  const answer = { key: 'work-authorization', fieldClass: 'authorization', state: 'confirmed', sensitivity: 'high',
+    question: 'Are you authorized to work in the US?', scope: { country: 'US' }, value: 'Yes' };
+  const storedAnswer = await cli('store', 'answer-put', '--input', await writeInput('answer', answer), '--remember-sensitive');
+  const permission = (decision, revision) => cli('store', 'answer-guided-use', '--key', answer.key, '--expected-id', storedAnswer.guidedUseId,
+    '--decision', decision, '--expected-revision', String(revision), '--owner-confirmed');
+  const granted = await permission('allow', 1);
+  const evaluate = async operation => cli('attempt', 'authority-evaluate', '--input', await writeInput('field', {
+    destinationUrl: job.url, answerRefs: [], sensitiveAnswerRefs: [answer.key], operations: [operation],
+    guidedUse: { guidedUseId: granted.guidedUseId, fieldClass: answer.fieldClass, question: answer.question, sensitivity: 'high', scope: answer.scope,
+      attemptRevision: acquired.attempt.job.revision, answerRevision: granted.revision, formApproved: true },
+    interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
+      providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false, ambiguity: false,
+      finalAction: operation === 'submit' },
+  }));
+  const decision = (await evaluate('fill_confirmed_answer')).decision;
+  if (!decision.authorized || decision.mode !== 'guided' || JSON.stringify([granted, decision]).includes('Yes')
+      || (await evaluate('submit')).decision.authorized !== false) throw Error('Installed Guided permission failed');
+  await permission('revoke', granted.revision);
+  if ((await evaluate('fill_confirmed_answer')).decision.authorized !== false) throw Error('Revoked answer authorized');
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const running = await startSupervisor();
     try {

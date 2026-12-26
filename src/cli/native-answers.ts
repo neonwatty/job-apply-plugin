@@ -19,6 +19,7 @@ export const answerCommands: Record<string, string[]> = {
   'answer-cleanup-approve': ['--input', '--owner-confirmed'],
   'answer-merge': ['--winner-key', '--source-key', '--expected-winner-revision', '--expected-source-revision'],
   'answer-update': ['--key', '--input', '--expected-revision', '--remember-sensitive'],
+  'answer-guided-use': ['--key', '--expected-id', '--decision', '--expected-revision', '--owner-confirmed'],
   'answer-review': ['--key', '--decision', '--input', '--expected-revision', '--remember-sensitive'],
 };
 export async function runAnswerCommand(command: string, repository: AnswerRepository, options: Map<string, string>, payload: () => Promise<Value>): Promise<Value> {
@@ -57,6 +58,7 @@ export async function runAnswerCommand(command: string, repository: AnswerReposi
     case 'answer-consent-candidates': return service.consentCandidates(await payload());
     case 'answer-consent-audit': return service.consentMigrationPreview();
     case 'answer-update': return service.update(required('--key'), await payload(), revision(), consent);
+    case 'answer-guided-use': return service.setGuidedUse(required('--key'), revision(), required('--decision'), options.has('--owner-confirmed'), required('--expected-id'));
     case 'answer-review': {
       const status = required('--decision');
       if (status !== 'accepted' && status !== 'declined') throw new JobsError('answer review decision must be accepted or declined');

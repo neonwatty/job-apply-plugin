@@ -94,3 +94,143 @@ test('native answers share locked durable state across HTTP and Python-free CLI'
         });
     } finally { await fixture.cleanup(); }
 });
+
+test('Guided permission requires explicit, current owner approval and one live field', async t => {
+  const { setup, cli, plain, snapshot } = await import('./workspace_native_claims_support.mjs');
+  const { ApplicationAuthorityService } = await import('../runtime/workspace-core/application-authority.js');
+  const { AttemptAuthority } = await import('../runtime/cli/attempt-authority.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root, jobs, repository, claims, clock } = await setup(fixture, 'guided');
+  const answers = new AnswersService(repository);
+  const grant = async (key, revision, decision = 'allow', confirmed = true) => cli(fixture, root, 'answer-guided-use',
+    ['--key', key, '--expected-id', plain(await answers.get(key)).guidedUseId, '--expected-revision', String(revision), '--decision', decision, ...(confirmed ? ['--owner-confirmed'] : [])]);
+  const scope = { country: 'US' };
+  const auth = { key: 'auth', question: 'Are you legally authorized to work in the United States?',
+    fieldClass: 'authorization', state: 'confirmed', scope, sensitivity: 'high', value: 'Yes' };
+  const sponsor = { ...auth, key: 'sponsor', question: 'Will you now or in the future require sponsorship?',
+    fieldClass: 'sponsorship', value: 'No' };
+  const saved = plain(await answers.put(fromJSON(auth), true));
+  assert.equal(saved.guidedUseAllowed, false);
+  assert.equal(Object.hasOwn(saved, 'value'), false);
+  await answers.put(fromJSON(sponsor), true);
+  const http = payload => jobsHttp(jobs, repository, 'PATCH', '/api/answers/auth', JSON.stringify(payload));
+  const request = { guidedUseId: saved.guidedUseId, guidedUse: 'allow', expectedRevision: 1, ownerConfirmed: true };
+  const before = await snapshot(root);
+  await assert.rejects(grant('auth', 1, 'allow', false));
+  await assert.rejects(grant('auth', 1, 'maybe'));
+  assert.throws(() => answers.put(fromJSON({ ...auth, guidedUseGrant: {} }), true, 1n), /guided use separately/);
+  for (const extra of [{ ownerConfirmed: false }, { ownerConfirmed: 'true' }, { rememberSensitive: true },
+    { patch: { value: 'No' } }, { expectedRevision: 0 }, { guidedUse: 'enable' }]) {
+    assert.notEqual((await http({ ...request, ...extra })).status, 200);
+  }
+  assert.deepEqual(await snapshot(root), before);
+  const changed = await http(request);
+  assert.equal(changed.status, 200);
+  const row = JSON.parse(changed.body);
+  assert.equal(row.guidedUseAllowed, true);
+  assert.equal(row.revision, 2);
+  assert.doesNotMatch(changed.body, /"value":|"Yes"|guidedUseGrant/);
+  const after = await snapshot(root);
+  assert.deepEqual({ ...after, 'answers.json': before['answers.json'] }, before);
+  const records = JSON.parse(after['answers.json']).answers;
+  assert.deepEqual(records.sponsor, JSON.parse(before['answers.json']).answers.sponsor);
+  assert.equal(records.auth.guidedUseGrant.source, 'user');
+  assert.equal(records.auth.rememberedWithConsentAt, saved.rememberedWithConsentAt);
+  await assert.rejects(grant('auth', 1, 'revoke'), /revision conflict/);
+  assert.deepEqual(await snapshot(root), after);
+  assert.equal((await grant('sponsor', 1)).guidedUseAllowed, true);
+  const service = new ApplicationAuthorityService(repository, () => clock.now);
+  const broker = new AttemptAuthority(claims, {}, service);
+  t.after(() => broker.close());
+  await claims.select('job', 1n, true);
+  await broker.acquire(fromJSON({ command: 'start', id: 'job', owner: 'fixture', expectedRevision: 2 }));
+  const interrupts = { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
+    providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false, ambiguity: false, finalAction: false };
+  const guidedUse = { guidedUseId: saved.guidedUseId, answerRevision: 2, attemptRevision: 3, scope, fieldClass: 'authorization', sensitivity: 'high',
+    formApproved: true, question: 'Are you legally authorized to work in the US?' };
+  const check = async (fields = {}, options = {}) => {
+    const { response } = await broker.dispatch(fromJSON({ command: 'authority-evaluate', evaluation: {
+      guidedUse: { ...guidedUse, ...fields }, operations: ['fill_confirmed_answer'], destinationUrl: 'https://example.invalid/job',
+      answerRefs: [], sensitiveAnswerRefs: ['auth'], interrupts, ...options,
+    } }));
+    assert.doesNotMatch(serialize(response), /"Yes"|question|token|authorization"|example.invalid/);
+    return plain(response).decision.authorized;
+  };
+  assert.equal(await check(), true);
+  const live = { guidedUseId: records.sponsor.guidedUseId, fieldClass: 'sponsorship',
+    question: 'Will you now or in the future require Synthetic to sponsor an immigration case in order to employ you?' };
+  const refs = { sensitiveAnswerRefs: ['sponsor'] };
+  assert.equal(await check(live, refs), true);
+  assert.equal(await check({ ...live, question: live.question.replace('Synthetic', 'Someone else') }, refs), false);
+  for (const fields of [{ guidedUseId: 'stale' }, { formApproved: false }, { attemptRevision: 2 }, { answerRevision: 1 }, { scope: { country: 'CA' } },
+    { scope: { ...scope, employer: 'Other' } }, { sensitivity: 'none' }, { fieldClass: 'sponsorship' },
+    { question: 'Are you legally authorized to work in the US without sponsorship?' }, { question: 'I certify my legal status' },
+    { question: 'Are you NOT authorized to work in the US?' }, { additional: 'unexpected' }]) {
+    assert.equal(await check(fields), false);
+  }
+  for (const options of [{ destinationUrl: 'https://example.invalid/other' }, { destinationUrl: 'https://other.invalid/job' },
+    { operations: ['submit'] }, { operations: ['fill_confirmed_answer', 'navigate_non_final'] },
+    { sensitiveAnswerRefs: ['auth', 'sponsor'] }, { answerRefs: ['other'] },
+    ...Object.keys(interrupts).map(key => ({ interrupts: { ...interrupts, [key]: true } }))]) {
+    assert.equal(await check({}, options), false);
+  }
+  assert.equal((await grant('auth', 2, 'revoke')).guidedUseAllowed, false);
+  assert.equal(await check(), false);
+  assert.equal(await check({ answerRevision: 3 }), false);
+  await grant('auth', 3);
+  assert.equal(await check(), false);
+  assert.equal(await check({ answerRevision: 4 }), true);
+  await answers.update('auth', fromJSON({ value: 'No' }), 4n, true);
+  assert.equal(await check({ answerRevision: 5 }), false);
+  assert.equal(await check(live, refs), true);
+  clock.now = '2026-09-10T13:00:00Z';
+  assert.equal(await check(live, refs), false);
+});
+
+test('reusable grants exclude unconfirmed, unscoped, nonbinary, consent and unrelated answers', async t => {
+  const { setup } = await import('./workspace_native_claims_support.mjs');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { repository } = await setup(fixture, 'ineligible');
+  const service = new AnswersService(repository);
+  const prototype = { question: 'Are you authorized to work in the US?', value: 'Yes',
+    state: 'confirmed', sensitivity: 'high', fieldClass: 'authorization', scope: { country: 'US' } };
+  const cases = [{ state: 'inferred' }, { scope: {} }, { scope: { country: 'CA' } }, { value: 'Long narrative' },
+    { fieldClass: 'salary' }, { sensitivity: 'none' }, { state: 'sensitive', consentIntent: { kind: 'agreement', purpose: 'legal' } }];
+  for (const [index, change] of cases.entries()) {
+    const key = 'case-' + index;
+    const { repository: isolated } = await setup(fixture, key);
+    const answers = new AnswersService(isolated);
+    await answers.put(fromJSON({ ...prototype, key, ...change }), true);
+    await assert.rejects(answers.setGuidedUse(key, 1n, 'allow', true, 'legacy'), /not eligible/);
+  }
+  await service.put(fromJSON({ ...prototype, key: 'one' }), true);
+  await service.put(fromJSON({ ...prototype, key: 'two', question: 'Are you legally authorized to work in the US?' }), true);
+  const identity = async key => JSON.parse(serialize(await service.get(key))).guidedUseId;
+  await service.setGuidedUse('one', 1n, 'allow', true, await identity('one'));
+  await assert.rejects(service.setGuidedUse('two', 1n, 'allow', true, await identity('two')), /existing permission/);
+});
+
+test('deletion cannot transfer an old permission decision to a replacement answer', async t => {
+  const { setup, plain, snapshot } = await import('./workspace_native_claims_support.mjs');
+  const { AnswerLifecycleService } = await import('../runtime/workspace-core/answer-lifecycle.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root, repository, clock } = await setup(fixture, 'replacement');
+  const answers = new AnswersService(repository, () => clock.now);
+  const lifecycle = new AnswerLifecycleService(repository, () => clock.now);
+  const answer = { key: 'work', question: 'Are you authorized to work in the US?', fieldClass: 'authorization',
+    value: 'Yes', state: 'confirmed', sensitivity: 'high', scope: { country: 'US' } };
+  const first = plain(await answers.put(fromJSON(answer), true));
+  await lifecycle.trash(answer.key, BigInt(first.revision));
+  await lifecycle.delete(answer.key, BigInt(first.revision + 1));
+  const replacement = plain(await answers.put(fromJSON({ ...answer, value: 'No' }), true));
+  assert.equal(replacement.revision, first.revision);
+  assert.notEqual(replacement.guidedUseId, first.guidedUseId);
+  const before = await snapshot(root);
+  await assert.rejects(answers.setGuidedUse(answer.key, BigInt(first.revision), 'allow', true, first.guidedUseId), /revision conflict/);
+  assert.deepEqual(await snapshot(root), before);
+  const allowed = plain(await answers.setGuidedUse(answer.key, BigInt(replacement.revision), 'allow', true, replacement.guidedUseId));
+  assert.equal(allowed.guidedUseAllowed, true);
+});

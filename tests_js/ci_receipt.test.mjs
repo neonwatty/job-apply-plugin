@@ -137,7 +137,7 @@ test('successful native and package receipts require complete passing browser re
   const rows = (file, count) => Array.from({ length: count }, (_, i) =>
     ({ file, line: i + 1, durationMs: 0, status: 'passed' }));
   const lever = rows('workspace_lever_simulator', 2);
-  const packaged = [...lever, ...rows('workspace_greenhouse_simulator', 2), ...rows('required_companion', 2),
+  const packaged = [...lever, ...rows('workspace_greenhouse_simulator', 2), ...rows('required_companion', 3),
     ...rows('required_track_auto_companion', 1), ...rows('workspace_normal_handoff', 5)];
   for (const [id, tests, options] of [
     [native, lever, { suite: native }], [installed, packaged, { suite: 'release', file: 'release' }],

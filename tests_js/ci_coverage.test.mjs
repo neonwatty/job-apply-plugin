@@ -162,7 +162,7 @@ test('matrix coverage rejects missing, extra, reassigned and silently disabled c
 test('Companion and handoff jobs independently require their own browser files and results', async () => {
   const { completeBrowserEvidence } = await import('../tools/ci/browser-evidence.mjs');
   const groups = {
-    'node-native-companion': { required_companion: 2, required_track_auto_companion: 1 },
+    'node-native-companion': { required_companion: 3, required_track_auto_companion: 1 },
     'node-native-handoff': {
       workspace_normal_handoff: 5, workspace_native_job_tracks: 6, recorder_capture_browser: 4,
       recorder_capture_safety: 2, renderer_linkedin_screening: 1,

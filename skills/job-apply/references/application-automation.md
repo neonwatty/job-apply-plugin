@@ -79,7 +79,7 @@ Read `store application-authority-status` before starting work. Guided uses the 
 
 Run `node "<plugin-root>/apps/companion/command.mjs" attempt [--root <resolved-root>] authority-evaluate --input <private-file>`, then remove the file immediately. The broker privately adds the bound canonical job and live claim. Never add a job ID, claim token, applicant value, answer value, path, filename, tab ID, or browser state to this packet.
 
-For a standalone visible application CAPTCHA, first check [owner permission](browser.md#application-captchas). Request only `["solve_captcha"]` with `captcha: true`, all other interrupts false and both answer arrays empty. Keep any actual additional interrupt set and stop. A challenge grant authorizes only that challenge. Recheck the draft and request a fresh evaluation for filling.
+In Campaign or scheduled preparation, hand off any challenge to the owner. For a standalone visible application CAPTCHA during single-job Autofill, first check [owner permission](browser.md#application-captchas). Request only `["solve_captcha"]` with `captcha: true`, all other interrupts false and both answer arrays empty. Keep any actual additional interrupt set and stop. A challenge grant authorizes only that challenge. Recheck the draft and request a fresh evaluation for filling.
 
 Proceed only when the response says `authorized: true`, the returned mode is the expected higher mode, and the operations exactly cover the intended group. A denial or interrupt reverts that action surface to Guided; do not retry it against unseen state. Final-action evaluation must always set `finalAction: true`, must be denied, and must be followed by the visible manual-review handoff—not by activating the control.
 
@@ -87,12 +87,35 @@ Only include a non-sensitive `answerRef` after the current canonical lookup conf
 
 ## Campaign driver
 
-Campaign is a local sequential driver, not background submission and not parallel browser work:
+Use existing verified sessions or accountless postings. Leave login, account creation, verification, MFA and CAPTCHAs to the owner, regardless of saved single-job permissions. Never start a sign-in flow, access a mailbox or solve a challenge for a queue. In a Guided batch before acquisition, [park the unclaimed row](account-readiness.md#park-and-continue) and continue with the next independently approved job. After acquisition use the handoff below. Never change modes to work around an interrupt.
+
+Campaign runs one job at a time in the current session.
 
 1. Read `store application-authority-progress`. Continue only while its mode is `campaign_to_review` and status is `active`.
 2. Use only `nextJob`, re-run canonical selection/preflight, and start one broker claim. Never keep two claims or pass a scoped grant as a worker prompt. A delegated worker must acquire that exact job through the broker and evaluate action-time authority itself under [worker delegation](worker-delegation.md).
 3. Re-evaluate authority before each action group. Fill and verify through final review, then use the ordinary durable `awaiting_review` handoff. Never activate the final control.
-4. On an interrupt, save one value-free `needs_info` handoff and release the claim. Continue to another Ready job only after progress still reports the campaign active. Never wait for the owner while holding a claim.
-5. Between jobs, and after every handoff, read progress again. Pause leaves queued work untouched; stop or Guided ends the loop. When no Ready job remains, report counts at review, needing attention, or unavailable and stop.
+4. On an interrupt, keep the tab, text and attachments intact. Save one [value-free checklist](application.md#durable-to-do-checklist-for-a-needs-attention-handoff) with the `needs_info` handoff. Preserve pending fields and existing steps. For login use a blocker with type `browser_handoff` and code `login-required`. Other manual codes include `account-creation-required`, `mfa-required`, `email-verification-required` and `captcha-required`. Confirm the row now needs attention and the claim is released. On conflict or interruption, reconcile the saved status and claim before any further action. Never wait for the owner while holding a claim.
+5. After each handoff or restart, read progress again. Continue immediately with the next Ready job only while the approved campaign is active. Never retry a blocked job until the owner resolves it and chooses to resume. Pause leaves queued work untouched; stop or Guided ends the loop. When no Ready job remains, report counts at review, needing attention, or unavailable and stop.
 
 Campaign ordering is the active run's exact queue order. It does not search for jobs, add jobs, choose another resume, revise facts, create accounts, or submit applications.
+
+## Reusable Guided answers
+
+For an owner-approved Guided application through Review, check [Answer Memory](../../answer-memory/references/answers.md#reusable-guided-permission) before prompting for US work authorization or current or future sponsorship. Only a confirmed, retained, high-sensitivity yes/no answer with exactly US scope and `guidedUseAllowed: true` is eligible. Verify this posting is in the US, the exact employer, live control, full question, options and any nearby qualifications. Stop on uncertainty, a different meaning, a combined question, legal declaration or additional condition. This permission cannot approve a form, remember data, consent, start a scheduled run or submit.
+
+Use the [action-time evaluation](#action-time-evaluation) packet and command above for **one** field. Keep the exact visible destination and all observed interrupt flags. Set `operations` to just `["fill_confirmed_answer"]`, leave `answerRefs` empty and supply just the current key in `sensitiveAnswerRefs`. Add the following field, using the actual current answer and attempt revisions, field class (`authorization` or `sponsorship`) and complete visible question. Only set `formApproved` after verifying separate current-form approval.
+
+```json
+"guidedUse": {
+  "guidedUseId": "<current guidedUseId>",
+  "answerRevision": 2,
+  "attemptRevision": 3,
+  "scope": {"country": "US"},
+  "fieldClass": "authorization",
+  "sensitivity": "high",
+  "formApproved": true,
+  "question": "Are you authorized to work in the US?"
+}
+```
+
+Require the broker decision to return `authorized: true`, mode `guided`, reasonCode `guided_answer_authorized` and only the requested operation. Privately reveal the same revision, recheck immediately before each action and verify the observed choice afterward. A match needs no additional question to the owner. On denial, change or stale state stop using the grant. Resolve the cause, use separate field-specific approval when appropriate or preserve the draft and hand off Needs info. Never write a value to evidence or the session.

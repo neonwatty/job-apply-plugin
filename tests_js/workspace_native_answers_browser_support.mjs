@@ -23,7 +23,28 @@ export async function nativeAnswersBrowser(page, root, fixture, buildRoot) {
     await cli('answer-put', '{"key":"browser-answer","question":"Preferred work location?","state":"confirmed","value":"Remote","scope":{"exact":9007199254740993,"decimal":1.0}}');
     await cli('answer-put', '{"key":"private-answer","question":"Private remembered answer?","state":"sensitive","value":"synthetic-private-value"}', ['--remember-sensitive']);
     const pending = await cli('answer-observe', '{"question":"Suggested answer?","value":"Suggested value"}');
+    const question = 'Are you legally authorized to work in the United States?';
+    await cli('answer-put', JSON.stringify({ key: 'guided-auth', question, state: 'confirmed',
+        fieldClass: 'authorization', scope: { country: 'US' }, sensitivity: 'high', value: 'Yes' }), ['--remember-sensitive']);
     await clickCompanionNav(page, 'Answers');
+    const open = () => page.getByRole('button', { name: question, exact: true }).click();
+    const allow = page.getByRole('button', { name: 'Allow reuse of this answer' });
+    const revoke = page.getByRole('button', { name: 'Revoke reuse permission' });
+    await open();
+    page.once('dialog', dialog => dialog.dismiss());
+    await allow.click();
+    assert.equal((await stored('guided-auth')).revision, 1);
+    page.once('dialog', dialog => dialog.accept());
+    await allow.click();
+    await revoke.waitFor();
+    assert.equal((await stored('guided-auth')).guidedUseGrant.source, 'user');
+    await page.reload();
+    await open();
+    await revoke.click();
+    await allow.waitFor();
+    assert.equal((await stored('guided-auth')).guidedUseGrant.enabled, false);
+    assert.equal(await page.locator('dialog').getByText('Yes', { exact: true }).count(), 0);
+    await page.getByRole('button', { name: 'Close answer details', exact: true }).click();
     await page.getByRole('button', { name: 'Preferred work location?', exact: true }).click();
     await page.getByRole('button', { name: 'Edit answer', exact: true }).click();
     await page.getByText('Advanced details', { exact: true }).click();

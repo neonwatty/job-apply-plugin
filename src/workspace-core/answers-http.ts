@@ -79,6 +79,12 @@ export async function answerHttp(repository: AnswerRepository, method: string, p
   }
   if (method === 'PATCH' && !match[3]) {
     const payload = object(parse(body), 'body');
+    if (has(payload, 'guidedUse')) {
+      const allowed = ['guidedUse', 'expectedRevision', 'ownerConfirmed', 'guidedUseId'];
+      fields(payload, allowed, allowed);
+      return response(await service.setGuidedUse(key, revision(payload), string(get(payload, 'guidedUse')) ?? '',
+        get(payload, 'ownerConfirmed') === true, string(get(payload, 'guidedUseId')) ?? ''));
+    }
     fields(payload, ['patch', 'expectedRevision', 'rememberSensitive'], ['patch', 'expectedRevision']);
     return response(await service.update(key, get(payload, 'patch'), revision(payload), consent(payload)));
   }

@@ -1,6 +1,6 @@
 // Shared by the runner and the dependency-free workflow verifier. Count nested
 // tests too. Each required case has a distinct declaration line within its file.
-const companion = { required_companion: 2, required_track_auto_companion: 1 };
+const companion = { required_companion: 3, required_track_auto_companion: 1 };
 const handoff = { workspace_normal_handoff: 5 };
 const greenhouse = { workspace_greenhouse_simulator: 2 };
 const lever = { workspace_lever_simulator: 2 };

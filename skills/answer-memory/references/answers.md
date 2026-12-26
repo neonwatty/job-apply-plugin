@@ -113,3 +113,16 @@ question wording in aliases or merge a reviewed observation into the canonical
 record rather than saving conflicting answers. A metadata-only intent edit
 preserves existing sensitive retention consent; changing its value still needs
 fresh field-specific remember consent.
+
+## Reusable Guided permission
+
+In Companion → Answers open a confirmed saved US work authorization or current or future sponsorship answer. **Allow reuse of this answer** lets Guided fill that specific answer on matching US applications the owner has approved through Review. Employers may save it immediately. The owner can choose **Revoke reuse permission** at any time. Editing the answer ends permission. Retention, other sensitive questions, legal consent and submission remain separate.
+
+For explicit owner instructions only, use the current private answer record, guidedUseId and exact revision for each decision. Use the returned identity after every write, including the first grant on an older answer. Use one key per invocation and verify the new revision and `guidedUseAllowed` state. On conflict re-read without replaying the change.
+
+```sh
+node "<plugin-root>/apps/companion/command.mjs" store --root "<resolved-root>" answer-guided-use \
+  --key <key> --expected-id <guidedUseId> --expected-revision <revision> --decision <allow|revoke> --owner-confirmed
+```
+
+This setting is off by default. Always require a [live broker check for each matching field](../../job-apply/references/application-automation.md#reusable-guided-answers). A saved answer alone never grants permission.

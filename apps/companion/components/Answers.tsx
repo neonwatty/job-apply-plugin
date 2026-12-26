@@ -182,6 +182,38 @@ export function Answers({ client, dirtyChanged, consentOnly = false, refreshKey 
     setEditing(false);
     setError('');
   }
+  async function changeGuidedUse(enabled: boolean) {
+    if (!base || dirty || busy || pendingBusy || mergeBusy || editing || latest) return;
+    const key = string(get(base, 'key'))!;
+    const revision = int(get(base, 'revision'))!;
+    if (enabled && !confirm('Allow this saved answer on matching US questions in applications you approve through Review? Employers may save it immediately. Editing the answer ends permission.')) return;
+    const controller = new AbortController();
+    request.current?.abort();
+    request.current = controller;
+    const version = ++generation.current;
+    setBusy(true);
+    setNotice('');
+    setError('');
+    try {
+      const body = JSON.stringify({ guidedUseId: string(get(base, 'guidedUseId')), guidedUse: enabled ? 'allow' : 'revoke', ownerConfirmed: true,
+        expectedRevision: Number(revision) });
+      if (!Number.isSafeInteger(Number(revision))) throw Error('Answer revision is too large. Refresh the answer.');
+      const raw = await client.answerRequest(answerPath(key), 'PATCH', body, controller.signal);
+      if (version !== generation.current) return;
+      const next = answerSnapshot(raw);
+      if (string(get(next, 'key')) !== key || get(next, 'guidedUseAllowed') !== enabled) {
+        throw Error('Permission could not be verified. Reload the answer.');
+      }
+      setBase(next);
+      setDraft(answerDraft(next));
+      setNotice(enabled ? 'Reuse allowed for matching US questions.' : 'Reuse permission revoked.');
+      void refreshList();
+    } catch (failure) {
+      if (version === generation.current && !controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Reload the answer to verify its permission.');
+      }
+    } finally { if (version === generation.current) setBusy(false); }
+  }
   async function save(action = '') {
     if (pendingBusy || mergeBusy || busy) return;
     if ((!base && !creating) || !draft || invalid || !editorForm.current?.reportValidity()) return;
@@ -310,6 +342,16 @@ export function Answers({ client, dirtyChanged, consentOnly = false, refreshKey 
           {has(base, 'trackNames') && <div><dt>Seen in job tracks</dt><dd>{(get(base, 'trackNames') as Value[]).map(string).join(', ')}</dd></div>}
           {get(base, 'consentIntent') && <div><dt>Purpose</dt><dd>{string(get(object(get(base, 'consentIntent'), 'intent'), 'purpose')) ?? 'Not set'}</dd></div>}
         </dl></div>
+        {has(base, 'guidedUseAllowed') && <section className="detail-drawer-summary">
+          <h3>Reuse in Guided applications</h3>
+          <p>Use this answer for matching US {string(get(base, 'fieldClass')) === 'authorization'
+            ? 'work authorization' : 'current or future sponsorship'} questions only in applications you approve.
+            Editing the answer ends permission. Submission requires separate approval.</p>
+          <button type="button" className="secondary" disabled={busy || pendingBusy || mergeBusy || Boolean(latest)}
+            onClick={() => void changeGuidedUse(get(base, 'guidedUseAllowed') !== true)}>
+            {get(base, 'guidedUseAllowed') === true ? 'Revoke reuse permission' : 'Allow reuse of this answer'}
+          </button>
+        </section>}
         <div className="detail-drawer-actions"><button className="primary" type="button" disabled={busy || Boolean(latest)} onClick={() => setEditing(true)}>Edit {consentOnly ? 'default' : 'answer'}</button></div>
       </> :
       <form className="answer-editor-form" ref={editorForm} onChange={event => setInvalid(!event.currentTarget.checkValidity())} onSubmit={event => { event.preventDefault(); void save(); }}>

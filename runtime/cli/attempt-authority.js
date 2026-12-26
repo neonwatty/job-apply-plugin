@@ -128,12 +128,17 @@ export class AttemptAuthority {
                         throw new Error('invalid request');
                     set(evaluation, field, get(incoming, field));
                 }
-                if (incoming.size !== 5)
+                const guided = has(incoming, 'guidedUse');
+                if (incoming.size !== (guided ? 6 : 5))
                     throw new Error('invalid request');
+                if (guided)
+                    set(evaluation, 'guidedUse', get(incoming, 'guidedUse'));
                 set(evaluation, 'jobId', text(this.#jobId));
                 set(evaluation, 'claimToken', this.#token);
                 const response = attemptSuccess('authority_evaluated');
-                const decision = await this.application.evaluate(evaluation, this.#trackRunId);
+                const decision = guided
+                    ? await this.application.guidedAnswer(evaluation, this.#revision, this.#trackRunId)
+                    : await this.application.evaluate(evaluation, this.#trackRunId);
                 const operations = get(decision, 'operations');
                 if (get(decision, 'authorized') === true && Array.isArray(operations)
                     && operations.some(operation => string(operation) === coverLetterPasteOperation))

@@ -25,7 +25,7 @@ async function privatize(root) {
     else await chmod(join(root, entry.name), 0o600);
   }
 }
-export async function verifyLegacyMigration(source, work, plugin) {
+export async function verifyLegacyMigration(source, work, plugin, afterMigration) {
   const root = join(work, 'store');
   await cp(source, root, { recursive: true }); await privatize(root);
   const before = await snapshotFiles(root);
@@ -42,6 +42,7 @@ export async function verifyLegacyMigration(source, work, plugin) {
     assert.deepEqual(await readFile(join(`${root}.python-rollback`, name)), bytes, `retained ${name}`);
     assert.deepEqual(await readFile(join(root, name)), bytes, `active ${name}`);
   }
+  if (afterMigration) await afterMigration(call, root, before);
   const input = join(work, 'job.json');
   await writeFile(input, JSON.stringify({ id: 'migration-job', role: 'Synthetic Engineer', url: 'https://example.invalid/migration' }), { mode: 0o600 });
   await call(['job-create', '--input', input]);

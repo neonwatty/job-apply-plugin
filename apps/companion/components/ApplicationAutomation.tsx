@@ -68,7 +68,7 @@ export function ApplicationAutomation({client,authority,refreshVersion,disabled,
       <div data-approval-step="1">
         <h3 className="approval-step-title" tabIndex={-1}>Choose a mode</h3>
         <label><span className="approval-mode-label">Mode</span><select value={mode} onChange={event=>changeMode(event.target.value as Mode)}><option value="autofill_to_review">Autofill to Review</option><option value="campaign_to_review">Campaign to Review</option></select></label>
-        <p className="approval-step-note">{mode==='autofill_to_review'?'Prepare one approved job up to Review.':'Prepare multiple approved jobs up to Review.'}</p>
+        <p className="approval-step-note">{mode==='autofill_to_review'?'Prepare one approved job up to Review.':'Prepare multiple approved jobs up to Review. You handle sign-in and verification. Blocked jobs go to Needs Attention while the campaign continues.'}</p>
       </div>
       <div data-approval-step="2">
         <h3 className="approval-step-title" tabIndex={-1}>Select jobs</h3>

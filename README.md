@@ -371,7 +371,9 @@ remain pending. A private write-ahead journal makes profile-plus-proposal commit
 recoverable after interruption. Replaced, trashed, deleted, missing, or byte-changed
 resumes make bound proposals stale.
 
-Only matching, non-sensitive `confirmed` answers may be reused without asking. Inferred and missing answers require review. Sensitive answers are reconfirmed before every use and are stored only when you separately ask Job Apply to remember that specific value.
+Matching, non-sensitive `confirmed` answers can be reused in approved applications. Inferred and missing answers require review. Sensitive values require separate permission to remember and to use.
+
+Under **Companion → Answers**, open a saved US work authorization or current or future sponsorship answer and choose **Allow reuse of this answer**. [Reusable permission](skills/answer-memory/references/answers.md#reusable-guided-permission) starts off. Each matching field is checked in a Guided application you approve through Review. Editing the answer or choosing **Revoke reuse permission** ends access. Submission requires separate approval.
 
 To replace the stored profile from a new resume:
 ```
@@ -431,8 +433,9 @@ mutation, and two-way sync are not supported.
 
 ## Safety Features
 
+- **Campaign to Review** leaves authentication and CAPTCHAs to you, even with single-job permissions enabled. The agent preserves the draft, records the next step in **Needs Attention**, releases the job and [continues through the approved queue](skills/job-apply/references/application-automation.md#campaign-driver). After you finish the manual step, choose that job to resume. Each application stops at Review.
 - **Require manual sign-in** is on by default under Companion → Settings. Turn it off and choose approved accounts in Authentication for [Guided sign-in](skills/job-apply/references/account-readiness.md#guided-google-sign-in). Google sign-in, basic profile sharing, job-site signup and Gmail verification codes have separate controls. The agent needs a connected matching Gmail mailbox for a current job-site code. Passwords, MFA and additional permissions stay with you.
-- **Allow agent to complete CAPTCHAs** in Companion Settings is off by default. Enable it for visible challenges during authorized applications where the host permits assistance. Submission requires separate approval.
+- **Allow agent to complete CAPTCHAs** in Companion Settings is off by default. Enable it for visible challenges during approved single applications where the host permits assistance. Submission requires separate approval.
 - **Résumé uploads** preserve the original filename using a private copy of the selected managed file. The guard verifies its revision and content before upload. Older browser imports without the original name need a replacement file in Companion before use.
 - **Account handling stays explicit** - The plugin pauses for Workday sign-in and other account steps. Reviewed direct Greenhouse application URLs need no account.
 - **Stops at Review by default** - Summarizes entered fields and supports optional, explicit approval for the agent to send the application
