@@ -162,6 +162,7 @@ export function savedSignInSteps(session: SessionSummary): string[] {
   return handoffChecklistLabels(session.handoffChecklist.filter(code => Object.hasOwn(signInActions,code)));
 }
 export interface AttentionItem {
+  parkedStep?: string;
   jobId:string; status:string; revision:bigint; reasonCode:AttentionReason; attentionAt:string; missingInformationCount:bigint; session:SessionSummary;
 }
 export function attentionProjection(raw:string): {items:AttentionItem[]} {
@@ -169,7 +170,11 @@ export function attentionProjection(raw:string): {items:AttentionItem[]} {
   const items=array(doc,'items').map(value=>{
     const item=object(value,'attention item'), reasonCode=str(item,'reasonCode');
     if (!Object.hasOwn(attentionReasons,reasonCode)) throw Error('Invalid attention reason');
+    const guidance = string(get(item,'guidance'));
+    const parkedStep = reasonCode === 'browser_action_required' && guidance && Object.values(signInActions).includes(guidance)
+      ? guidance : undefined;
     return {jobId:str(item,'jobId'),status:str(item,'status'),revision:revision(item,'revision'),reasonCode:reasonCode as AttentionReason,
+      ...(parkedStep ? { parkedStep } : {}),
       attentionAt:str(item,'attentionAt'),missingInformationCount:revision(item,'missingInformationCount',0n),session:summary(nullableRecord(get(item,'session')))};
   });
   if (new Set(items.map(item=>item.jobId)).size !== items.length) throw Error('Duplicate attention job');

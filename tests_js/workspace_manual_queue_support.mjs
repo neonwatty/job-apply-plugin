@@ -115,6 +115,15 @@ export async function verifyManualQueue(buildRoot) {
     browser = await chromium.launch({ headless: true });
     const companion = await browser.newPage();
     companion.setDefaultTimeout(12000);
+    const guided = await setup(fixture, 'guided-before-claim');
+    await cli(fixture, guided.root, 'application-sign-in-park',
+      ['--id', 'job', '--expected-revision', '1', '--reason', 'captcha']);
+    const ownerView = await browser.newPage();
+    ownerView.setDefaultTimeout(12000);
+    launcher = await launch(buildRoot, guided.root, fixture, ownerView);
+    await ownerView.getByText('Complete the CAPTCHA on the job site.', { exact: true }).waitFor();
+    await launcher.stop();
+    await ownerView.close();
     const portal = await browser.newContext();
     const requests = [];
     await portal.route('**/*', route => {

@@ -225,18 +225,45 @@ test('Guided queue parks manual gates before acquisition and leaves the next job
   const fixture = await nativeFixture();
   t.after(() => fixture.cleanup());
   for (const [reason, step] of [['login', 'Sign in on'], ['signup', 'Create an account'], ['captcha', 'Complete the CAPTCHA']]) {
-    const { root: store, claims } = await setup(fixture, 'manual-' + reason);
+    const { root: store, claims, repository } = await setup(fixture, 'manual-' + reason);
+    const { WorkspaceProjectionsService } = await import('../runtime/workspace-core/workspace-projections.js');
     const park = revision => cli(fixture, store, 'application-sign-in-park',
       ['--id', 'job', '--expected-revision', revision, '--reason', reason]);
     const result = await park('1');
     assert.equal(result.status, 'needs_info');
     assert.equal(result.claim, null);
     assert.ok((await readStore(store, 'jobs.json')).jobs.job.notes.includes(step));
+    const { items } = plain(await new WorkspaceProjectionsService(repository).attention());
+    assert.equal(items[0].reasonCode, 'browser_action_required');
+    assert.ok(items[0].guidance.includes(step));
+    assert.equal(items[0].session, null);
     const parked = await snapshot(store);
     await assert.rejects(park('1'), /revision conflict/);
     assert.deepEqual(await park('2'), result);
     assert.deepEqual(await snapshot(store), parked);
     assert.equal(plain(await claims.status()).claim, null);
     assert.equal(plain(await claims.select('other', 1n, true)).job.status, 'ready');
+  }
+});
+
+test('rechecking a CAPTCHA replaces one generic step without losing pending work', async t => {
+  const { nativeFixture } = await import('./exclusive_file_lock_support.mjs');
+  const { setup, cli, plain, read: readStore } = await import('./workspace_native_claims_support.mjs');
+  const { text, fromJSON } = await import('../runtime/contracts/workspace/values.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const { root: store, claims } = await setup(fixture, 'retained-captcha');
+  await claims.select('job', 1n, true);
+  const { token } = plain(await claims.acquire('job', text('fixture'), 2n));
+  await claims.handoff('job', text(token), 'needs_info', fromJSON({ status: 'active',
+    handoffChecklist: ['captcha', 'required_question'],
+    blockers: [{ type: 'browser_handoff', code: 'captcha-required' }] }), 3n);
+  const args = ['--id', 'job', '--expected-revision', '4'];
+  for (let index = 0; index < 2; index++) {
+    const state = await cli(fixture, store, 'application-sign-in-status', args);
+    await cli(fixture, store, 'application-sign-in-park',
+      [...args, '--reason', 'captcha', '--expected-session-revision', state.sessionRevision]);
+    const saved = await readStore(store, 'sessions/job.json');
+    assert.deepEqual(saved.handoffChecklist, ['required_question', 'sign_in_captcha']);
   }
 });

@@ -7,7 +7,7 @@ import { signInPreferences } from '../contracts/workspace/sign-in-permissions.js
 import { fromJSON, get, int, integer, JobsError, object, set, string, text } from '../contracts/workspace/values.js';
 import { isScheduledRun } from './track-preparation.js';
 import { sessionRevision } from '../contracts/workspace/answer-resolution.js';
-import { recoverySteps, signInActions } from '../contracts/workspace/sign-in-actions.js';
+import { parkingMessage, recoverySteps, signInActions } from '../contracts/workspace/sign-in-actions.js';
 import { signInDecision } from './sign-in-decision.js';
 export function applicationSignInStatus(repository, id, expected, observation, park, expectedSession) {
     const jobId = safeId(id);
@@ -70,6 +70,13 @@ export function applicationSignInStatus(repository, id, expected, observation, p
                 const mustRequire = !handoff || ['not_required', 'complete'].includes(string(get(handoff, 'state')) ?? '');
                 if (mustRequire || !prior.some(item => string(item) === action)) {
                     const checklist = prior.filter(item => !Object.hasOwn(signInActions, string(item) ?? ''));
+                    // Refine one generic reminder for this gate, retaining other controls.
+                    const generic = park === 'captcha' ? 'captcha'
+                        : ['login', 'signup'].includes(park) ? 'sign_in'
+                            : ['phone', 'security', 'email'].includes(park) ? 'verification' : null;
+                    const index = generic ? checklist.findIndex(item => string(item) === generic) : -1;
+                    if (index >= 0)
+                        checklist.splice(index, 1);
                     if (checklist.length >= 32)
                         throw new JobsError('preserve the full existing handoff checklist');
                     set(retained, 'handoffChecklist', [...checklist, text(action)]);
@@ -91,7 +98,7 @@ export function applicationSignInStatus(repository, id, expected, observation, p
             const prior = get(job, 'notes');
             if (prior !== null && string(prior) === null)
                 throw new JobsError('preserve existing notes before parking');
-            const message = (park === 'captcha' ? 'Application paused. ' : 'Sign-in paused. ') + recoverySteps[park];
+            const message = parkingMessage(park);
             const notes = string(prior) ?? '';
             if (notes.endsWith(message) && string(get(job, 'status')) === 'needs_info') {
                 return set(object(fromJSON({ id: jobId, status: 'needs_info', reason: park, claim: null }), 'parked job'), 'revision', get(job, 'revision'));
