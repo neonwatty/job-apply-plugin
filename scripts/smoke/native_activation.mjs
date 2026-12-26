@@ -96,12 +96,13 @@ try {
     throw new Error('installed sign-in policy failed to read owner permissions privately');
   }
   const account = preferences.approvedGoogleAccounts[0];
+  const signedIn = { session: 'signed_in', intendedAccount: account, account };
   const verify = async (name, observed, host) => {
     const input = await writeInput(name, {
       stage: 'readiness', profileRevision: saved.revision, host, browser: 'chrome',
       browserProfile: 'matched', site: new URL(job.url).origin, risk: 'none', returnVerified: true,
       postingVerified: true, postingUrl: job.url, draftVerified: true,
-      session: 'signed_in', intendedAccount: account, account, ...observed,
+      ...observed,
     });
     const result = await installedCommand(host === 'claude' ? claudeRoot : installed,
       'store', 'application-sign-in-check', '--id', job.id,
@@ -110,12 +111,22 @@ try {
     return result;
   };
   for (const host of claudeRoot ? ['codex', 'claude'] : ['codex']) {
-    const wrong = await verify('silent-selection', { account: 'other@example.invalid' }, host);
-    const unknown = await verify('unknown-profile', { browserProfile: 'unknown' }, host);
-    const corrected = await verify('owner-corrected', {}, host);
+    const wrong = await verify('silent-selection', { ...signedIn, account: 'other@example.invalid' }, host);
+    const unknown = await verify('unknown-profile', { ...signedIn, browserProfile: 'unknown' }, host);
+    const corrected = await verify('owner-corrected', signedIn, host);
     if (wrong.action !== 'park' || wrong.reason !== 'identity' || unknown.reason !== 'profile'
         || corrected.action !== 'ready' || corrected.browser !== 'chrome' || corrected.browserProfile !== 'matched') {
       throw new Error('installed browser recovery failed for ' + host);
+    }
+    for (const browserProfile of ['unknown', 'wrong', undefined, 'invalid']) {
+      const blocked = await verify('accountless-profile', { session: 'accountless', browserProfile }, host);
+      if (blocked.action !== 'park' || blocked.reason !== 'profile') {
+        throw new Error('installed accountless form accepted profile ' + browserProfile + ' for ' + host);
+      }
+    }
+    const ready = await verify('accountless-matched', { session: 'accountless' }, host);
+    if (ready.action !== 'ready' || ready.browser !== 'chrome' || ready.browserProfile !== 'matched') {
+      throw new Error('installed accountless form failed with a matched profile for ' + host);
     }
     console.log('Verified installed browser recovery for ' + host);
   }

@@ -51,6 +51,8 @@ requires a new summary and approval.
 - **Autofill to Review** is one exact-job grant. It may fill canonical resume facts, upload the run's managed resume, enter currently confirmed answers, repair a cleared field once, and navigate clearly non-final controls. It is consumed only by a successful durable `awaiting_review` handoff.
 - **Campaign to Review** is a bounded, sequential grant over the exact jobs shown in the active application run. It performs the same operations one claim at a time. Pause, stop, expiry, revocation, run drift, or canonical-data drift ends unattended work immediately.
 
+Before filling in any mode, [check the browser profile](account-readiness.md#browser-and-profile-check) even on public forms. If the profile is wrong or unknown, keep the draft open and hand off the job.
+
 All filling modes stop at final review. Final actions require the separate [Submit after approval](submit-after-approval.md) workflow. Login, passwords, account creation, MFA, email verification, provider legal consent, missing or uncertain data, unsupported controls, an unexpected destination, and ambiguity always interrupt unattended automation. A consent interrupt returns to Guided for the live-form approval and control action in [reusable consent intents](consent-intents.md); the timed grant does not authorize that action.
 
 ## Action-time evaluation
@@ -91,7 +93,7 @@ Only include a non-sensitive `answerRef` after the current canonical lookup conf
 
 ## Campaign driver
 
-Use existing verified sessions or accountless postings. Leave login, account creation, verification, MFA and CAPTCHAs to the owner, regardless of saved single-job permissions. Never start a sign-in flow, access a mailbox or solve a challenge for a queue. In a Guided batch before acquisition, [park the unclaimed row](account-readiness.md#park-and-continue) and continue with the next independently approved job. After acquisition use the handoff below. Never change modes to work around an interrupt.
+Verify the intended browser profile for each job, including accountless postings. Use only an existing verified site session or a form that needs no account. Leave login, account creation, verification, MFA and CAPTCHAs to the owner, regardless of saved single-job permissions. Never start a sign-in flow, access a mailbox or solve a challenge for a queue. In a Guided batch before acquisition, [park the unclaimed row](account-readiness.md#park-and-continue) and continue with the next independently approved job. After acquisition use the handoff below. Never change modes to work around an interrupt.
 
 Campaign runs one job at a time in the current session.
 

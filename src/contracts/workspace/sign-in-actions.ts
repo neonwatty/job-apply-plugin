@@ -1,6 +1,6 @@
 export const recoverySteps = {
   browser: 'Check the selected browser and fallback choice. Keep the draft open and check again.',
-  profile: 'Open the intended browser profile, sign in there yourself and check again.',
+  profile: 'Open the intended browser profile. Sign in only if the site requires it, then check again.',
   draft: 'Check the original tab, draft and attachments before continuing.',
   login: 'Sign in on the job site.',
   signup: 'Create an account on the job site.',
@@ -17,8 +17,12 @@ export const recoverySteps = {
 } as const;
 export type Block = keyof typeof recoverySteps;
 
+function pausePrefix(revision: bigint): string {
+  return 'Application paused (revision ' + revision + '). ';
+}
+
 export function parkingMessage(reason: Block, revision: bigint): string {
-  return 'Application paused (revision ' + revision + '). ' + recoverySteps[reason];
+  return pausePrefix(revision) + recoverySteps[reason];
 }
 
 // Show only a known last line written for this pause. Never project free-form
@@ -26,6 +30,9 @@ export function parkingMessage(reason: Block, revision: bigint): string {
 export function parkedReminder(notes: string | null, revision: bigint): string | undefined {
   if (!notes) return undefined;
   const last = notes.slice(notes.lastIndexOf('\n') + 1);
+  // Recognize the original reminder without rewriting existing job notes.
+  const previousProfileStep = 'Open the intended browser profile, sign in there yourself and check again.';
+  if (last === pausePrefix(revision) + previousProfileStep) return recoverySteps.profile;
   const reason = (Object.keys(recoverySteps) as Block[]).find(key => parkingMessage(key, revision) === last);
   return reason && recoverySteps[reason];
 }

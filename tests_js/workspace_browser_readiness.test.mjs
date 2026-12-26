@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
+import { parkedReminder, recoverySteps } from '../runtime/contracts/workspace/sign-in-actions.js';
 import { fromJSON } from '../runtime/contracts/workspace/values.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { applicationSignInStatus } from '../runtime/workspace-core/application-sign-in.js';
@@ -54,6 +55,26 @@ function parked(decision, reason) {
   assert.doesNotMatch(JSON.stringify(decision), /@|example\.invalid|private/i);
 }
 
+test('accountless forms require the intended browser profile without requiring a site account', async t => {
+  const { check, root } = await store(t);
+  const before = await snapshot(root);
+  for (const browserProfile of ['unknown', 'wrong', undefined, 'private-name', false]) {
+    const result = await check({ ...publicForm, browserProfile });
+    parked(result, 'profile');
+    assert.equal(result.browserProfile, browserProfile === 'wrong' ? 'wrong' : 'unknown');
+    assert.equal(result.next, recoverySteps.profile);
+  }
+  assert.deepEqual(await check(publicForm), { action: 'ready', browser: 'chrome', browserProfile: 'matched' });
+  assert.deepEqual(await snapshot(root), before);
+});
+
+test('legacy profile reminders show conditional sign-in guidance only at the parked revision', () => {
+  const legacy = 'Application paused (revision 2). Open the intended browser profile, sign in there yourself and check again.';
+  assert.equal(parkedReminder(legacy, 2n), 'Open the intended browser profile. Sign in only if the site requires it, then check again.');
+  assert.equal(parkedReminder(legacy, 3n), undefined);
+  assert.equal(parkedReminder(legacy + '\nPrivate notes', 2n), undefined);
+});
+
 test('readiness uses current browser observations, explicit choice and fallback without disclosing identity', async t => {
   const { root, fixture, check, patch, status, profileRevision } = await store(t);
   const before = await snapshot(root);
@@ -81,8 +102,6 @@ test('readiness uses current browser observations, explicit choice and fallback 
     parked(result, 'profile');
     assert.equal(result.browserProfile, browserProfile === 'wrong' ? 'wrong' : 'unknown');
   }
-  assert.equal((await check({ ...publicForm, browserProfile: 'unknown' })).action, 'ready');
-  parked(await check({ ...publicForm, browserProfile: 'wrong' }), 'profile');
   parked(await check({ ...publicForm, account }), 'identity');
   parked(await check({ ...publicForm, session: 'login_required' }), 'login');
   parked(await check({ ...publicForm, session: 'unknown' }), 'identity');

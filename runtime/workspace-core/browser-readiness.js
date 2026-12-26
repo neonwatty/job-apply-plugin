@@ -54,9 +54,8 @@ export function browserReadiness(event, profile, chromeOnly, blocker) {
     const park = (reason) => ({ ...report, action: 'park', reason, next: recoverySteps[reason] });
     if (!selected(event, profile) || (chromeOnly && browser !== 'chrome'))
         return park('browser');
-    if (observed !== 'matched' && !(inspecting && session === 'accountless' && observed === 'unknown')) {
+    if (observed !== 'matched')
         return park('profile');
-    }
     if (get(event, 'draftVerified') !== true)
         return park('draft');
     if (blocker)
