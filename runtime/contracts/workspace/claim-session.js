@@ -19,29 +19,32 @@ export function hasPendingChallenge(session) {
     return hasGate(session, ['captcha-required']) || (Array.isArray(list) &&
         list.some(item => member(item, ['captcha', 'sign_in_captcha'])));
 }
-function retainChecklist(existing, reported, newAttempt) {
+function retainChecklist(existing, reported, fresh) {
     const manual = (item) => string(item)?.startsWith('sign_in') || member(item, ['verification', 'captcha']);
     // A gate-only update cannot describe the obscured form. When the host
     // supplies a revised form inventory, use its exact counts instead.
     if (reported.some(item => !manual(item)))
         return reported;
-    const result = [...reported];
-    const unmatched = reported.map(string);
-    for (const action of fallback(existing, 'handoffChecklist', [])) {
-        // A reselected job can encounter a different gate after the owner
-        // completed the previous one. Respect its updated list of manual steps.
-        if (newAttempt && manual(action))
-            continue;
-        const index = unmatched.indexOf(string(action));
-        if (index < 0)
-            result.push(action);
-        else
-            unmatched.splice(index, 1);
+    let uploadsAccepted = false;
+    if (fresh !== null) {
+        const report = object(fresh, 'readiness');
+        const assertions = object(get(report, 'assertions'), 'assertions');
+        const current = string(get(report, 'evidenceKind')) === 'agent_attested_current_attempt'
+            && string(get(assertions, 'observation-current')) === 'passed'
+            && string(get(assertions, 'adapter-accessible')) === 'passed';
+        if (current && string(get(assertions, 'required-controls-complete')) === 'passed')
+            return reported;
+        uploadsAccepted = current && string(get(assertions, 'required-uploads-accepted')) === 'passed';
     }
+    // The explicit list describes the remaining manual steps, even after
+    // an intermediate progress save has advanced the attempt revision.
+    const prior = fallback(existing, 'handoffChecklist', []);
+    const remaining = prior.filter(action => !manual(action) && !(uploadsAccepted && string(action) === 'resume_upload'));
+    const result = [...reported, ...remaining];
     // The typed browser handoff already identifies the current gate. Keep
     // the entire prior list if adding that label would exceed the limit.
     if (result.length > 32)
-        return fallback(existing, 'handoffChecklist', []);
+        return prior;
     validateHandoffChecklist(result);
     return result;
 }
@@ -80,8 +83,6 @@ export function buildClaimSession(applicationId, incoming, context) {
     if (existing && string(status) === 'active') {
         if (gated || !has(incoming, 'pendingFields'))
             retainClaimPending(existing, pending);
-        if (gated)
-            checklist = retainChecklist(existing, checklist, has(incoming, 'handoffChecklist') && !same(get(existing, 'attemptRevision'), attempt));
     }
     let readiness = null;
     if (has(incoming, 'readinessInput')) {
@@ -90,6 +91,9 @@ export function buildClaimSession(applicationId, incoming, context) {
     }
     else if (existing !== null && same(get(existing, 'attemptRevision'), attempt))
         readiness = clone(get(existing, 'readiness'));
+    if (existing && gated && has(incoming, 'handoffChecklist')) {
+        checklist = retainChecklist(existing, checklist, has(incoming, 'readinessInput') ? readiness : null);
+    }
     const blockers = pending.map(field => {
         const sensitive = get(field, 'sensitive') === true || string(get(field, 'state')) === 'sensitive';
         const result = object(fromJSON({ type: 'information', code: sensitive ? 'sensitive-answer-required' : 'answer-required', sensitivity: sensitive ? 'high' : 'none' }), 'blocker');

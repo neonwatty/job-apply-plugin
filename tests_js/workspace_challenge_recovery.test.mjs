@@ -183,6 +183,18 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     assert.equal(plain(await state.claims.status()).claim, null);
   });
 
+  await t.test('fresh form evidence lets a manual step replace a completed upload', async () => {
+    const state = await configure(fixture, 'accepted-upload');
+    const { token } = await acquire(state);
+    await state.claims.progress('job', text(token), fromJSON({ handoffChecklist: ['resume_upload'] }));
+    const result = plain(await state.claims.handoff('job', text(token), 'needs_info', fromJSON({
+      ...handoff('login-required', 'sign_in'), readinessInput: readyPacket(3),
+    }), 3n));
+    assert.equal(result.session.readiness.assertions['required-uploads-accepted'], 'passed');
+    assert.deepEqual(result.session.handoffChecklist, ['sign_in']);
+    assert.equal(plain(await state.claims.status()).claim, null);
+  });
+
   await t.test('a full revised checklist releases the claim without restoring a completed upload', async () => {
     const state = await configure(fixture, 'full');
     const { token } = await acquire(state);
@@ -213,6 +225,30 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     const reviewed = await read(state.root, 'sessions/job.json');
     assert.deepEqual(reviewed.handoffChecklist, pending.handoffChecklist);
     assert.deepEqual(reviewed.pendingFields, saved.pendingFields);
+    await state.claims.handoff('job', text(next.token), 'needs_info', fromJSON({ status: 'active' }), 6n);
+  });
+
+  await t.test('changing a reminder does not establish challenge clearance or discard the form', async () => {
+    const state = await configure(fixture, 'changed-reminder');
+    const first = await acquire(state);
+    await state.claims.handoff('job', text(first.token), 'needs_info', fromJSON(pending), 3n);
+    await state.authority.revoke(1n);
+    for (const reason of ['captcha', 'profile']) {
+      const status = plain(await applicationSignInStatus(state.repository, 'job', 4n));
+      await applicationSignInStatus(state.repository, 'job', 4n, undefined, reason, status.sessionRevision);
+      const saved = await read(state.root, 'sessions/job.json');
+      assert.equal(saved.browserHandoff.reasonCode, 'captcha-required');
+      assert.deepEqual(saved.handoffChecklist, [...pending.handoffChecklist, 'sign_in_' + reason]);
+      assert.equal(saved.pendingFields.length, 1);
+    }
+    await state.claims.select('job', 4n, true);
+    const fresh = plain(await state.authority.set(fromJSON(grant), 2n));
+    const next = await acquire(state, 5n);
+    const verified = { ...resume, challenge: { ...resume.challenge, authorityRevision: fresh.revision } };
+    assert.equal((await next.check(verified)).authorized, false);
+    await state.claims.progress('job', text(next.token), fromJSON({ handoffChecklist: pending.handoffChecklist }));
+    assert.equal((await next.check(fill)).authorized, false);
+    assert.equal((await next.check(verified)).authorized, true);
     await state.claims.handoff('job', text(next.token), 'needs_info', fromJSON({ status: 'active' }), 6n);
   });
 
@@ -257,6 +293,7 @@ test('challenge recovery binds the current claim, original grant, exact posting 
     }), 3n);
     await state.claims.select('job', 4n, true);
     const second = await acquire(state, 5n);
+    await state.claims.progress('job', text(second.token), fromJSON({ step: 'questions' }));
     const parked = plain(await state.claims.handoff('job', text(second.token), 'needs_info', fromJSON(handoff()), 6n));
     assert.deepEqual(parked.session.handoffChecklist, ['captcha', 'required_question']);
     await state.claims.select('job', 7n, true);
