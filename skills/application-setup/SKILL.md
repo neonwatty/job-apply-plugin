@@ -20,7 +20,10 @@ an unrelated saved choice.
 
 During initial setup or on a request to reduce interruptions, offer the optional
 [recurring application decisions](references/setup-questions.md#recurring-application-decisions)
-in the same batch. Skip settled decisions and unrelated single-setting edits.
+in the same batch. When the owner lists topics to set up, ask only about missing or
+conflicting choices in that list. Naming a topic alone does not request a change.
+Omit settled choices from the questions, including requests to confirm or keep them.
+Skip unrelated single-setting edits.
 
 During initial setup or when asked about screening sources, ask the owner which
 additional sources may help answer factual questions. Suggest LinkedIn and offer

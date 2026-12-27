@@ -343,3 +343,40 @@ test('Campaign respects ordinary aliases and implicit defaults without losing qu
   assert.equal(check('Years of experience with C?', 'general', { question:'How long have you used C++?', aliases }),false);
   assert.equal(check('Travel > 10%?', 'travel', {fieldClass:'travel',aliases:['travel 10']}),false);
 });
+
+test('Campaign accepts only the exact Kula posting and its application tab', async t => {
+  const { setup, plain, read, write } = await import('./workspace_native_claims_support.mjs');
+  const { ApplicationAuthorityService } = await import('../runtime/workspace-core/application-authority.js');
+  const { AttemptAuthority } = await import('../runtime/cli/attempt-authority.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const state = await setup(fixture, 'campaign-kula');
+  const posting = 'https://careers.kula.ai/invoca/69543-forward-deployed-engineer';
+  const form = posting + '/apply/';
+  const jobs = await read(state.root, 'jobs.json');
+  Object.assign(jobs.jobs.job, { url:posting, normalizedUrl:posting, company:'Invoca', role:'Forward Deployed Engineer' });
+  await write(state.root, 'jobs.json', jobs);
+  const service = new ApplicationAuthorityService(state.repository, () => state.clock.now);
+  await state.claims.select('job', 1n, true);
+  await service.set(fromJSON({ mode:'campaign_to_review', runId:'run-fixture', jobIds:['job'],
+    sensitiveAnswerRefs:[], durationMinutes:120 }), 0n);
+  const broker = new AttemptAuthority(state.claims, {}, service);
+  t.after(() => broker.close());
+  await broker.acquire(fromJSON({ command:'start', id:'job', owner:'fixture', expectedRevision:2 }));
+  const evaluate = async destinationUrl => {
+    const { response } = await broker.dispatch(fromJSON({ command:'authority-evaluate', evaluation:{
+      destinationUrl, operations:['fill_canonical_profile'], answerRefs:[], sensitiveAnswerRefs:[],
+      interrupts:{ missingOrUncertainData:false, captcha:false, mfa:false, emailVerification:false,
+        providerLegalConsent:false, unsupportedControls:false, unexpectedDestination:false, ambiguity:false, finalAction:false },
+    }}));
+    return plain(response).decision;
+  };
+  assert.equal((await evaluate(posting)).authorized, true);
+  assert.equal((await evaluate(form)).authorized, true);
+  for (const other of [form.replace('careers.', 'jobs.'), form.replace('invoca', 'another'),
+    form.replace('69543', '69544'), form + 'extra', form + '?job=other', form + '#other']) {
+    assert.equal((await evaluate(other)).reasonCode, 'unexpected_destination');
+  }
+  await service.revoke(1n);
+  assert.equal((await evaluate(form)).authorized, false);
+});

@@ -40,6 +40,16 @@ function currentAnswer(answers, ref, allowSensitive = false) {
     return get(answer, 'deletedAt') === null && string(has(answer, 'reviewStatus') ? get(answer, 'reviewStatus') : text('accepted')) === 'accepted'
         && (string(get(answer, 'state')) === 'confirmed' || allowSensitive && string(get(answer, 'state')) === 'sensitive') && get(answer, 'value') !== null ? answer : null;
 }
+function sameCampaignDestination(job, destination) {
+    const posting = string(get(job, 'url'));
+    const visible = string(destination);
+    if (!posting || !visible)
+        return false;
+    if (visible === posting || sameScheduledDestination(job, destination))
+        return true;
+    return /^https:\/\/careers\.kula\.ai\/[a-z0-9][a-z0-9-]*\/[0-9]+-[a-z0-9][a-z0-9-]*$/u.test(posting)
+        && visible === posting + '/apply/';
+}
 function profileRevision(profile) {
     const metadata = object(get(profile, 'metadata'), 'profile metadata');
     return has(metadata, 'revision') ? positive(get(metadata, 'revision'), 'profile revision') : 1n;
@@ -362,7 +372,7 @@ export class ApplicationAuthorityService {
             const campaign = string(get(record, 'mode')) === 'campaign_to_review';
             const destination = get(input, 'destinationUrl');
             if (campaign && (postingFingerprint(job) !== string(get(binding, 'postingFingerprint'))
-                || (string(destination) !== string(get(job, 'url')) && !sameScheduledDestination(job, destination)))) {
+                || !sameCampaignDestination(job, destination))) {
                 return doc({ authorized: false, mode: 'guided', reasonCode: 'unexpected_destination', interrupt: true });
             }
             if (observed && !campaign)

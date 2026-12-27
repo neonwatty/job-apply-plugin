@@ -73,7 +73,7 @@ does not silently rewrite setup.
 
 ## Recurring application decisions
 
-Before asking, inspect the profile, confirmed résumé facts and [saved answers](../../answer-memory/references/answers.md) privately. Offer one skippable group of missing or conflicting choices. Accept partial replies. A skipped question stays unresolved. Never turn a prior application answer into a default. Skip settled topics on subsequent setup unless the owner asks to change them.
+Before asking, inspect the profile, confirmed résumé facts and [saved answers](../../answer-memory/references/answers.md) privately. Offer one skippable group of missing or conflicting choices. Accept partial replies. A skipped question stays unresolved. Never turn a prior application answer into a default. Skip settled topics on subsequent setup unless the owner asks to change them. For example, if the owner names Website, veteran status and travel, and only Website has a saved preference, ask only about veteran status and travel. A missing verified GitHub link prevents filling from it but does not unset the fallback preference.
 
 - Confirm browser preference and intended profile, managed résumé and whether to offer Campaign to Review. Verify the visible profile again on every attempt, even for a public form. Keep sign-in manual for campaigns.
 - Ask separately about legal work authorization by country, authorization in the US or Canada if relevant, and sponsorship now or in future including work permits in the intended work country. Record the complete question, applicable country or combined scope and the class `authorization` or `sponsorship` with high sensitivity. Never infer one answer from another.
