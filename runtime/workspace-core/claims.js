@@ -12,6 +12,42 @@ import { pendingChallenge, reselectedChallenge } from './challenge-recovery.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 const doc = (value) => object(fromJSON(value), 'claim result');
+function latestFacts(tx, resumeId) {
+    const setValue = tx.facts ? get(object(get(tx.facts, 'sets'), 'resume fact sets'), resumeId) : null;
+    const versions = setValue === null ? null : get(object(setValue, 'resume fact set'), 'versions');
+    return Array.isArray(versions) && versions.length ? object(versions[versions.length - 1], 'resume facts') : null;
+}
+export class OptionalLinkReviewError extends JobsError {
+    controlIds;
+    constructor(controlIds) {
+        super('review optional profile links before handoff');
+        this.controlIds = controlIds;
+    }
+}
+// Preflight already verified the selected résumé and fact revision under this lock.
+// Only the host can attest to field meaning, permission and visible readback.
+function checkOptionalLinks(session, latest, skips) {
+    const readiness = object(get(session, 'readiness'), 'readiness');
+    const blanks = get(readiness, 'optionalUnansweredControlIds');
+    const facts = latest ? object(get(latest, 'facts'), 'confirmed facts') : null;
+    const sources = new Map([
+        ['linkedin', 'linkedInUrl'], ['github', 'githubUrl'], ['portfolio', 'portfolioUrl'], ['website', 'websiteUrl'],
+    ]);
+    const pending = new Set();
+    for (const blank of blanks) {
+        const id = string(blank);
+        const field = id.replace(/^(links|profile|contact|social)\./u, '').replace(/[._-]?url$/u, '');
+        const source = sources.get(field);
+        if (source && facts && string(get(facts, source))?.trim())
+            pending.add(id);
+    }
+    for (const [key, reason] of skips.entries()) {
+        if (!pending.delete(string(key)) || !['owner_declined', 'not_authorized', 'not_applicable'].includes(string(reason) ?? ''))
+            throw new JobsError('invalid optional link decision');
+    }
+    if (pending.size)
+        throw new OptionalLinkReviewError([...pending]);
+}
 function activeJob(jobs, id, error = 'job does not exist') {
     const value = get(object(get(jobs, 'jobs'), 'jobs'), id);
     if (value === null || get(object(value, 'job'), 'deletedAt') !== null)
@@ -96,9 +132,7 @@ export class ClaimsService {
             const observation = await tx.files.observation(resume);
             if (!observation.exists || observation.digest !== string(get(resume, 'digest')))
                 throw new JobsError('resume file changed');
-            const setValue = tx.facts ? get(object(get(tx.facts, 'sets'), 'resume fact sets'), resumeId) : null;
-            const versions = setValue === null ? null : get(object(setValue, 'resume fact set'), 'versions');
-            const latest = Array.isArray(versions) && versions.length ? object(versions[versions.length - 1], 'resume facts') : null;
+            const latest = latestFacts(tx, resumeId);
             if (!latest || int(get(latest, 'revision')) !== expectedFacts || string(get(latest, 'state')) !== 'confirmed'
                 || string(get(latest, 'contentRevision')) !== string(get(resume, 'contentRevision')))
                 throw new JobsError('confirmed resume facts are unavailable or stale');
@@ -304,14 +338,21 @@ export class ClaimsService {
             const job = activeJob(tx.jobs, id);
             const slot = status === 'awaiting_review' && trackRunId
                 ? scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, this.now()) : null;
-            if (status === 'awaiting_review'
-                && get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
+            const preflight = status === 'awaiting_review'
+                ? await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs) : null;
+            if (preflight && get(preflight, 'ready') !== true)
                 throw new JobsError('confirmed application inputs changed');
             if (int(get(job, 'revision')) !== expectedRevision)
                 throw new JobsError('job revision conflict');
-            const now = this.now(), session = this.session(tx, job, incoming, now);
+            const review = copy(incoming);
+            const skips = preflight && has(review, 'optionalLinkSkips')
+                ? object(get(review, 'optionalLinkSkips'), 'optional link decisions') : doc({});
+            if (preflight)
+                review.delete(text('optionalLinkSkips'));
+            const now = this.now(), session = this.session(tx, job, review, now);
             validateClaimHandoff(session, incoming, status, get(job, 'revision'));
-            if (status === 'awaiting_review') {
+            if (preflight) {
+                checkOptionalLinks(session, latestFacts(tx, string(get(preflight, 'resumeId'))), skips);
                 const packet = object(get(incoming, 'readinessInput'), 'readiness input');
                 if (has(packet, 'screeningSources')) {
                     const context = object(get(packet, 'screeningSources'), 'screening sources attestation');

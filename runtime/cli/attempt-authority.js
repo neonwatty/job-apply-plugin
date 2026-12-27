@@ -1,3 +1,4 @@
+import { OptionalLinkReviewError } from '../workspace-core/claims.js';
 import { get, has, int, keys, object, set, string, text } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess } from './attempt-protocol.js';
 import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
@@ -163,10 +164,15 @@ export class AttemptAuthority {
                         throw new Error('invalid fixture review acknowledgment');
                     session.delete(text('fixtureReviewAck'));
                 }
+                let handoff;
                 try {
-                    await this.#service.handoff(this.#jobId, this.#token, status, session, this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
+                    handoff = await this.#service.handoff(this.#jobId, this.#token, status, session, this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
                 }
                 catch (error) {
+                    if (error instanceof OptionalLinkReviewError) {
+                        const response = attemptDocument({ ok: false, error: { code: 'optional_link_review_required', controlIds: error.controlIds } });
+                        return { response, complete: false };
+                    }
                     if (error instanceof Error && error.message === 'job revision conflict') {
                         await this.close();
                         this.#options.onHeartbeatFailure?.();
@@ -178,6 +184,12 @@ export class AttemptAuthority {
                 const retained = review ? await this.normalReview.retain(review).catch(() => false) : false;
                 await this.close();
                 const response = set(attemptSuccess('handed_off'), 'status', text(status));
+                if (status === 'awaiting_review') {
+                    const saved = object(get(object(handoff, 'handoff'), 'session'), 'review session');
+                    const blanks = get(object(get(saved, 'readiness'), 'readiness'), 'optionalUnansweredControlIds');
+                    if (Array.isArray(blanks) && blanks.length)
+                        set(response, 'optionalUnansweredControlIds', blanks);
+                }
                 if (needsReviewAck)
                     set(response, 'trackReviewBound', retained);
                 return { response, complete: true };

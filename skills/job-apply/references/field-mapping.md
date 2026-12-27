@@ -11,11 +11,16 @@
 | location.zip | Zip, Postal Code, ZIP Code |
 | location.country | Country |
 | linkedInUrl | LinkedIn, LinkedIn URL, LinkedIn Profile |
+| githubUrl | GitHub, GitHub Profile |
+| portfolioUrl | Portfolio, Portfolio URL |
+| websiteUrl | Website, Personal Website |
 | workHistory[0].company | Current Company, Most Recent Employer, Company |
 | workHistory[0].title | Current Title, Job Title, Position, Title |
 | education[0].school | School, University, College, Institution |
 | education[0].degree | Degree, Degree Type |
 | education[0].field | Major, Field of Study, Concentration |
+
+Use `links.linkedin`, `links.github`, `links.portfolio` and `links.website` for the respective visible fields, even when optional. Verify the link belongs to the applicant and fits the label. A GitHub profile does not automatically answer Website. Use an alternative only when the form explicitly accepts it and current approval covers it, or the owner chooses it for that field. A one-form choice never changes saved facts.
 
 For recurring application questions, classify "Have you ever worked here
 before?", "Are you a former employee?", and employer-named variants as
