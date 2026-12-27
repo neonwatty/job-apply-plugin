@@ -40,6 +40,11 @@ test('agent mode selection separates setup preference from exact live authority'
   assert.match(automation,/Require explicit approval of that[\s\S]*summary in the current conversation/);
   assert.match(automation,/application-authority-set[\s\S]*--expected-revision/);
   assert.match(automation,/Choosing Guided requires no grant/);
+  assert.match(questions,/websiteFallback[\s\S]*retention separately from use/);
+  const packet = JSON.parse(automation.split('## Action-time evaluation')[1].split('```json')[1].split('```')[0]);
+  assert.equal(packet.operations.includes('fill_confirmed_answer'),false);
+  assert.match(automation,/campaignUse[\s\S]*campaign_answer_mismatch/);
+  assert.match(automation,/one private summary[\s\S]*Combine identical questions only if[\s\S]*partial reply/);
 });
 
 test('local live-agent runner uses three clean ephemeral trials and is excluded from CI',async()=>{

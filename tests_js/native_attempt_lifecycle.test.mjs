@@ -9,8 +9,61 @@ import { attemptSocketPath } from '../runtime/cli/attempt-protocol.js';
 import { requestAttempt, runAttemptBroker } from '../runtime/cli/attempt-broker.js';
 import { fromJSON } from '../runtime/contracts/workspace/values.js';
 import { ScreeningSourcesService } from '../runtime/workspace-core/screening-sources.js';
+import { buildReadinessPacket } from '../apps/companion/readiness-packet.mjs';
 const start=['start','--id','job','--owner','owner','--expected-revision','2'];
 const rejected={ok:false,error:{code:'request_rejected'}};
+
+test('review catches an omitted confirmed LinkedIn link without treating GitHub as Website', {timeout:60000}, async()=>{
+  const fixture=await nativeFixture();
+  let root;
+  try {
+    const executable=await installAttempt(fixture),state=await setup(fixture,'optional-links');
+    root=state.root;
+    const {contentRevision,resumeId}=state.run.selection;
+    const facts={linkedInUrl:'https://example.invalid/private-profile',githubUrl:'https://example.invalid/private-code'};
+    const version={revision:1,contentRevision,state:'confirmed',facts,createdAt:state.clock.now,confirmedAt:state.clock.now};
+    await writeFile(join(root,'resume-facts.json'),JSON.stringify({
+      schemaVersion:1,metadata:{},sets:{[resumeId]:{resumeId,versions:[version]}},
+    }),{mode:0o600});
+    await state.claims.select('job',1n,true);
+    const call=args=>nativeCli(executable,root,args);
+    assert.equal((await call(start)).value.event,'acquired');
+    const form={attemptRevision:3,platformFamily:'greenhouse',observationRevision:1,complete:true,
+      inventories:[{controls:[
+        {id:'contact.email',role:'textbox',required:true},
+        {id:'cover.file',role:'file',required:false},
+        {id:'links.linkedin',role:'textbox',required:false},
+        {id:'links.website',role:'textbox',required:false},
+      ]}],verifiedStates:[{id:'contact.email',state:'complete'}],adapterState:'accessible',
+      uploadCapability:'available',validationErrorControlIds:[],finalControlState:'available'};
+    const handoff=async(extra={})=>{
+      const input=join(fixture.root,'links.json');
+      await writeFile(input,JSON.stringify({status:'review',readinessInput:buildReadinessPacket(form).readinessInput,...extra}));
+      return (await call(['handoff','--status','awaiting_review','--input',input])).value;
+    };
+    const missing=controlIds=>({ok:false,error:{code:'optional_field_review_required',controlIds}});
+    assert.deepEqual(await handoff(),missing(['cover.file','links.linkedin','links.website']));
+    assert.equal((await read(root,'jobs.json')).jobs.job.status,'in_progress');
+    assert.equal((await call(['heartbeat'])).value.event,'heartbeat');
+    assert.deepEqual(await handoff({optionalFieldSkips:{'links.linkedin':'private-profile'}}),rejected);
+    const skips={'links.website':'no_value','cover.file':'not_authorized'};
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'no_value'}}),missing(['links.linkedin']));
+    form.verifiedStates.push({id:'links.linkedin',state:'complete'});
+    form.inventories.push({controls:[{id:'links.linkedin.2',role:'textbox',required:false}]});
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin.2':'no_value'}}),
+      missing(['links.linkedin.2']));
+    form.verifiedStates.push({id:'links.linkedin.2',state:'complete'});
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'owner_declined'}}),rejected);
+    form.verifiedStates.push({id:'cover.file',state:'rejected'});
+    assert.deepEqual(await handoff({optionalFieldSkips:skips}),rejected);
+    form.verifiedStates.pop();
+    const result=await handoff({optionalFieldSkips:skips});
+    assert.equal(result.event,'handed_off');
+    assert.deepEqual(result.optionalUnansweredControlIds,['cover.file','links.website']);
+    assert.equal(plain(await state.claims.status()).claim,null);
+    assert.doesNotMatch(JSON.stringify(await read(root,'sessions/job.json')),/private-profile|private-code/);
+  } finally {if(root) await killAttempt(root);await fixture.cleanup();}
+});
 
 test('installed detached broker supports independent clients and review restart without Python', {timeout:60000},async()=>{
   const fixture=await nativeFixture(); let root;

@@ -11,11 +11,18 @@
 | location.zip | Zip, Postal Code, ZIP Code |
 | location.country | Country |
 | linkedInUrl | LinkedIn, LinkedIn URL, LinkedIn Profile |
+| githubUrl | GitHub, GitHub Profile |
+| portfolioUrl | Portfolio, Portfolio URL |
+| websiteUrl | Website, Personal Website |
 | workHistory[0].company | Current Company, Most Recent Employer, Company |
 | workHistory[0].title | Current Title, Job Title, Position, Title |
 | education[0].school | School, University, College, Institution |
 | education[0].degree | Degree, Degree Type |
 | education[0].field | Major, Field of Study, Concentration |
+
+Use `links.linkedin`, `links.github`, `links.portfolio` and `links.website` for the respective visible fields, even when optional. Give distinct fields of the same kind stable numeric suffixes after the first, such as `links.website.2` and `links.website.3`. Reuse an ID across steps only for the same logical field. Verify the link belongs to the applicant and fits the label. A GitHub profile does not automatically answer Website. Use an alternative only when the form explicitly accepts it and current approval covers it, or the owner chooses it for that field. A one-form choice never changes saved facts.
+
+For a Website field with no confirmed website, read `applicationPreferences.websiteFallback` only with a current user stamp at `/applicationPreferences/websiteFallback`. Respect a current owner override first. With `github` use the confirmed GitHub URL only where accepted, under current fill authority. Never substitute it for a dedicated personal site or a portfolio requirement. With `blank` skip an optional website as `owner_declined`. Treat missing, untrusted or unknown choices as `ask`. Keep unresolved required fields for the owner and include optional questions in review.
 
 For recurring application questions, classify "Have you ever worked here
 before?", "Are you a former employee?", and employer-named variants as

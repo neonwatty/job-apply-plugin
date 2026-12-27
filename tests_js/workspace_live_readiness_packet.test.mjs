@@ -26,14 +26,14 @@ test('value-free captures retain an upload that disappears after acceptance', ()
   assert.doesNotMatch(JSON.stringify(packet),/PRIVATE|filename|https?:\/\//i);
 });
 
-test('unanswered optional fields are reported without blocking review', () => {
+test('optional questions and uploads both require accounting at handoff', () => {
   const form = observed();
   form.inventories[1].controls.push({id:'social.x',role:'textbox',required:false},
     {id:'resume.autofill',role:'file',required:false});
   const packet = buildReadinessPacket(form);
   assert.equal(packet.readiness.status,'ready');
-  assert.deepEqual(packet.readiness.optionalUnansweredControlIds,['social.x']);
-  form.verifiedStates.push({id:'social.x',state:'complete'});
+  assert.deepEqual(packet.readiness.optionalUnansweredControlIds,['resume.autofill','social.x']);
+  form.verifiedStates.push({id:'social.x',state:'complete'}, {id:'resume.autofill',state:'accepted'});
   assert.deepEqual(buildReadinessPacket(form).readiness.optionalUnansweredControlIds,[]);
 });
 

@@ -18,6 +18,10 @@ already specified one or more changes, apply those changes and ask only for miss
 choices needed to complete the requested setup. Accept partial setup and never erase
 an unrelated saved choice.
 
+During initial setup or on a request to reduce interruptions, offer the optional
+[recurring application decisions](references/setup-questions.md#recurring-application-decisions)
+in the same batch. Skip settled decisions and unrelated single-setting edits.
+
 During initial setup or when asked about screening sources, ask the owner which
 additional sources may help answer factual questions. Suggest LinkedIn and offer
 the résumé alone. Follow [screening source setup](../job-apply/references/screening-sources.md#set-up-sources-with-the-owner)

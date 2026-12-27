@@ -159,6 +159,12 @@ async function applicationPreferencesAssertions() {
     return modules((_m, _c, _client, facts, setup, models) => {
         const empty = facts.snapshot('{"profile":{},"revision":4,"factProvenance":{}}');
         const defaults = setup.readApplicationPreferences(empty.profile);
+        const imported = facts.snapshot(JSON.stringify({profile:{applicationPreferences:{optionalGender:'blank'}},
+            revision:5, factProvenance:{'/applicationPreferences/optionalGender':{source:'agent'}}}));
+        const read = setup.readApplicationPreferences(imported.profile, imported.provenance).preferences;
+        assert.equal(read.optionalGender, undefined);
+        const choice = JSON.parse(setup.applicationPreferencesPatch(imported, {...read, optionalGender:'blank'}));
+        assert.equal(choice.patch.applicationPreferences.optionalGender, 'blank');
         assert.deepEqual(defaults, {
             preferences: { preferredBrowser: 'codex_browser', browserFallback: 'ask', progressionMode: 'standard', preferredAutomationMode: 'guided' },
             complete: false,

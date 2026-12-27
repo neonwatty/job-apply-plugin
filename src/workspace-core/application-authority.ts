@@ -6,7 +6,7 @@ import { activeApplicationAuthority, applicationAuthorityInterrupt, applicationA
   applicationAuthorityOperations, applicationAuthorityProjection, applicationOrigin, replaceAuthority,
   validateApplicationAuthority, validateApplicationAuthorityDocument, validateBoundSensitiveAnswer }
   from '../contracts/workspace/application-authority.js';
-import { matchesGuidedUse } from '../contracts/workspace/guided-answer-use.js';
+import { matchesCampaignUse, matchesGuidedUse } from '../contracts/workspace/guided-answer-use.js';
 import { answerRevision, sensitiveAnswer } from '../contracts/workspace/answers.js';
 import { claimTime } from '../contracts/workspace/claim-time.js';
 import { requireClaim } from '../contracts/workspace/claims.js';
@@ -241,7 +241,7 @@ export class ApplicationAuthorityService {
   evaluate(value: Value, trackRunId?: string): Promise<Document> {
     const input = object(value, 'application authority evaluation');
     exact(input, ['jobId', 'claimToken', 'destinationUrl', 'operations', 'answerRefs', 'sensitiveAnswerRefs', 'interrupts',
-      ...(has(input, 'challenge') ? ['challenge'] : [])],
+      ...(has(input, 'challenge') ? ['challenge'] : []), ...(has(input, 'campaignUse') ? ['campaignUse'] : [])],
       'application authority evaluation');
     const flags = object(get(input, 'interrupts'), 'application authority interrupts');
     const interrupt = applicationAuthorityInterrupt(flags);
@@ -257,6 +257,9 @@ export class ApplicationAuthorityService {
     const sensitiveRefs = strings(get(input, 'sensitiveAnswerRefs'), 'sensitive answer references');
     return this.repository.claimTransaction(async tx => {
       const session = tx.sessions.find(item => string(get(item, 'applicationId')) === id);
+      const observed = has(input, 'campaignUse');
+      const mismatch = () => doc({ authorized:false, mode:'guided', reasonCode:'campaign_answer_mismatch', interrupt:true });
+      if (observed && (trackRunId || this.normal || has(input, 'challenge'))) return mismatch();
       const checkChallenge = isolated || has(input, 'challenge') || pendingChallenge(session);
       if (checkChallenge && (trackRunId !== undefined || this.normal
         || ((isolated || !operations.length) && (answerRefs.length || sensitiveRefs.length))
@@ -310,6 +313,13 @@ export class ApplicationAuthorityService {
       try { requireClaim(tx.coordinator, tx.jobs, id, token, now); }
       catch { return doc({ authorized:false, mode:'guided', reasonCode:'claim_missing_or_expired', interrupt:true }); }
       const job = object(get(object(get(tx.jobs, 'jobs'), 'jobs'), id), 'job');
+      const campaign = string(get(record, 'mode')) === 'campaign_to_review';
+      const destination = get(input, 'destinationUrl');
+      if (campaign && (postingFingerprint(job) !== string(get(binding, 'postingFingerprint'))
+        || (string(destination) !== string(get(job, 'url')) && !sameScheduledDestination(job, destination)))) {
+        return doc({ authorized:false, mode:'guided', reasonCode:'unexpected_destination', interrupt:true });
+      }
+      if (observed && !campaign) return mismatch();
       if (checkChallenge) {
         const reasonCode = challengeDenial(tx, input, job, run, binding, session, isolated);
         if (reasonCode) return doc({ authorized:false, mode:'guided', reasonCode, interrupt:true });
@@ -332,6 +342,12 @@ export class ApplicationAuthorityService {
         if (answer === null || !sensitiveAnswer(answer) || !binding || !validateBoundSensitiveAnswer(answer, binding)) {
           return doc({ authorized:false, mode:'guided', reasonCode:'sensitive_current_use_not_approved', interrupt:true });
         }
+      }
+      if (campaign && (observed || answerRefs.length || sensitiveRefs.length || operations.includes('fill_confirmed_answer'))) {
+        const refs = [...answerRefs, ...sensitiveRefs];
+        if (!observed || refs.length !== 1 || !operations.includes('fill_confirmed_answer')) return mismatch();
+        const answer = currentAnswer(tx.answers, refs[0]!, true);
+        if (!answer || !matchesCampaignUse(answer, object(get(input, 'campaignUse'), 'campaign question'), job)) return mismatch();
       }
       if (checkChallenge) await recordChallenge(tx, job, session, isolated, now);
       const result = doc({ authorized:true, mode:string(get(record, 'mode')), reasonCode:'authorized_to_review_boundary',

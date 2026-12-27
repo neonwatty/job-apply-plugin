@@ -155,6 +155,7 @@ async function productionBrowser(root) {
     await page.getByLabel('If that browser is unavailable').selectOption('other_supported');
     await page.getByLabel('Page transitions').selectOption('guided');
     await page.getByLabel('Preferred application mode').selectOption('campaign_to_review');
+    await page.getByLabel('When I have no website').selectOption('github');
     await page.getByLabel('Codex job search task model').fill('gpt-6-luna');
     await page.getByLabel('Codex job search reasoning effort').selectOption('low');
     await page.getByLabel('Codex application task model').fill('gpt-6-sol');
@@ -164,7 +165,7 @@ async function productionBrowser(root) {
     const setupProfile = await (await fetch(origin + '/api/profile', { headers })).json();
     assert.deepEqual(setupProfile.profile.applicationPreferences, {
       preferredBrowser: 'chrome', browserFallback: 'other_supported', progressionMode: 'guided',
-      preferredAutomationMode: 'campaign_to_review',
+      preferredAutomationMode: 'campaign_to_review', websiteFallback: 'github',
     });
     assert.deepEqual(setupProfile.profile.agentModelPreferences, {
       codex: { search: 'gpt-6-luna', searchReasoningEffort: 'low',
@@ -182,9 +183,15 @@ async function productionBrowser(root) {
     assert.equal(await page.getByLabel('Codex application task model').inputValue(), 'gpt-6-sol');
     assert.equal(await page.getByLabel('Codex application reasoning effort').inputValue(), 'medium');
     await page.getByLabel('Preferred Codex browser').selectOption('codex_browser');
+    assert.equal(await page.getByLabel('When I have no website').inputValue(), 'github');
+    await page.getByLabel('When I have no website').selectOption('ask');
+    assert.equal(await page.getByLabel('Race or ethnicity').inputValue(), 'ask');
+    await page.getByLabel('Gender').selectOption('blank');
+    await page.getByLabel('Gender').selectOption('ask');
+    await page.getByLabel('Veteran status').selectOption('blank');
     const beforeConflict = await (await fetch(origin + '/api/profile', { headers })).json();
     const otherWriter = await fetch(origin + '/api/profile', { method: 'PATCH', headers, body: JSON.stringify({
-      patch: { applicationPreferences: { preferredAutomationMode: 'guided', future: 'preserved' },
+      patch: { applicationPreferences: { preferredAutomationMode: 'guided', optionalGender: 'decline', future: 'preserved' },
         agentModelPreferences: { codex: { application: 'gpt-6-luna', applicationReasoningEffort: 'high', future: 'preserved' } } },
       expectedRevision: beforeConflict.revision, atomicPaths: [], deletedPaths: [],
     }) });
@@ -193,6 +200,8 @@ async function productionBrowser(root) {
     await page.getByRole('button', { name: 'Reapply my setup choices', exact: true }).click();
     assert.equal(await page.getByLabel('Preferred Codex browser').inputValue(), 'codex_browser');
     assert.equal(await page.getByLabel('Preferred application mode').inputValue(), 'guided');
+    assert.equal(await page.getByLabel('Veteran status').inputValue(), 'blank');
+    assert.equal(await page.getByLabel('Gender').inputValue(), 'decline');
     assert.equal(await page.getByLabel('Codex application task model').inputValue(), 'gpt-6-luna');
     assert.equal(await page.getByLabel('Codex application reasoning effort').inputValue(), 'high');
     await page.getByRole('button', { name: 'Save setup', exact: true }).click();
@@ -200,7 +209,7 @@ async function productionBrowser(root) {
     const afterConflict = await (await fetch(origin + '/api/profile', { headers })).json();
     assert.deepEqual(afterConflict.profile.applicationPreferences, {
       preferredBrowser: 'codex_browser', browserFallback: 'other_supported', progressionMode: 'guided',
-      preferredAutomationMode: 'guided', future: 'preserved',
+      preferredAutomationMode: 'guided', optionalGender: 'decline', optionalVeteran: 'blank', websiteFallback: 'ask', future: 'preserved',
     });
     assert.deepEqual(afterConflict.profile.agentModelPreferences, {
       codex: { search: 'gpt-6-luna', searchReasoningEffort: 'low',

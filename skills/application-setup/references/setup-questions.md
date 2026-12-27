@@ -71,6 +71,18 @@ plugin are the Codex built-in browser and Chrome. A browser explicitly selected 
 the owner's current request overrides the saved preference for that application and
 does not silently rewrite setup.
 
+## Recurring application decisions
+
+Before asking, inspect the profile, confirmed résumé facts and [saved answers](../../answer-memory/references/answers.md) privately. Offer one skippable group of missing or conflicting choices. Accept partial replies. A skipped question stays unresolved. Never turn a prior application answer into a default. Skip settled topics on subsequent setup unless the owner asks to change them.
+
+- Confirm browser preference and intended profile, managed résumé and whether to offer Campaign to Review. Verify the visible profile again on every attempt, even for a public form. Keep sign-in manual for campaigns.
+- Ask separately about legal work authorization by country, authorization in the US or Canada if relevant, and sponsorship now or in future including work permits in the intended work country. Record the complete question, applicable country or combined scope and the class `authorization` or `sponsorship` with high sensitivity. Never infer one answer from another.
+- Ask about travel to working sessions and offsites in other hub cities for up to one week per quarter (~10%). Retain the precise commitment as a `travel` answer only with permission. Occasional travel carries no such commitment.
+- Verify LinkedIn, website and GitHub from confirmed facts. Where no website is known, offer `websiteFallback` as `ask`, `github` where accepted, or `blank` for optional websites. Preserve the original links. For voluntary questions offer `optionalGender`, `optionalRaceEthnicity`, `optionalVeteran` and `optionalDisability` individually with `ask`, `blank`, `decline` or `saved`. Save only explicit choices with user provenance. A blank is different from selecting a decline option.
+- Explain how verified experience can support factual drafts. Ask about novel opinions, new commitments and required employer disclosures for each affected application. Never reuse an employer-specific response or consent across employers.
+
+Use Answer Memory for answers and its exact revisions for edits and revocation. Obtain retention separately from use. Do not enable Guided reuse from a Campaign choice. At manual start show the ordered jobs, duration, résumé and current sensitive answers for explicit approval under [application automation](../../job-apply/references/application-automation.md). Recheck changed answers before use and renew authorization when required.
+
 ## Persistence
 
 After `profile-inspect`, create a permission-restricted temporary JSON object shaped

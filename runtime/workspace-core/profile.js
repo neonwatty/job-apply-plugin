@@ -3,7 +3,7 @@ import { factSources, validateProfile } from '../contracts/workspace/profile.js'
 import { copy, get, has, set, object, int, integer, text, JobsError } from '../contracts/workspace/values.js';
 import { allowCaptchaPath, allowCaptchaValue, captchaEnabled, manualSignInPath, manualSignInValue, manualSignInRequired, submitAfterApprovalEnabled, submitAfterApprovalPath, submitAfterApprovalValue } from '../contracts/workspace/submission-preference.js';
 import { emptyObject } from '../contracts/workspace/jobs.js';
-import { applyPatch, changedPaths, provenanceAfter } from './profile-patch.js';
+import { applyPatch, changedPaths, confirmDisclosureChoices, provenanceAfter } from './profile-patch.js';
 function inspectProfile(document) {
     const metadata = object(get(document, 'metadata'), 'profile.metadata');
     const result = emptyObject();
@@ -45,6 +45,7 @@ export class ProfileService {
                 changed.push(manualSignInPath);
             if (source === 'user' && !atomic.includes('/applicationPreferences')) {
                 confirmSignInGrants(patch, provenance, changed);
+                confirmDisclosureChoices(patch, provenance, changed);
             }
             return [next, changed];
         });

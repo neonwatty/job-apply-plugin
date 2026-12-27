@@ -584,6 +584,30 @@
       "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
     },
     {
+      "id": "browser:apps/companion/components/application-preferences-model.ts:optionalTopics",
+      "kind": "browser", "export": "optionalTopics", "node": "UIF",
+      "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",
+      "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
+    },
+    {
+      "id": "browser:apps/companion/components/application-preferences-model.ts:optionalKeys",
+      "kind": "browser", "export": "optionalKeys", "node": "UIF",
+      "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",
+      "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
+    },
+    {
+      "id": "browser:apps/companion/components/application-preferences-model.ts:optionalActions",
+      "kind": "browser", "export": "optionalActions", "node": "UIF",
+      "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",
+      "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
+    },
+    {
+      "id": "browser:apps/companion/components/application-preferences-model.ts:preferenceKeys",
+      "kind": "browser", "export": "preferenceKeys", "node": "UIF",
+      "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",
+      "scenarios": {"valid":"unverified","invalid":"unverified","missing":"unverified","noop":"unverified","privacy":"unverified","conflict":"unverified","concurrency":"unverified","interruption":"unverified","recovery":"unverified","platform":"unverified"}
+    },
+    {
       "id": "browser:apps/companion/components/application-preferences-model.ts:readApplicationPreferences",
       "kind": "browser", "export": "readApplicationPreferences", "node": "UIF",
       "sources": ["apps/companion/components/application-preferences-model.ts"], "effects": "unclassified",

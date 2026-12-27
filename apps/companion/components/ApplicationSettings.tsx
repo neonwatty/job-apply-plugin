@@ -4,7 +4,7 @@ import { get, string, type Document } from '../../../src/contracts/workspace/val
 import { signInPreferences } from '../../../src/contracts/workspace/sign-in-permissions';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { ApiError,type Client } from './client';
-import { applicationPreferencesPatch,readApplicationPreferences,type ApplicationPreferences } from './application-preferences-model';
+import { applicationPreferencesPatch,readApplicationPreferences,optionalActions,optionalKeys,optionalTopics,preferenceKeys,type ApplicationPreferences } from './application-preferences-model';
 import { readAgentModelPreferences, validAgentModelId, validCodexReasoningEffort, type AgentModelPreferences } from './agent-model-preferences-model';
 import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
@@ -36,17 +36,14 @@ const permissions = {
   submitAfterApproval: { label: 'Submit after approval', read: submitAfterApprovalEnabled },
 };
 
-const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
-  &&a.browserFallback===b.browserFallback&&a.progressionMode===b.progressionMode
-  &&a.preferredAutomationMode===b.preferredAutomationMode;
-const preferenceKeys=['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode'] as const;
+const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>preferenceKeys.every(key=>a[key]===b[key]);
 const modelKeys=['codexSearch','codexApplication','claudeCodeSearch','claudeCodeApplication'] as const;
 const effortKeys=['codexSearchEffort','codexApplicationEffort'] as const;
 const settingKeys=[...modelKeys,...effortKeys] as const;
 const equalModels=(a:AgentModelPreferences,b:AgentModelPreferences)=>settingKeys.every(key=>a[key].trim()===b[key]);
 function reapplyPreferences(before:ProfileSnapshot,draft:ApplicationPreferences,latest:ProfileSnapshot):ApplicationPreferences {
-  const previous=readApplicationPreferences(before.profile).preferences;
-  const result={...readApplicationPreferences(latest.profile).preferences};
+  const previous=readApplicationPreferences(before.profile,before.provenance).preferences;
+  const result={...readApplicationPreferences(latest.profile,latest.provenance).preferences};
   for(const key of preferenceKeys)if(draft[key]!==previous[key])Object.assign(result,{[key]:draft[key]});
   return result;
 }
@@ -63,7 +60,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const alive=useRef(false),request=useRef<AbortController|null>(null),generation=useRef(0),dirtyRef=useRef(false);
   const previousRefreshKey=useRef(refreshKey);
-  const dirty=Boolean(base&&draft&&models&&(!equal(readApplicationPreferences(base.profile).preferences,draft)
+  const dirty=Boolean(base&&draft&&models&&(!equal(readApplicationPreferences(base.profile,base.provenance).preferences,draft)
     ||!equalModels(readAgentModelPreferences(base.profile),models)));
   const canSave=!complete||dirty;
   const invalidModel=Boolean(models&&modelKeys.some(key=>!validAgentModelId(models[key].trim())));
@@ -80,7 +77,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
     try {
       const next=await client.profile(controller.signal);if(!alive.current||version!==generation.current)return;
       if(dirtyRef.current&&!discard){setLatest(next.revision===base?.revision?null:next);setNotice('Latest setup loaded. Your choices are retained.');return;}
-      const parsed=readApplicationPreferences(next.profile);setBase(next);setDraft(parsed.preferences);
+      const parsed=readApplicationPreferences(next.profile,next.provenance);setBase(next);setDraft(parsed.preferences);
       setModels(readAgentModelPreferences(next.profile));setComplete(parsed.complete);setLatest(null);
       setNotice(parsed.complete?'Saved application setup loaded.':'');
     } catch(cause){if(alive.current&&version===generation.current&&!controller.signal.aborted)setError(cause instanceof Error?cause.message:'Unable to load setup');}
@@ -93,7 +90,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
     setBusy(true);setError('');setNotice('');
     try {
       const next=await client.patchProfile(applicationPreferencesPatch(base,draft,models),controller.signal);if(!alive.current||version!==generation.current)return;
-      const parsed=readApplicationPreferences(next.profile);setBase(next);setDraft(parsed.preferences);
+      const parsed=readApplicationPreferences(next.profile,next.provenance);setBase(next);setDraft(parsed.preferences);
       setModels(readAgentModelPreferences(next.profile));setComplete(parsed.complete);setLatest(null);setNotice('Application setup saved.');
     } catch(cause){
       if(!alive.current||version!==generation.current)return;setError(cause instanceof Error?cause.message:'Unable to save setup');
@@ -138,7 +135,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
     <header className="workspace-hero"><div className="workspace-hero-copy"><p className="eyebrow">Controls</p><h1 id="settings-workspace-title">Settings</h1><p>Choose defaults for new tasks.</p></div><div className="workspace-hero-actions"><button className="secondary" disabled={busy||loading} onClick={()=>void refresh()}>Refresh setup</button></div></header>
     <p className="workspace-status" role="status">{loading?'Loading setup…':notice}</p>
     {error&&<p className="error" role="alert">{error} <button disabled={busy||loading} onClick={()=>void refresh()}>Retry loading setup</button></p>}
-    {latest&&base&&draft&&models&&<aside className="notice facts-conflict" role="alert"><p><strong>Setup changed elsewhere.</strong> Your choices are retained.</p><button disabled={busy} onClick={()=>{setDraft(reapplyPreferences(base,draft,latest));setModels(reapplyModels(base,models,latest));setBase(latest);setComplete(readApplicationPreferences(latest.profile).complete);setLatest(null);setError('');setNotice('Only your changed choices were reapplied to the latest revision. Review before saving.');}}>Reapply my setup choices</button><button disabled={busy} onClick={()=>{const parsed=readApplicationPreferences(latest.profile);setBase(latest);setDraft(parsed.preferences);setModels(readAgentModelPreferences(latest.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Saved setup loaded.');}}>Load saved setup</button></aside>}
+    {latest&&base&&draft&&models&&<aside className="notice facts-conflict" role="alert"><p><strong>Setup changed elsewhere.</strong> Your choices are retained.</p><button disabled={busy} onClick={()=>{setDraft(reapplyPreferences(base,draft,latest));setModels(reapplyModels(base,models,latest));setBase(latest);setComplete(readApplicationPreferences(latest.profile,latest.provenance).complete);setLatest(null);setError('');setNotice('Only your changed choices were reapplied to the latest revision. Review before saving.');}}>Reapply my setup choices</button><button disabled={busy} onClick={()=>{const parsed=readApplicationPreferences(latest.profile,latest.provenance);setBase(latest);setDraft(parsed.preferences);setModels(readAgentModelPreferences(latest.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Saved setup loaded.');}}>Load saved setup</button></aside>}
     {base&&<BrowserReadiness profile={(latest ?? base).profile}/>}
     {base&&<div className="workspace-panel lab-panel">
       <label className="lab-toggle"><span><strong>Submit after approval</strong>
@@ -180,6 +177,29 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           ?'Continue through clearly non-final steps.'
           :'Pause before every page transition.'}</span></label>
       <label>Preferred application mode<select value={draft.preferredAutomationMode} onChange={event=>setDraft({...draft,preferredAutomationMode:event.target.value as ApplicationPreferences['preferredAutomationMode']})}><option value="guided">Guided</option><option value="autofill_to_review">Autofill to Review</option><option value="campaign_to_review">Campaign to Review</option></select><span className="field-help">This chooses what the agent offers. Autofill and campaigns still require approval for the exact jobs and expiration.</span></label>
+      <label>When I have no website
+        <select value={draft.websiteFallback ?? 'ask'} onChange={event=>{
+          const choice = event.target.value as ApplicationPreferences['websiteFallback'];
+          const original = readApplicationPreferences(base.profile,base.provenance).preferences.websiteFallback;
+          setDraft({...draft,websiteFallback: choice==='ask' && original===undefined ? undefined : choice});
+        }}>
+          <option value="ask">Ask me</option>
+          <option value="github">Use my confirmed GitHub profile where accepted</option>
+          <option value="blank">Leave optional websites blank</option>
+        </select>
+      </label>
+      </fieldset>
+      <fieldset className="settings-group"><legend>Optional self-identification</legend>
+        <p className="field-help">Choose how to handle voluntary questions. Sharing an answer or choosing a decline option still requires your approval for that application.</p>
+        {optionalKeys.map(key=><label key={key}>{optionalTopics[key]}
+          <select value={draft[key] ?? 'ask'} onChange={event=>{
+            const value=event.target.value;
+            const original=readApplicationPreferences(base.profile,base.provenance).preferences[key];
+            setDraft({...draft,[key]:value==='ask' && original===undefined ? undefined : value});
+          }}>
+            {Object.entries(optionalActions).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>)}
       </fieldset>
       <details className="settings-advanced"><summary>Advanced agent model defaults</summary>
       <p>Leave a field blank to use the host default. These choices apply to new agent tasks.</p>
@@ -195,7 +215,7 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
       {invalidModel&&<p role="alert" className="error">Open Advanced agent model defaults and use a model ID with letters, numbers, . _ : / + or -.</p>}
       {invalidEffort&&<p role="alert" className="error">Open Advanced agent model defaults and choose Host default, Low, Medium, or High for Codex reasoning effort.</p>}
       <div className="settings-boundaries"><strong>Owner actions</strong><p>Passwords, identity verification, MFA, sensitive-answer approval, and legal consent still require your involvement.</p></div>
-      <div className="button-row settings-actions"><button className="primary" type="submit" disabled={!canSave||Boolean(latest)||invalidModel||invalidEffort}>Save setup</button><button className="secondary" type="button" disabled={!dirty} onClick={()=>{const parsed=readApplicationPreferences(base.profile);setDraft(parsed.preferences);setModels(readAgentModelPreferences(base.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Unsaved setup changes discarded.');}}>Discard changes</button></div>
+      <div className="button-row settings-actions"><button className="primary" type="submit" disabled={!canSave||Boolean(latest)||invalidModel||invalidEffort}>Save setup</button><button className="secondary" type="button" disabled={!dirty} onClick={()=>{const parsed=readApplicationPreferences(base.profile,base.provenance);setDraft(parsed.preferences);setModels(readAgentModelPreferences(base.profile));setComplete(parsed.complete);setLatest(null);setError('');setNotice('Unsaved setup changes discarded.');}}>Discard changes</button></div>
     </fieldset></form>}
   </section>;
 }

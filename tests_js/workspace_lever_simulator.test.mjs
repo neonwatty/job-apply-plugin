@@ -64,6 +64,9 @@ async function reviewLever(fixture, id, setup, manualFill = false, includeOption
   } : fixture;
   return prepareReview(preparedFixture, id, setup, manualFill, {
     contactFields: leverContactFields, answersOnFirstPage: true,
+    beforeHandoff({ handoffPacket }) {
+      if (includeOptionalRadio) handoffPacket.optionalFieldSkips = { [initialOptionalRadio]: 'not_authorized' };
+    },
     answers: Object.keys(leverAnswers).map(field => [field, leverAnswerKey(field)]), checkRequired: true,
     onInitialForm(form) {
       assert.equal(form.stage, 'Job posting');

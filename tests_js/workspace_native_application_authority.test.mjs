@@ -111,7 +111,10 @@ test('native application authority is revisioned, claim-bound, redacted, and fin
     const resumed=plain(await authority.control('resume',2n));assert.equal(resumed.status,'active');assert.equal(resumed.revision,3);
     const acquired=plain(await other.claims.acquire('job',text('Campaign worker'),2n));
     progress=plain(await authority.progress());assert.equal(progress.counts.inProgress,1);assert.equal(progress.nextJob.jobId,'other');
-    const decision=plain(await authority.evaluate(fromJSON(evaluation(acquired.token))));assert.equal(decision.authorized,true);
+    const different = plain(await authority.evaluate(fromJSON(evaluation(acquired.token, { destinationUrl: 'https://example.invalid/other' }))));
+    assert.equal(different.reasonCode, 'unexpected_destination');
+    const decision = plain(await authority.evaluate(fromJSON(evaluation(acquired.token, { destinationUrl: acquired.job.url }))));
+    assert.equal(decision.authorized, true);
     const stopped=plain(await authority.control('stop',3n));assert.equal(stopped.mode,'guided');assert.equal(stopped.revision,4);
     assert.equal(plain(await authority.progress()).nextJob,null);
   });

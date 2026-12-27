@@ -178,7 +178,7 @@ export async function jobTransitionsBrowser(page, { jobId, readJob, confirmInput
     sourcesByControl: { [projectControl]: ['github', 'portfolio'] } };
   const reviewed = await api('/api/claims/handoff', {
     jobId, token: resumed.token, status:'awaiting_review', expectedRevision: resumed.job.revision,
-    session: { status:'review', readinessInput:reviewInput, handoffChecklist:[] },
+    session: { status:'review', readinessInput:reviewInput, handoffChecklist:[], optionalFieldSkips:{'profile.website':'no_value'} },
   });
   assert.equal(reviewed.job.status, 'awaiting_review');
   assert.deepEqual(reviewed.session.readiness.optionalUnansweredControlIds, ['profile.website']);

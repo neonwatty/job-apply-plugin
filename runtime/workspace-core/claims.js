@@ -12,6 +12,49 @@ import { pendingChallenge, reselectedChallenge } from './challenge-recovery.js';
 import { boundCoverLetter, isScheduledRun, reviewedCoverLetter, scheduledOperation, stageTrackPreparation } from './track-preparation.js';
 import { approvedScreeningSources, requireScreeningSourcesRevision } from './screening-sources.js';
 const doc = (value) => object(fromJSON(value), 'claim result');
+function latestFacts(tx, resumeId) {
+    const setValue = tx.facts ? get(object(get(tx.facts, 'sets'), 'resume fact sets'), resumeId) : null;
+    const versions = setValue === null ? null : get(object(setValue, 'resume fact set'), 'versions');
+    return Array.isArray(versions) && versions.length ? object(versions[versions.length - 1], 'resume facts') : null;
+}
+export class OptionalFieldReviewError extends JobsError {
+    controlIds;
+    constructor(controlIds) {
+        super('review optional fields before handoff');
+        this.controlIds = controlIds;
+    }
+}
+// Preflight already verified the selected résumé and fact revision under this lock.
+// Only the host can attest to field meaning, permission and visible readback.
+function checkOptionalFields(readiness, packet, facts, skips) {
+    const blanks = get(readiness, 'optionalUnansweredControlIds');
+    const sources = new Map([
+        ['linkedin', 'linkedInUrl'], ['github', 'githubUrl'], ['portfolio', 'portfolioUrl'], ['website', 'websiteUrl'],
+    ]);
+    const pending = new Set(blanks.map(item => string(item)));
+    const observation = object(get(packet, 'observation'), 'observation');
+    for (const entry of get(observation, 'controls')) {
+        const control = object(entry, 'control');
+        if (!pending.has(string(get(control, 'controlId'))))
+            continue;
+        if (string(get(control, 'state')) !== 'missing'
+            || int(get(control, 'observationRevision')) !== int(get(readiness, 'observationRevision')))
+            throw new JobsError('optional control needs fresh verification');
+    }
+    const reasons = ['owner_declined', 'not_authorized', 'not_applicable', 'no_value', 'ask_at_review'];
+    for (const [key, value] of skips.entries()) {
+        const id = string(key), reason = string(value);
+        if (!pending.has(id) || !reasons.includes(reason ?? ''))
+            throw new JobsError('invalid optional field decision');
+        const field = id.replace(/\.[0-9]+$/u, '').replace(/^(links|profile|contact|social)\./u, '').replace(/[._-]?url$/u, '');
+        const source = sources.get(field);
+        if (reason === 'no_value' && source && facts && string(get(facts, source))?.trim())
+            continue;
+        pending.delete(id);
+    }
+    if (pending.size)
+        throw new OptionalFieldReviewError([...pending]);
+}
 function activeJob(jobs, id, error = 'job does not exist') {
     const value = get(object(get(jobs, 'jobs'), 'jobs'), id);
     if (value === null || get(object(value, 'job'), 'deletedAt') !== null)
@@ -96,9 +139,7 @@ export class ClaimsService {
             const observation = await tx.files.observation(resume);
             if (!observation.exists || observation.digest !== string(get(resume, 'digest')))
                 throw new JobsError('resume file changed');
-            const setValue = tx.facts ? get(object(get(tx.facts, 'sets'), 'resume fact sets'), resumeId) : null;
-            const versions = setValue === null ? null : get(object(setValue, 'resume fact set'), 'versions');
-            const latest = Array.isArray(versions) && versions.length ? object(versions[versions.length - 1], 'resume facts') : null;
+            const latest = latestFacts(tx, resumeId);
             if (!latest || int(get(latest, 'revision')) !== expectedFacts || string(get(latest, 'state')) !== 'confirmed'
                 || string(get(latest, 'contentRevision')) !== string(get(resume, 'contentRevision')))
                 throw new JobsError('confirmed resume facts are unavailable or stale');
@@ -304,15 +345,23 @@ export class ClaimsService {
             const job = activeJob(tx.jobs, id);
             const slot = status === 'awaiting_review' && trackRunId
                 ? scheduledOperation(tx.jobs, tx.profile, tx.resumes, job, trackRunId, this.now()) : null;
-            if (status === 'awaiting_review'
-                && get(await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs), 'ready') !== true)
+            const preflight = status === 'awaiting_review'
+                ? await preflightJobRecord(job, tx.profile, tx.resumes, tx.files, tx.facts, tx.requests, tx.jobs) : null;
+            if (preflight && get(preflight, 'ready') !== true)
                 throw new JobsError('confirmed application inputs changed');
             if (int(get(job, 'revision')) !== expectedRevision)
                 throw new JobsError('job revision conflict');
-            const now = this.now(), session = this.session(tx, job, incoming, now);
+            const review = copy(incoming);
+            const skips = preflight && has(review, 'optionalFieldSkips')
+                ? object(get(review, 'optionalFieldSkips'), 'optional field decisions') : doc({});
+            if (preflight)
+                review.delete(text('optionalFieldSkips'));
+            const now = this.now(), session = this.session(tx, job, review, now);
             validateClaimHandoff(session, incoming, status, get(job, 'revision'));
-            if (status === 'awaiting_review') {
+            if (preflight) {
                 const packet = object(get(incoming, 'readinessInput'), 'readiness input');
+                const latest = latestFacts(tx, string(get(preflight, 'resumeId')));
+                checkOptionalFields(object(get(session, 'readiness'), 'readiness'), packet, latest ? object(get(latest, 'facts'), 'confirmed facts') : null, skips);
                 if (has(packet, 'screeningSources')) {
                     const context = object(get(packet, 'screeningSources'), 'screening sources attestation');
                     requireScreeningSourcesRevision(tx.profile, context);

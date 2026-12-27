@@ -57,12 +57,12 @@ All filling modes stop at final review. Final actions require the separate [Subm
 
 ## Action-time evaluation
 
-Read `store application-authority-status` before starting work. Guided uses the normal consent flow. In either higher mode, do not treat the status projection alone as permission to type. After the attempt broker is started, and before each coherent action group or changed page, put exactly this value-free packet in a private temporary file:
+Read `store application-authority-status` before starting work. Guided uses the normal consent flow. In either higher mode, do not treat the status projection alone as permission to type. After the attempt broker is started, and before each coherent action group or changed page, put a value-free packet in a private temporary file. Request only the operations needed for this group. For a group without a saved answer omit `fill_confirmed_answer` as shown here.
 
 ```json
 {
   "destinationUrl": "https://the-current-visible-origin.example/path",
-  "operations": ["fill_canonical_profile", "upload_managed_resume", "fill_confirmed_answer", "navigate_non_final"],
+  "operations": ["fill_canonical_profile", "upload_managed_resume", "navigate_non_final"],
   "answerRefs": [],
   "sensitiveAnswerRefs": [],
   "interrupts": {
@@ -91,17 +91,43 @@ Proceed only when the response says `authorized: true`, the returned mode is the
 
 Only include a non-sensitive `answerRef` after the current canonical lookup confirms it. Include a sensitive reference in `sensitiveAnswerRefs` only when the active grant names that exact answer revision. A newly supplied or revised sensitive answer requires a new owner grant.
 
+## Campaign answer check
+
+In Campaign use the approved posting URL. The same Ashby posting may use its /application page. Verify the visible employer, title and posting before each group. A different posting on the same site is an unexpected destination. If a redirect cannot be verified, keep the draft and hand off.
+
+For each saved answer in Campaign, use `fill_confirmed_answer` with exactly one current reference in the appropriate array. Add this `campaignUse` object to the private evaluation packet, replacing the example with the complete visible question, independently observed scope, field class, sensitivity and the current answer revision. Do not include the answer. Remove the packet after evaluation.
+
+```json
+{
+  "question": "Are you legally authorized to work in the US?",
+  "scope": {"country": "US"},
+  "fieldClass": "authorization",
+  "sensitivity": "high",
+  "answerRevision": 1
+}
+```
+
+Use semantic lookup to locate candidates. Check exact wording first. When an employer asks whether it must sponsor an immigration case now or in future, check the approved US sponsorship reference even if semantic ranking is uncertain. Only the broker can approve a wording equivalent. Never guess between conflicting answers. Keep US-or-Canada eligibility distinct from US-only eligibility. Use the actual work country for sponsorship and include any employer restriction. Require the complete work permit or quantified travel question when those conditions appear. Never reduce “one week per quarter” to occasional travel.
+
+On `campaign_answer_mismatch`, missing authority or ambiguity, preserve the draft and hand off. Never omit the reference to try again. For a cleared challenge recheck with empty operations first, then evaluate each answer separately. Only after authorization reveal that same revision privately, check option polarity, fill, and read back the visible result. Never copy question text into the session or activity log.
+
 ## Campaign driver
 
 Use only an existing verified site session or a form that needs no account. Leave login, account creation, verification, MFA and CAPTCHAs to the owner, regardless of saved single-job permissions. Never start a sign-in flow, access a mailbox or solve a challenge for a queue. In a Guided batch before acquisition, [park the unclaimed row](account-readiness.md#park-and-continue) and continue with the next independently approved job. After acquisition use the handoff below. Never change modes to work around an interrupt.
 
-Campaign runs one job at a time in the current session.
+Campaign runs one job at a time in the current session. For this mode defer all owner questions to the end of the pass, including questions that would prompt immediately in Guided. Check availability before entering data. Report an unavailable posting without choosing a replacement. Keep optional unresolved items for Review where allowed.
 
 1. Read `store application-authority-progress`. Continue only while its mode is `campaign_to_review` and status is `active`.
 2. Use only `nextJob`, re-run canonical selection/preflight, and start one broker claim. Never keep two claims or pass a scoped grant as a worker prompt. A delegated worker must acquire that exact job through the broker and evaluate action-time authority itself under [worker delegation](worker-delegation.md).
 3. Verify the browser profile on this attempt, even for accountless forms. Re-evaluate authority before each action group. Fill and verify through final review, then use the ordinary durable `awaiting_review` handoff. Never activate the final control.
 4. On an interrupt, keep the tab, text and attachments intact. Save one [value-free checklist](application.md#durable-to-do-checklist-for-a-needs-attention-handoff) with the `needs_info` handoff. Preserve pending fields and existing steps. For login use a blocker with type `browser_handoff` and code `login-required`. Other manual codes include `account-creation-required`, `mfa-required`, `email-verification-required` and `captcha-required`. Confirm the row now needs attention and the claim is released. On conflict or interruption, reconcile the saved status and claim before any further action. Never wait for the owner while holding a claim.
 5. After each handoff or restart, read progress again. Continue immediately with the next Ready job only while the approved campaign is active. Never retry a blocked job until the owner resolves it and chooses to resume. Pause leaves queued work untouched; stop or Guided ends the loop. When no Ready job remains, report counts at review, needing attention, or unavailable and stop.
+
+### One exception review per pass
+
+Use progress counts and existing handoff checklists. If no decisions remain, report results without prompting. Otherwise send one private summary listing drafts at Review, jobs needing attention and unavailable jobs. Show the affected jobs and one action for each open decision. Include optional questions deferred to Review. Group checkboxes by logical question. Combine identical questions only if meaning, acceptable choices, country, timing, sensitivity and permission scope all match. Keep employer-specific answers, new legal decisions, disclosures and manual challenges separate.
+
+Use only the decisions explicitly answered for the named jobs. For example, if two jobs share a travel question and one also needs privacy consent, an answer to travel leaves consent pending. Never treat a partial reply as permission to save answers, resume all jobs or submit. Keep other drafts parked. On explicit reselection verify the draft, current authority and changed answers before continuing. Renew expired or stale grants. Do not continue a paused or revoked campaign.
 
 Campaign ordering is the active run's exact queue order. It does not search for jobs, add jobs, choose another resume, revise facts, create accounts, or submit applications.
 
