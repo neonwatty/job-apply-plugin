@@ -253,35 +253,41 @@ test('a Guided queue can inspect an existing session and park a manual step but 
   assert.doesNotMatch(jobs.jobs.job.notes, /@/);
 });
 
-test('Campaign can hand off an unverified profile without stalling the next approved job', async t => {
-  const { claims, repository } = await store(t, {}, false);
-  await claims.select('job', 1n, true);
-  await claims.select('other', 1n, true);
-  const authority = new ApplicationAuthorityService(repository);
-  await authority.set(fromJSON({
-    mode: 'campaign_to_review', runId: 'run-fixture', jobIds: ['job', 'other'],
-    sensitiveAnswerRefs: [], durationMinutes: 30,
-  }), 0n);
-  assert.equal(plain(await authority.progress()).nextJob.jobId, 'job');
-  const { token } = plain(await claims.acquire('job', text('Campaign'), 2n));
-  const decision = plain(await authority.evaluate(fromJSON({
-    jobId: 'job', claimToken: token, destinationUrl: observed.postingUrl,
-    operations: ['fill_canonical_profile'], answerRefs: [], sensitiveAnswerRefs: [],
-    interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
-      providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false,
-      ambiguity: true, finalAction: false },
-  })));
-  assert.equal(decision.authorized, false);
-  assert.equal(decision.reasonCode, 'ambiguity');
-  const result = plain(await claims.handoff('job', text(token), 'needs_info', fromJSON({
-    status: 'active', blockers: [{ type: 'browser_handoff', code: 'browser-state-uncertain' }],
-    handoffChecklist: ['sign_in_profile', 'required_question'],
-  }), 3n));
-  assert.deepEqual(result.session.handoffChecklist, ['sign_in_profile', 'required_question']);
-  assert.equal(result.job.status, 'needs_info');
-  assert.equal(plain(await claims.status()).claim, null);
-  assert.equal(plain(await authority.progress()).nextJob.jobId, 'other');
-});
+for (const count of [1, 32]) {
+  test('Campaign releases the claim after a profile interrupt with a checklist of length ' + count, async t => {
+    const { claims, repository } = await store(t, {}, false);
+    await claims.select('job', 1n, true);
+    await claims.select('other', 1n, true);
+    const authority = new ApplicationAuthorityService(repository);
+    await authority.set(fromJSON({
+      mode: 'campaign_to_review', runId: 'run-fixture', jobIds: ['job', 'other'],
+      sensitiveAnswerRefs: [], durationMinutes: 30,
+    }), 0n);
+    assert.equal(plain(await authority.progress()).nextJob.jobId, 'job');
+    const { token } = plain(await claims.acquire('job', text('Campaign'), 2n));
+    const outstanding = Array(count).fill('required_question');
+    await claims.progress('job', text(token), fromJSON({ handoffChecklist: outstanding }));
+    const decision = plain(await authority.evaluate(fromJSON({
+      jobId: 'job', claimToken: token, destinationUrl: observed.postingUrl,
+      operations: ['fill_canonical_profile'], answerRefs: [], sensitiveAnswerRefs: [],
+      interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
+        providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false,
+        ambiguity: true, finalAction: false },
+    })));
+    assert.equal(decision.authorized, false);
+    assert.equal(decision.reasonCode, 'ambiguity');
+    const remaining = count === 32 ? outstanding : ['sign_in_profile', ...outstanding];
+    const result = plain(await claims.handoff('job', text(token), 'needs_info', fromJSON({
+      status: 'active', blockers: [{ type: 'browser_handoff', code: 'browser-state-uncertain' }],
+      handoffChecklist: remaining,
+    }), 3n));
+    assert.deepEqual(result.session.handoffChecklist, remaining);
+    assert.equal(result.session.browserHandoff.reasonCode, 'browser-state-uncertain');
+    assert.equal(result.job.status, 'needs_info');
+    assert.equal(plain(await claims.status()).claim, null);
+    assert.equal(plain(await authority.progress()).nextJob.jobId, 'other');
+  });
+}
 
 test('a single scheduled binding is never mistaken for an individual Guided sign-in', async t => {
   const { check, status, repository, root, profileRevision } = await store(t, grant);
