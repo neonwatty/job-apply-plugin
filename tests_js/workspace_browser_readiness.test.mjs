@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { parkedReminder, recoverySteps } from '../runtime/contracts/workspace/sign-in-actions.js';
-import { fromJSON } from '../runtime/contracts/workspace/values.js';
+import { fromJSON, text } from '../runtime/contracts/workspace/values.js';
+import { ApplicationAuthorityService } from '../runtime/workspace-core/application-authority.js';
 import { ApplicationRunsService } from '../runtime/workspace-core/application-runs.js';
 import { applicationSignInStatus } from '../runtime/workspace-core/application-sign-in.js';
 import { signInDecision } from '../runtime/workspace-core/sign-in-decision.js';
@@ -250,6 +251,36 @@ test('a Guided queue can inspect an existing session and park a manual step but 
   const jobs = await read(root, 'jobs.json');
   assert.match(jobs.jobs.job.notes, /intended browser profile/);
   assert.doesNotMatch(jobs.jobs.job.notes, /@/);
+});
+
+test('Campaign can hand off an unverified profile without stalling the next approved job', async t => {
+  const { claims, repository } = await store(t, {}, false);
+  await claims.select('job', 1n, true);
+  await claims.select('other', 1n, true);
+  const authority = new ApplicationAuthorityService(repository);
+  await authority.set(fromJSON({
+    mode: 'campaign_to_review', runId: 'run-fixture', jobIds: ['job', 'other'],
+    sensitiveAnswerRefs: [], durationMinutes: 30,
+  }), 0n);
+  assert.equal(plain(await authority.progress()).nextJob.jobId, 'job');
+  const { token } = plain(await claims.acquire('job', text('Campaign'), 2n));
+  const decision = plain(await authority.evaluate(fromJSON({
+    jobId: 'job', claimToken: token, destinationUrl: observed.postingUrl,
+    operations: ['fill_canonical_profile'], answerRefs: [], sensitiveAnswerRefs: [],
+    interrupts: { missingOrUncertainData: false, captcha: false, mfa: false, emailVerification: false,
+      providerLegalConsent: false, unsupportedControls: false, unexpectedDestination: false,
+      ambiguity: true, finalAction: false },
+  })));
+  assert.equal(decision.authorized, false);
+  assert.equal(decision.reasonCode, 'ambiguity');
+  const result = plain(await claims.handoff('job', text(token), 'needs_info', fromJSON({
+    status: 'active', blockers: [{ type: 'browser_handoff', code: 'browser-state-uncertain' }],
+    handoffChecklist: ['sign_in_profile', 'required_question'],
+  }), 3n));
+  assert.deepEqual(result.session.handoffChecklist, ['sign_in_profile', 'required_question']);
+  assert.equal(result.job.status, 'needs_info');
+  assert.equal(plain(await claims.status()).claim, null);
+  assert.equal(plain(await authority.progress()).nextJob.jobId, 'other');
 });
 
 test('a single scheduled binding is never mistaken for an individual Guided sign-in', async t => {
