@@ -37,7 +37,7 @@ export const attentionGuidance: Record<AttentionReason, string> = {
   owner_confirmation_required: 'Confirm the requested action for the visible application form, then mark the job Ready to resume the attempt.',
   pending_live_reconfirmation: 'This Ready job still has a pending question. Resume its exact application and confirm the choice against the live form.',
   site_consent_conflict: 'The site requires an opt-in that conflicts with a saved decline. Review the visible notice and draft; do not opt in merely to advance.',
-  verify_submission_status: 'Check the employer portal or confirmation email for this exact application before trying again.',
+  verify_submission_status: 'If the site asks for an email code, enter it in the original tab and tell the agent when done. Check for a receipt for this exact job before recording it as submitted. Do not send again.',
   reconcile_submission_receipt: 'Companion has a portal receipt. Open Job details to review it and record the submission.',
 };
 function str(d: Document, key: string, fallback?: string): string {

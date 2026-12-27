@@ -40,7 +40,7 @@ const allowedProgression = new Set<ProgressionMode>(['standard','guided']);
 const allowedAutomation = new Set<PreferredAutomationMode>(['guided','autofill_to_review','campaign_to_review']);
 export const preferenceKeys = ['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode',...optionalKeys] as const;
 
-export function readApplicationPreferences(profile: Document): { preferences: ApplicationPreferences; complete: boolean } {
+export function readApplicationPreferences(profile: Document, provenance?: Document): { preferences: ApplicationPreferences; complete: boolean } {
   if (!has(profile,'applicationPreferences')) return { preferences: defaultApplicationPreferences, complete: false };
   let stored: Document;
   try { stored=object(get(profile,'applicationPreferences'),'application preferences'); }
@@ -51,6 +51,8 @@ export function readApplicationPreferences(profile: Document): { preferences: Ap
   const automation=string(get(stored,'preferredAutomationMode')) as PreferredAutomationMode|null;
   const optional: Partial<ApplicationPreferences> = {};
   for (const key of optionalKeys) {
+    const stamp = provenance && get(provenance, '/applicationPreferences/' + key);
+    if (!(stamp instanceof PythonObject) || string(get(stamp, 'source')) !== 'user') continue;
     const choice = string(get(stored, key));
     if (choice && Object.hasOwn(optionalActions, choice)) optional[key] = choice as OptionalAction;
   }
@@ -71,10 +73,12 @@ export function applicationPreferencesPatch(snapshot: ProfileSnapshot, preferenc
   models?: AgentModelPreferences): string {
   const stored = get(snapshot.profile,'applicationPreferences');
   const current = stored instanceof PythonObject ? stored : new PythonObject<Value>();
+  const owned = readApplicationPreferences(snapshot.profile, snapshot.provenance).preferences;
   const values = new PythonObject<Value>();
   for (const key of preferenceKeys) {
     const value = preferences[key];
-    if (value !== undefined && string(get(current,key)) !== value) set(values,key,text(value));
+    const previous = Object.hasOwn(optionalTopics, key) ? owned[key] : string(get(current, key));
+    if (value !== undefined && previous !== value) set(values,key,text(value));
   }
   const patch = new PythonObject<Value>(); set(patch,'applicationPreferences',values);
   if (models) {

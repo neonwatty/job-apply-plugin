@@ -2,6 +2,21 @@ import { signInPaths } from '../contracts/workspace/sign-in-permissions.js';
 import { allowCaptchaPath, manualSignInPath, submitAfterApprovalPath } from '../contracts/workspace/submission-preference.js';
 import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
+const disclosureKeys = ['optionalGender', 'optionalRaceEthnicity', 'optionalDisability', 'optionalVeteran'];
+const disclosurePaths = new Set(disclosureKeys.map(key => '/applicationPreferences/' + key));
+export function confirmDisclosureChoices(patch, provenance, changed) {
+    const prefs = get(patch, 'applicationPreferences');
+    if (!(prefs instanceof PythonObject))
+        return;
+    for (const key of disclosureKeys) {
+        const path = '/applicationPreferences/' + key;
+        if (!['ask', 'blank', 'decline', 'saved'].includes(string(get(prefs, key)) ?? '') || changed.includes(path))
+            continue;
+        const source = get(provenance, path);
+        if (!(source instanceof PythonObject) || string(get(source, 'source')) !== 'user')
+            changed.push(path);
+    }
+}
 const segment = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 export function topKey(path) {
     if (!path.startsWith('/') || path.slice(1).includes('/'))
@@ -93,7 +108,7 @@ export function provenanceAfter(provenance, changed, source, now, current) {
         if (changed.some(item => item.startsWith(`${path}/`))) {
             // A parent stamp must never grant a permission via a sibling edit.
             for (const leaf of leaves(at(current, path), path)) {
-                if (!signInPaths.has(leaf) && leaf !== allowCaptchaPath && leaf !== manualSignInPath && leaf !== submitAfterApprovalPath && !has(stamped, leaf))
+                if (!disclosurePaths.has(leaf) && !signInPaths.has(leaf) && leaf !== allowCaptchaPath && leaf !== manualSignInPath && leaf !== submitAfterApprovalPath && !has(stamped, leaf))
                     set(stamped, leaf, record);
             }
         }

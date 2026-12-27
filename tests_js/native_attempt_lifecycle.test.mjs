@@ -49,6 +49,10 @@ test('review catches an omitted confirmed LinkedIn link without treating GitHub 
     const skips={'links.website':'no_value','cover.file':'not_authorized'};
     assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'no_value'}}),missing(['links.linkedin']));
     form.verifiedStates.push({id:'links.linkedin',state:'complete'});
+    form.inventories.push({controls:[{id:'links.linkedin.2',role:'textbox',required:false}]});
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin.2':'no_value'}}),
+      missing(['links.linkedin.2']));
+    form.verifiedStates.push({id:'links.linkedin.2',state:'complete'});
     assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'owner_declined'}}),rejected);
     form.verifiedStates.push({id:'cover.file',state:'rejected'});
     assert.deepEqual(await handoff({optionalFieldSkips:skips}),rejected);

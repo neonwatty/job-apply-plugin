@@ -183,6 +183,8 @@ async function productionBrowser(root) {
     assert.equal(await page.getByLabel('Codex application reasoning effort').inputValue(), 'medium');
     await page.getByLabel('Preferred Codex browser').selectOption('codex_browser');
     assert.equal(await page.getByLabel('Race or ethnicity').inputValue(), 'ask');
+    await page.getByLabel('Gender').selectOption('blank');
+    await page.getByLabel('Gender').selectOption('ask');
     await page.getByLabel('Veteran status').selectOption('blank');
     const beforeConflict = await (await fetch(origin + '/api/profile', { headers })).json();
     const otherWriter = await fetch(origin + '/api/profile', { method: 'PATCH', headers, body: JSON.stringify({

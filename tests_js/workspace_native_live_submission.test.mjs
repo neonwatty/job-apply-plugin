@@ -149,6 +149,15 @@ test('global submission preference governs exact approvals, one-use claims, and 
     const { jobs } = await read(root, 'jobs.json');
     assert.equal(jobs.job.status, 'awaiting_review');
     assert.equal(jobs.other.status, 'applied');
+    // A receipt can appear in the original tab after the owner completes email verification.
+    const late = { jobId: first.jobId, claimId: won[0].value.claimId, status: 'confirmed', confirmation: digest('f') };
+    const verified = await makeService().outcome(late);
+    assert.equal(verified.status, 'confirmed_submitted');
+    assert.deepEqual(await makeService().outcome(late), verified);
+    assert.deepEqual(plain(await projections.activity(first.jobId)).submission, verified);
+    const after = plain(await projections.taskSnapshot());
+    assert.equal(after.jobs.find(job => job.id === first.jobId).status, 'applied');
+    assert.equal(after.attention.items.some(item => item.jobId === first.jobId), false);
     await new ApplicationRunsService(repository).complete(activeRun.runId, BigInt(activeRun.revision));
     const trash = new TrashService(repository);
     const trashed = await trash.trashJob(second.jobId, BigInt(jobs.other.revision));

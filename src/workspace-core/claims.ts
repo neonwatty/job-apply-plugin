@@ -61,7 +61,7 @@ export function checkOptionalFields(readiness: Document, packet: Document, facts
   for (const [key, value] of skips.entries()) {
     const id = string(key)!, reason = string(value);
     if (!pending.has(id) || !reasons.includes(reason ?? '')) throw new JobsError('invalid optional field decision');
-    const field = id.replace(/^(links|profile|contact|social)\./u, '').replace(/[._-]?url$/u, '');
+    const field = id.replace(/\.[0-9]+$/u, '').replace(/^(links|profile|contact|social)\./u, '').replace(/[._-]?url$/u, '');
     const source = sources.get(field);
     if (reason === 'no_value' && source && facts && string(get(facts, source))?.trim()) continue;
     pending.delete(id);
