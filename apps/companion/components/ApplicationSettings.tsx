@@ -4,7 +4,7 @@ import { get, string, type Document } from '../../../src/contracts/workspace/val
 import { signInPreferences } from '../../../src/contracts/workspace/sign-in-permissions';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { ApiError,type Client } from './client';
-import { applicationPreferencesPatch,readApplicationPreferences,type ApplicationPreferences } from './application-preferences-model';
+import { applicationPreferencesPatch,readApplicationPreferences,optionalActions,optionalKeys,optionalTopics,preferenceKeys,type ApplicationPreferences } from './application-preferences-model';
 import { readAgentModelPreferences, validAgentModelId, validCodexReasoningEffort, type AgentModelPreferences } from './agent-model-preferences-model';
 import type { ProfileSnapshot } from './facts-model';
 import { object } from './contracts';
@@ -36,10 +36,7 @@ const permissions = {
   submitAfterApproval: { label: 'Submit after approval', read: submitAfterApprovalEnabled },
 };
 
-const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>a.preferredBrowser===b.preferredBrowser
-  &&a.browserFallback===b.browserFallback&&a.progressionMode===b.progressionMode
-  &&a.preferredAutomationMode===b.preferredAutomationMode;
-const preferenceKeys=['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode'] as const;
+const equal=(a:ApplicationPreferences,b:ApplicationPreferences)=>preferenceKeys.every(key=>a[key]===b[key]);
 const modelKeys=['codexSearch','codexApplication','claudeCodeSearch','claudeCodeApplication'] as const;
 const effortKeys=['codexSearchEffort','codexApplicationEffort'] as const;
 const settingKeys=[...modelKeys,...effortKeys] as const;
@@ -180,6 +177,14 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           ?'Continue through clearly non-final steps.'
           :'Pause before every page transition.'}</span></label>
       <label>Preferred application mode<select value={draft.preferredAutomationMode} onChange={event=>setDraft({...draft,preferredAutomationMode:event.target.value as ApplicationPreferences['preferredAutomationMode']})}><option value="guided">Guided</option><option value="autofill_to_review">Autofill to Review</option><option value="campaign_to_review">Campaign to Review</option></select><span className="field-help">This chooses what the agent offers. Autofill and campaigns still require approval for the exact jobs and expiration.</span></label>
+      </fieldset>
+      <fieldset className="settings-group"><legend>Optional self-identification</legend>
+        <p className="field-help">Choose how to handle voluntary questions. Sharing an answer or choosing a decline option still requires your approval for that application.</p>
+        {optionalKeys.map(key=><label key={key}>{optionalTopics[key]}
+          <select value={draft[key] ?? 'ask'} onChange={event=>setDraft({...draft,[key]:event.target.value})}>
+            {Object.entries(optionalActions).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>)}
       </fieldset>
       <details className="settings-advanced"><summary>Advanced agent model defaults</summary>
       <p>Leave a field blank to use the host default. These choices apply to new agent tasks.</p>

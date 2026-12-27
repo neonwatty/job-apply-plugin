@@ -31,6 +31,7 @@ test('review catches an omitted confirmed LinkedIn link without treating GitHub 
     const form={attemptRevision:3,platformFamily:'greenhouse',observationRevision:1,complete:true,
       inventories:[{controls:[
         {id:'contact.email',role:'textbox',required:true},
+        {id:'cover.file',role:'file',required:false},
         {id:'links.linkedin',role:'textbox',required:false},
         {id:'links.website',role:'textbox',required:false},
       ]}],verifiedStates:[{id:'contact.email',state:'complete'}],adapterState:'accessible',
@@ -40,14 +41,21 @@ test('review catches an omitted confirmed LinkedIn link without treating GitHub 
       await writeFile(input,JSON.stringify({status:'review',readinessInput:buildReadinessPacket(form).readinessInput,...extra}));
       return (await call(['handoff','--status','awaiting_review','--input',input])).value;
     };
-    assert.deepEqual(await handoff(),{ok:false,error:{code:'optional_link_review_required',controlIds:['links.linkedin']}});
+    const missing=controlIds=>({ok:false,error:{code:'optional_field_review_required',controlIds}});
+    assert.deepEqual(await handoff(),missing(['cover.file','links.linkedin','links.website']));
     assert.equal((await read(root,'jobs.json')).jobs.job.status,'in_progress');
     assert.equal((await call(['heartbeat'])).value.event,'heartbeat');
-    assert.deepEqual(await handoff({optionalLinkSkips:{'links.linkedin':'private-profile'}}),rejected);
+    assert.deepEqual(await handoff({optionalFieldSkips:{'links.linkedin':'private-profile'}}),rejected);
+    const skips={'links.website':'no_value','cover.file':'not_authorized'};
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'no_value'}}),missing(['links.linkedin']));
     form.verifiedStates.push({id:'links.linkedin',state:'complete'});
-    const result=await handoff();
+    assert.deepEqual(await handoff({optionalFieldSkips:{...skips,'links.linkedin':'owner_declined'}}),rejected);
+    form.verifiedStates.push({id:'cover.file',state:'rejected'});
+    assert.deepEqual(await handoff({optionalFieldSkips:skips}),rejected);
+    form.verifiedStates.pop();
+    const result=await handoff({optionalFieldSkips:skips});
     assert.equal(result.event,'handed_off');
-    assert.deepEqual(result.optionalUnansweredControlIds,['links.website']);
+    assert.deepEqual(result.optionalUnansweredControlIds,['cover.file','links.website']);
     assert.equal(plain(await state.claims.status()).claim,null);
     assert.doesNotMatch(JSON.stringify(await read(root,'sessions/job.json')),/private-profile|private-code/);
   } finally {if(root) await killAttempt(root);await fixture.cleanup();}

@@ -162,9 +162,10 @@ export function recomputeClaimReadiness(raw: Value, attempt: Value, ats: Value):
     }
     const missing = required.filter(item => !byId.has(string(get(item,'id'))!));
     const optionalUnansweredControlIds = controls.filter(item => {
-      if (get(item,'required') !== false || string(get(item,'role')) === 'file') return false;
+      if (get(item,'required') !== false) return false;
       const state = byId.get(string(get(item,'id'))!);
-      return state === undefined || string(get(state,'state')) !== 'complete'
+      const expected = string(get(item,'role')) === 'file' ? 'accepted' : 'complete';
+      return state === undefined || string(get(state,'state')) !== expected
         || !same(get(state,'observationRevision'),revision);
     })
       .map(item => string(get(item,'id'))!).sort();

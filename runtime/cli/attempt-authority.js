@@ -1,4 +1,4 @@
-import { OptionalLinkReviewError } from '../workspace-core/claims.js';
+import { OptionalFieldReviewError } from '../workspace-core/claims.js';
 import { get, has, int, keys, object, set, string, text } from '../contracts/workspace/values.js';
 import { attemptDocument, attemptHeartbeatMilliseconds, attemptSuccess } from './attempt-protocol.js';
 import { coverLetterPasteOperation } from '../contracts/workspace/cover-letters.js';
@@ -169,8 +169,8 @@ export class AttemptAuthority {
                     handoff = await this.#service.handoff(this.#jobId, this.#token, status, session, this.#revision, this.#trackRunId, this.#coverLetterPasteGranted);
                 }
                 catch (error) {
-                    if (error instanceof OptionalLinkReviewError) {
-                        const response = attemptDocument({ ok: false, error: { code: 'optional_link_review_required', controlIds: error.controlIds } });
+                    if (error instanceof OptionalFieldReviewError) {
+                        const response = attemptDocument({ ok: false, error: { code: 'optional_field_review_required', controlIds: error.controlIds } });
                         return { response, complete: false };
                     }
                     if (error instanceof Error && error.message === 'job revision conflict') {

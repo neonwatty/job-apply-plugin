@@ -9,7 +9,21 @@ type PreferredBrowser = 'codex_browser'|'chrome';
 type BrowserFallback = 'ask'|'other_supported';
 type ProgressionMode = 'standard'|'guided';
 type PreferredAutomationMode = 'guided'|'autofill_to_review'|'campaign_to_review';
-export type ApplicationPreferences = {
+export const optionalTopics = {
+  optionalRaceEthnicity: 'Race or ethnicity',
+  optionalGender: 'Gender',
+  optionalVeteran: 'Veteran status',
+  optionalDisability: 'Disability status',
+} as const;
+export const optionalKeys = Object.keys(optionalTopics) as (keyof typeof optionalTopics)[];
+export const optionalActions = {
+  ask: 'Ask each time',
+  blank: 'Leave blank',
+  decline: 'Choose “Prefer not to answer”',
+  saved: 'Use my approved saved answer',
+} as const;
+type OptionalAction = keyof typeof optionalActions;
+export type ApplicationPreferences = Partial<Record<keyof typeof optionalTopics, OptionalAction>> & {
   preferredBrowser: PreferredBrowser;
   browserFallback: BrowserFallback;
   progressionMode: ProgressionMode;
@@ -24,7 +38,7 @@ const allowedBrowsers = new Set<PreferredBrowser>(['codex_browser','chrome']);
 const allowedFallbacks = new Set<BrowserFallback>(['ask','other_supported']);
 const allowedProgression = new Set<ProgressionMode>(['standard','guided']);
 const allowedAutomation = new Set<PreferredAutomationMode>(['guided','autofill_to_review','campaign_to_review']);
-const preferenceKeys = ['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode'] as const;
+export const preferenceKeys = ['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode',...optionalKeys] as const;
 
 export function readApplicationPreferences(profile: Document): { preferences: ApplicationPreferences; complete: boolean } {
   if (!has(profile,'applicationPreferences')) return { preferences: defaultApplicationPreferences, complete: false };
@@ -35,8 +49,14 @@ export function readApplicationPreferences(profile: Document): { preferences: Ap
   const fallback=string(get(stored,'browserFallback')) as BrowserFallback|null;
   const progression=string(get(stored,'progressionMode')) as ProgressionMode|null;
   const automation=string(get(stored,'preferredAutomationMode')) as PreferredAutomationMode|null;
+  const optional: Partial<ApplicationPreferences> = {};
+  for (const key of optionalKeys) {
+    const choice = string(get(stored, key));
+    if (choice && Object.hasOwn(optionalActions, choice)) optional[key] = choice as OptionalAction;
+  }
   return {
     preferences: {
+      ...optional,
       preferredBrowser: browser&&allowedBrowsers.has(browser)?browser:defaultApplicationPreferences.preferredBrowser,
       browserFallback: fallback&&allowedFallbacks.has(fallback)?fallback:defaultApplicationPreferences.browserFallback,
       progressionMode: progression&&allowedProgression.has(progression)?progression:defaultApplicationPreferences.progressionMode,
@@ -53,7 +73,8 @@ export function applicationPreferencesPatch(snapshot: ProfileSnapshot, preferenc
   const current = stored instanceof PythonObject ? stored : new PythonObject<Value>();
   const values = new PythonObject<Value>();
   for (const key of preferenceKeys) {
-    if (!has(current,key) || string(get(current,key)) !== preferences[key]) set(values,key,text(preferences[key]));
+    const value = preferences[key];
+    if (value !== undefined && string(get(current,key)) !== value) set(values,key,text(value));
   }
   const patch = new PythonObject<Value>(); set(patch,'applicationPreferences',values);
   if (models) {

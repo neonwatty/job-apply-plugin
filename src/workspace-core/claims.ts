@@ -35,33 +35,38 @@ function latestFacts(tx: ClaimTransaction, resumeId: string): Document | null {
   return Array.isArray(versions) && versions.length ? object(versions[versions.length-1]!,'resume facts') : null;
 }
 
-export class OptionalLinkReviewError extends JobsError {
+export class OptionalFieldReviewError extends JobsError {
   constructor(readonly controlIds: string[]) {
-    super('review optional profile links before handoff');
+    super('review optional fields before handoff');
   }
 }
 
 // Preflight already verified the selected résumé and fact revision under this lock.
 // Only the host can attest to field meaning, permission and visible readback.
-function checkOptionalLinks(session: Document, latest: Document | null, skips: Document): void {
-  const readiness = object(get(session, 'readiness'), 'readiness');
+export function checkOptionalFields(readiness: Document, packet: Document, facts: Document | null, skips: Document): void {
   const blanks = get(readiness, 'optionalUnansweredControlIds') as Value[];
-  const facts = latest ? object(get(latest, 'facts'), 'confirmed facts') : null;
   const sources = new Map([
     ['linkedin', 'linkedInUrl'], ['github', 'githubUrl'], ['portfolio', 'portfolioUrl'], ['website', 'websiteUrl'],
   ]);
-  const pending = new Set<string>();
-  for (const blank of blanks) {
-    const id = string(blank)!;
+  const pending = new Set(blanks.map(item => string(item)!));
+  const observation = object(get(packet, 'observation'), 'observation');
+  for (const entry of get(observation, 'controls') as Value[]) {
+    const control = object(entry, 'control');
+    if (!pending.has(string(get(control, 'controlId'))!)) continue;
+    if (string(get(control, 'state')) !== 'missing'
+      || int(get(control, 'observationRevision')) !== int(get(readiness, 'observationRevision')))
+      throw new JobsError('optional control needs fresh verification');
+  }
+  const reasons = ['owner_declined', 'not_authorized', 'not_applicable', 'no_value', 'ask_at_review'];
+  for (const [key, value] of skips.entries()) {
+    const id = string(key)!, reason = string(value);
+    if (!pending.has(id) || !reasons.includes(reason ?? '')) throw new JobsError('invalid optional field decision');
     const field = id.replace(/^(links|profile|contact|social)\./u, '').replace(/[._-]?url$/u, '');
     const source = sources.get(field);
-    if (source && facts && string(get(facts, source))?.trim()) pending.add(id);
+    if (reason === 'no_value' && source && facts && string(get(facts, source))?.trim()) continue;
+    pending.delete(id);
   }
-  for (const [key, reason] of skips.entries()) {
-    if (!pending.delete(string(key)!) || !['owner_declined', 'not_authorized', 'not_applicable'].includes(string(reason) ?? ''))
-      throw new JobsError('invalid optional link decision');
-  }
-  if (pending.size) throw new OptionalLinkReviewError([...pending]);
+  if (pending.size) throw new OptionalFieldReviewError([...pending]);
 }
 function activeJob(jobs:Document,id:string,error='job does not exist'):Document {
   const value = get(object(get(jobs,'jobs'),'jobs'),id);
@@ -304,14 +309,16 @@ export class ClaimsService {
         throw new JobsError('confirmed application inputs changed');
       if (int(get(job,'revision')) !== expectedRevision) throw new JobsError('job revision conflict');
       const review = copy(incoming);
-      const skips = preflight && has(review, 'optionalLinkSkips')
-        ? object(get(review, 'optionalLinkSkips'), 'optional link decisions') : doc({});
-      if (preflight) review.delete(text('optionalLinkSkips'));
+      const skips = preflight && has(review, 'optionalFieldSkips')
+        ? object(get(review, 'optionalFieldSkips'), 'optional field decisions') : doc({});
+      if (preflight) review.delete(text('optionalFieldSkips'));
       const now = this.now(), session = this.session(tx,job,review,now);
       validateClaimHandoff(session,incoming,status,get(job,'revision'));
       if (preflight) {
-        checkOptionalLinks(session, latestFacts(tx, string(get(preflight, 'resumeId'))!), skips);
         const packet = object(get(incoming, 'readinessInput'), 'readiness input');
+        const latest = latestFacts(tx, string(get(preflight, 'resumeId'))!);
+        checkOptionalFields(object(get(session, 'readiness'), 'readiness'), packet,
+          latest ? object(get(latest, 'facts'), 'confirmed facts') : null, skips);
         if (has(packet, 'screeningSources')) {
           const context = object(get(packet, 'screeningSources'), 'screening sources attestation');
           requireScreeningSourcesRevision(tx.profile, context);
