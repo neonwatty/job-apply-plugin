@@ -93,7 +93,7 @@ Only include a non-sensitive `answerRef` after the current canonical lookup conf
 
 ## Campaign answer check
 
-In Campaign use the approved posting URL. The same Ashby posting may use its /application page. Verify the visible employer, title and posting before each group. A different posting on the same site is an unexpected destination. If a redirect cannot be verified, keep the draft and hand off.
+In Campaign use the approved posting URL. The same Ashby posting may use its /application page. For a posting at https://careers.kula.ai/<employer>/<number>-<slug>, the Application tab may append exactly /apply/ to that URL. Verify the visible employer, title and posting before each group. A different posting on the same site is an unexpected destination. If a redirect cannot be verified, keep the draft and hand off.
 
 For each saved answer in Campaign, use `fill_confirmed_answer` with exactly one current reference in the appropriate array. Add this `campaignUse` object to the private evaluation packet, replacing the example with the complete visible question, independently observed scope, field class, sensitivity and the current answer revision. Do not include the answer. Remove the packet after evaluation.
 
