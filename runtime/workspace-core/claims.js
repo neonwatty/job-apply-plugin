@@ -26,7 +26,7 @@ export class OptionalFieldReviewError extends JobsError {
 }
 // Preflight already verified the selected résumé and fact revision under this lock.
 // Only the host can attest to field meaning, permission and visible readback.
-export function checkOptionalFields(readiness, packet, facts, skips) {
+function checkOptionalFields(readiness, packet, facts, skips) {
     const blanks = get(readiness, 'optionalUnansweredControlIds');
     const sources = new Map([
         ['linkedin', 'linkedInUrl'], ['github', 'githubUrl'], ['portfolio', 'portfolioUrl'], ['website', 'websiteUrl'],
