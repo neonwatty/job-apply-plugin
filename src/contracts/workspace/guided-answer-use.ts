@@ -1,4 +1,4 @@
-import { answerRevision, fallback, sameAnswerScope } from './answers.js';
+import { answerRevision, fallback, sameAnswerScope, sensitiveAnswer } from './answers.js';
 import { fromJSON, get, int, keys, object, string, text } from './values.js';
 import type { Document } from './values.js';
 
@@ -67,4 +67,42 @@ export function matchesGuidedUse(answer: Document, request: Document, job: Docum
     && string(get(request, 'sensitivity')) === 'high'
     && string(get(request, 'fieldClass')) === string(get(answer, 'fieldClass'))
     && !!question && !!company && purpose(question, company) === string(get(answer, 'fieldClass'));
+}
+
+// The caller checks the live Campaign grant. Compare the complete visible text here,
+// preserving quantities and negations that a semantic search can lose.
+export function matchesCampaignUse(answer: Document, observed: Document, job: Document): boolean {
+  const fields = ['question', 'scope', 'sensitivity', 'fieldClass', 'answerRevision'];
+  const question = wording(string(get(observed, 'question')) ?? '');
+  const saved = wording(string(get(answer, 'question')) ?? '');
+  const kind = string(fallback(answer, 'fieldClass', text('general')));
+  const company = wording(string(get(job, 'company')) ?? '');
+  const scope = get(observed, 'scope');
+  if (observed.size !== fields.length || keys(observed).some(key => !fields.includes(key))
+    || !question || !saved || !company || !kind || kind !== string(get(observed, 'fieldClass'))
+    || int(get(observed, 'answerRevision')) !== answerRevision(answer)
+    || string(get(observed, 'sensitivity')) !== string(fallback(answer, 'sensitivity', text('none')))
+    || !sameAnswerScope(scope, fallback(answer, 'scope', fromJSON({}))) || get(answer, 'consentIntent') !== null) return false;
+
+  const employer = get(object(scope, 'scope'), 'employer');
+  if (employer !== null && wording(string(employer) ?? '') !== company) return false;
+  if (kind === 'authorization' || kind === 'sponsorship' || kind === 'travel') {
+    const value = get(answer, 'value');
+    if (typeof value !== 'boolean' && !/^(yes|no|true|false)$/iu.test(string(value) ?? '')) return false;
+    if (kind !== 'travel' && string(get(answer, 'sensitivity')) !== 'high') return false;
+  }
+  if (kind === 'sponsorship') {
+    const named = /^will you now or in the future require (.+?) to (?:commence or )?sponsor /u.exec(question);
+    if (named && named[1] !== company) return false;
+  }
+  if (question === saved) return true;
+  // Aliases lose punctuation (e.g. C++). Only use them for known equivalent full questions.
+  if (kind === 'prior_employment' && !sensitiveAnswer(answer)) {
+    const equivalent = ['have you ever worked here before', 'are you a former employee'];
+    const aliases = get(answer, 'aliases');
+    return equivalent.includes(question) && equivalent.includes(saved) && Array.isArray(aliases)
+      && aliases.some(alias => wording(string(alias) ?? '') === question);
+  }
+  // Only the existing narrow US equivalents can bridge different wording.
+  return eligibleForGuidedUse(answer) && purpose(question, company) === kind;
 }

@@ -119,7 +119,11 @@ export class AttemptAuthority {
         }
         const guided = has(incoming, 'guidedUse');
         const challenge = has(incoming, 'challenge');
-        if ((guided && challenge) || incoming.size !== (guided || challenge ? 6 : 5)) throw new Error('invalid request');
+        const campaign = has(incoming, 'campaignUse');
+        if ([guided, challenge, campaign].filter(Boolean).length > 1 || incoming.size !== (guided || challenge || campaign ? 6 : 5)) {
+          throw new Error('invalid request');
+        }
+        if (campaign) set(evaluation, 'campaignUse', get(incoming, 'campaignUse'));
         if (guided) set(evaluation, 'guidedUse', get(incoming, 'guidedUse'));
         if (challenge) set(evaluation, 'challenge', get(incoming, 'challenge'));
         set(evaluation, 'jobId', text(this.#jobId!)); set(evaluation, 'claimToken', this.#token);

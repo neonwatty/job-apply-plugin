@@ -24,6 +24,7 @@ export const optionalActions = {
 } as const;
 type OptionalAction = keyof typeof optionalActions;
 export type ApplicationPreferences = Partial<Record<keyof typeof optionalTopics, OptionalAction>> & {
+  websiteFallback?: 'ask'|'github'|'blank';
   preferredBrowser: PreferredBrowser;
   browserFallback: BrowserFallback;
   progressionMode: ProgressionMode;
@@ -38,7 +39,7 @@ const allowedBrowsers = new Set<PreferredBrowser>(['codex_browser','chrome']);
 const allowedFallbacks = new Set<BrowserFallback>(['ask','other_supported']);
 const allowedProgression = new Set<ProgressionMode>(['standard','guided']);
 const allowedAutomation = new Set<PreferredAutomationMode>(['guided','autofill_to_review','campaign_to_review']);
-export const preferenceKeys = ['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode',...optionalKeys] as const;
+export const preferenceKeys = ['preferredBrowser','browserFallback','progressionMode','preferredAutomationMode','websiteFallback',...optionalKeys] as const;
 
 export function readApplicationPreferences(profile: Document, provenance?: Document): { preferences: ApplicationPreferences; complete: boolean } {
   if (!has(profile,'applicationPreferences')) return { preferences: defaultApplicationPreferences, complete: false };
@@ -50,6 +51,10 @@ export function readApplicationPreferences(profile: Document, provenance?: Docum
   const progression=string(get(stored,'progressionMode')) as ProgressionMode|null;
   const automation=string(get(stored,'preferredAutomationMode')) as PreferredAutomationMode|null;
   const optional: Partial<ApplicationPreferences> = {};
+  const website = provenance && get(provenance, '/applicationPreferences/websiteFallback');
+  const choice = string(get(stored, 'websiteFallback'));
+  if (website instanceof PythonObject && string(get(website, 'source')) === 'user'
+    && (choice === 'ask' || choice === 'github' || choice === 'blank')) optional.websiteFallback = choice;
   for (const key of optionalKeys) {
     const stamp = provenance && get(provenance, '/applicationPreferences/' + key);
     if (!(stamp instanceof PythonObject) || string(get(stamp, 'source')) !== 'user') continue;
@@ -77,7 +82,7 @@ export function applicationPreferencesPatch(snapshot: ProfileSnapshot, preferenc
   const values = new PythonObject<Value>();
   for (const key of preferenceKeys) {
     const value = preferences[key];
-    const previous = Object.hasOwn(optionalTopics, key) ? owned[key] : string(get(current, key));
+    const previous = key === 'websiteFallback' || Object.hasOwn(optionalTopics, key) ? owned[key] : string(get(current, key));
     if (value !== undefined && previous !== value) set(values,key,text(value));
   }
   const patch = new PythonObject<Value>(); set(patch,'applicationPreferences',values);

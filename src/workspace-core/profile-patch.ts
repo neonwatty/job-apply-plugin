@@ -4,7 +4,7 @@ import { PythonObject } from '../contracts/python-object.js';
 import { copy, get, has, set, keys, same, string, text, fromJSON, JobsError } from '../contracts/workspace/values.js';
 import type { Document, Value } from '../contracts/workspace/values.js';
 
-const disclosureKeys = ['optionalGender', 'optionalRaceEthnicity', 'optionalDisability', 'optionalVeteran'];
+const disclosureKeys = ['optionalGender', 'optionalRaceEthnicity', 'optionalDisability', 'optionalVeteran', 'websiteFallback'];
 const disclosurePaths = new Set(disclosureKeys.map(key => '/applicationPreferences/' + key));
 
 export function confirmDisclosureChoices(patch: Document, provenance: Document, changed: string[]) {
@@ -12,7 +12,8 @@ export function confirmDisclosureChoices(patch: Document, provenance: Document, 
   if (!(prefs instanceof PythonObject)) return;
   for (const key of disclosureKeys) {
     const path = '/applicationPreferences/' + key;
-    if (!['ask', 'blank', 'decline', 'saved'].includes(string(get(prefs, key)) ?? '') || changed.includes(path)) continue;
+    const choices = key === 'websiteFallback' ? ['ask', 'github', 'blank'] : ['ask', 'blank', 'decline', 'saved'];
+    if (!choices.includes(string(get(prefs, key)) ?? '') || changed.includes(path)) continue;
     const source = get(provenance, path);
     if (!(source instanceof PythonObject) || string(get(source, 'source')) !== 'user') changed.push(path);
   }

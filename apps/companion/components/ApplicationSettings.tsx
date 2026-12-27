@@ -177,6 +177,17 @@ export function ApplicationSettings({client,dirtyChanged,refreshKey=0,trackAutoT
           ?'Continue through clearly non-final steps.'
           :'Pause before every page transition.'}</span></label>
       <label>Preferred application mode<select value={draft.preferredAutomationMode} onChange={event=>setDraft({...draft,preferredAutomationMode:event.target.value as ApplicationPreferences['preferredAutomationMode']})}><option value="guided">Guided</option><option value="autofill_to_review">Autofill to Review</option><option value="campaign_to_review">Campaign to Review</option></select><span className="field-help">This chooses what the agent offers. Autofill and campaigns still require approval for the exact jobs and expiration.</span></label>
+      <label>When I have no website
+        <select value={draft.websiteFallback ?? 'ask'} onChange={event=>{
+          const choice = event.target.value as ApplicationPreferences['websiteFallback'];
+          const original = readApplicationPreferences(base.profile,base.provenance).preferences.websiteFallback;
+          setDraft({...draft,websiteFallback: choice==='ask' && original===undefined ? undefined : choice});
+        }}>
+          <option value="ask">Ask me</option>
+          <option value="github">Use my confirmed GitHub profile where accepted</option>
+          <option value="blank">Leave optional websites blank</option>
+        </select>
+      </label>
       </fieldset>
       <fieldset className="settings-group"><legend>Optional self-identification</legend>
         <p className="field-help">Choose how to handle voluntary questions. Sharing an answer or choosing a decline option still requires your approval for that application.</p>

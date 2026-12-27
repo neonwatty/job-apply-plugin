@@ -317,13 +317,14 @@ test('only explicitly chosen optional preferences acquire owner provenance', asy
   t.after(() => fixture.cleanup());
   const { repository } = await setup(fixture, 'optional-preferences');
   const profile = new ProfileService(repository);
-  const choices = fromJSON({ applicationPreferences: { optionalGender:'blank', optionalVeteran:'ask' } });
+  const choices = fromJSON({ applicationPreferences: { optionalGender:'blank', optionalVeteran:'ask', websiteFallback:'github' } });
   const imported = plain(await profile.patch(choices, 1n, 'agent'));
-  const gender = fromJSON({ applicationPreferences: { optionalGender:'blank' } });
+  const gender = fromJSON({ applicationPreferences: { optionalGender:'blank', websiteFallback:'github' } });
   await assert.rejects(profile.patch(gender, 1n, 'user'), /revision conflict/);
   const confirmed = plain(await profile.patch(gender, BigInt(imported.revision), 'user'));
   assert.equal(confirmed.factProvenance['/applicationPreferences/optionalGender'].source, 'user');
   assert.equal(confirmed.factProvenance['/applicationPreferences/optionalVeteran'].source, 'agent');
+  assert.equal(confirmed.factProvenance['/applicationPreferences/websiteFallback'].source, 'user');
   assert.deepEqual(confirmed.profile, imported.profile);
   assert.deepEqual(plain(await profile.patch(gender, BigInt(confirmed.revision), 'user')), confirmed);
 });

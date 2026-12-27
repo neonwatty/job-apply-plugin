@@ -252,3 +252,94 @@ test('deletion cannot transfer an old permission decision to a replacement answe
   const allowed = plain(await answers.setGuidedUse(answer.key, BigInt(replacement.revision), 'allow', true, replacement.guidedUseId));
   assert.equal(allowed.guidedUseAllowed, true);
 });
+
+test('Campaign checks the complete question, posting and revision for five observed screens', async t => {
+  const { setup, plain, read, write, snapshot } = await import('./workspace_native_claims_support.mjs');
+  const { ApplicationAuthorityService } = await import('../runtime/workspace-core/application-authority.js');
+  const { AttemptAuthority } = await import('../runtime/cli/attempt-authority.js');
+  const fixture = await nativeFixture();
+  t.after(() => fixture.cleanup());
+  const prompts = [
+      "Are you legally authorized to work in the US?",
+      "Will you now or in the future require Emergence AI to sponsor an immigration case in order to employ you?",
+      "Are you legally authorized to work in the United States or Canada?",
+      "Will you now or in the future require GC AI to commence or sponsor an immigration or work permit case in order to employ you in the country you plan to live and work in (for example, an H-1B or other employment-based work permit sponsorship)?",
+      "Are you able to travel to working sessions and offsites in other hub cities for up to one week per quarter (~10%)?"
+  ];
+  const us = { country: 'US' };
+  const rows = [
+    ['eligible', 'authorization', us, 'Are you authorized to work in the United States?'],
+    ['sponsor', 'sponsorship', us, 'Will you now or in the future require sponsorship?'],
+    ['combined', 'authorization', { countries: ['US','CA'] }, prompts[2]],
+    ['permit', 'sponsorship', { ...us, employer:'GC AI' }, prompts[3]],
+    ['travel', 'travel', {}, prompts[4]],
+    ['occasional', 'travel', {}, 'Are you willing to travel occasionally for work?'],
+  ].map(([key, fieldClass, scope, question]) => ({ key, fieldClass, scope, question,
+    sensitivity: fieldClass === 'travel' ? 'none' : 'high', state:'confirmed', value: 'Yes' }));
+  for (const index of [0, 2]) {
+    const state = await setup(fixture, 'campaign-' + index);
+    const jobs = await read(state.root,'jobs.json');
+    jobs.jobs.job.company = index ? 'GC AI' : 'Emergence AI';
+    const url = index ? 'https://jobs.ashbyhq.com/gc-ai/aaaaaaaa-bbbb-cccc-dddd-000000000001' : jobs.jobs.job.url;
+    jobs.jobs.job.url = jobs.jobs.job.normalizedUrl = url;
+    await write(state.root, 'jobs.json', jobs);
+    const answers = new AnswersService(state.repository);
+    for (const row of rows) await answers.put(fromJSON(row), true);
+    const service = new ApplicationAuthorityService(state.repository, () => state.clock.now);
+    await state.claims.select('job', 1n, true);
+    await service.set(fromJSON({ mode:'campaign_to_review', runId:'run-fixture', jobIds:['job'],
+      sensitiveAnswerRefs:rows.slice(0,4).map(row => row.key), durationMinutes:120 }), 0n);
+    const broker = new AttemptAuthority(state.claims, {}, service);
+    try {
+      await broker.acquire(fromJSON({ command:'start', id:'job', owner:'fixture', expectedRevision:2 }));
+      const check = async (i, fields={}, changes={}) => {
+        const { key, question, scope, fieldClass, sensitivity } = rows[i];
+        const evaluation = {
+          destinationUrl: index ? url + '/application' : url, operations:['fill_confirmed_answer'],
+          answerRefs: sensitivity === 'none' ? [key] : [], sensitiveAnswerRefs:sensitivity === 'high' ? [key] : [],
+          interrupts:{ missingOrUncertainData:false, captcha:false, mfa:false, emailVerification:false,
+            providerLegalConsent:false, unsupportedControls:false, unexpectedDestination:false, ambiguity:false, finalAction:false },
+          campaignUse:{ question:prompts[i] ?? question, scope, fieldClass, sensitivity, answerRevision:1, ...fields },
+          ...changes,
+        };
+        if (evaluation.campaignUse === undefined) delete evaluation.campaignUse;
+        const { response } = await broker.dispatch(fromJSON({ command:'authority-evaluate', evaluation }));
+        assert.doesNotMatch(serialize(response), /"Yes"|legally authorized|sponsor an immigration|offsites|claimToken/);
+        return plain(response).decision.authorized;
+      };
+      const before = await snapshot(state.root);
+      for (const i of index ? [2,3,4] : [0,1]) {
+        assert.equal(await check(i), true, rows[i].key);
+        assert.equal(await check(i, { answerRevision:2 }), false);
+        assert.equal(await check(i, {}, { campaignUse:undefined }), false);
+        assert.equal(await check(i, {}, { destinationUrl:url + '-other' }), false);
+      }
+      assert.equal(await check(0, { question: prompts[2] }), false);
+      assert.equal(await check(0, { question: prompts[0].replace('legally','not legally') }), false);
+      assert.equal(await check(1, { question: prompts[3] }), false);
+      assert.equal(await check(1, { question: prompts[1].replace('Emergence AI','Another') }), false);
+      assert.equal(await check(3, { scope:{country:'CA'} }), false);
+      assert.equal(await check(5, { question: prompts[4] }), false);
+      assert.equal(await check(4, { question: prompts[4].replace('quarter','month') }), false);
+      assert.deepEqual(await snapshot(state.root),before);
+      await service.revoke(1n);
+      assert.equal(await check(index), false);
+    } finally { await broker.close(); }
+  }
+});
+
+test('Campaign respects ordinary aliases and implicit defaults without losing quantities', async () => {
+  const { matchesCampaignUse } = await import('../runtime/contracts/workspace/guided-answer-use.js');
+  const question = 'Have you ever worked here before?';
+  const record = { key:'prior', question, state:'confirmed', value:'Yes', aliases:['are you a former employee'] };
+  const check = (visible, fieldClass='general', extra={}) => matchesCampaignUse(
+    fromJSON({ ...record, ...extra }), fromJSON({ question:visible, fieldClass, scope:{}, sensitivity:'none', answerRevision:1 }),
+    fromJSON({ company:'Synthetic' }));
+  assert.equal(check(question),true);
+  assert.equal(check('Are you a former employee?', 'prior_employment', {fieldClass:'prior_employment'}),true);
+  assert.equal(check('Are you a former contractor?'),false);
+  const { normalizeAliases } = await import('../runtime/contracts/workspace/answers.js');
+  const aliases = JSON.parse(serialize(normalizeAliases(fromJSON(['Years of experience with C++?']))));
+  assert.equal(check('Years of experience with C?', 'general', { question:'How long have you used C++?', aliases }),false);
+  assert.equal(check('Travel > 10%?', 'travel', {fieldClass:'travel',aliases:['travel 10']}),false);
+});

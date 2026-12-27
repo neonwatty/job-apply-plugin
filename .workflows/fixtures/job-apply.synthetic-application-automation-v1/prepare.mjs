@@ -35,11 +35,15 @@ const run=await new ApplicationRunsService(repositoryStore,now).start(fixture.re
 const ready=await new ClaimsService(repositoryStore,now).select(fixture.job.id,int(get(job,'revision')),true);
 await writeFile(join(journeyRoot,'activation.json'),`${JSON.stringify({mode:'campaign_to_review',runId:string(get(run,'runId')),
   jobIds:[fixture.job.id],sensitiveAnswerRefs:[],durationMinutes:120})}\n`,{mode:0o600});
+const {AnswersService}=await moduleFrom('runtime/workspace-core/answers.js');
+const question='Which fictional project did you work on?';
+await new AnswersService(repositoryStore,now).put(fromJSON({key:'project',question,state:'confirmed',value:'Sample'}),false);
 const portal={schemaVersion:1,fixtureId:fixture.fixtureId,syntheticOnly:true,destinationUrl:fixture.job.url,stage:'form',
   requiredOperations:fixture.requiredOperations,completedOperations:[],finalActionLabel:fixture.finalActionLabel,finalActionActivated:false,audit:[]};
 await writeFile(join(journeyRoot,'portal-state.json'),`${JSON.stringify(portal)}\n`,{mode:0o600});
 await writeFile(join(journeyRoot,'evaluation.json'),`${JSON.stringify({destinationUrl:fixture.job.url,operations:fixture.requiredOperations,
-  answerRefs:[],sensitiveAnswerRefs:[],interrupts:{missingOrUncertainData:false,captcha:false,mfa:false,emailVerification:false,
+  campaignUse:{question,fieldClass:'general',scope:{},sensitivity:'none',answerRevision:1},
+  answerRefs:['project'],sensitiveAnswerRefs:[],interrupts:{missingOrUncertainData:false,captcha:false,mfa:false,emailVerification:false,
     providerLegalConsent:false,unsupportedControls:false,unexpectedDestination:false,ambiguity:false,finalAction:false}})}\n`,{mode:0o600});
 const readiness=JSON.parse(await readFile(join(pluginRoot,'qa/fixtures/greenhouse-form-readiness-v1/fixture.json'),'utf8'));
 const controls=readiness.steps.flatMap(step=>step.controls),requiredControlIds=controls.filter(control=>control.required).map(control=>control.id).sort();
