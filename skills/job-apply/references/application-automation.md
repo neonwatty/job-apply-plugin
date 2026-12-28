@@ -57,6 +57,8 @@ All filling modes stop at final review. Final actions require the separate [Subm
 
 ## Action-time evaluation
 
+During preflight and before each action group, distinguish a later consent choice from a current gate. When independent entry clearly requires no assent, evaluate just that authorized group and leave the choice untouched. If entry itself means agreement, requires a prior decision or has an unclear effect, stop before sharing data. Use the applicable consent or ambiguity interrupt. Never omit an observed interrupt or retry a denial with a flag removed. See [consent timing](consent-intents.md#when-to-stop).
+
 Read `store application-authority-status` before starting work. Guided uses the normal consent flow. In either higher mode, do not treat the status projection alone as permission to type. After the attempt broker is started, and before each coherent action group or changed page, put a value-free packet in a private temporary file. Request only the operations needed for this group. For a group without a saved answer omit `fill_confirmed_answer` as shown here.
 
 ```json
@@ -91,7 +93,11 @@ Proceed only when the response says `authorized: true`, the returned mode is the
 
 Only include a non-sensitive `answerRef` after the current canonical lookup confirms it. Include a sensitive reference in `sensitiveAnswerRefs` only when the active grant names that exact answer revision. A newly supplied or revised sensitive answer requires a new owner grant.
 
+For a `captcha` denial, check the submitted interrupt flags and the earlier `task activity` for a required CAPTCHA handoff, blocker or `captcha` / `sign_in_captcha` step. A pending challenge can stop a new attempt even when no challenge is visible. Report the unresolved prior step separately from a newly visible challenge. If neither explains the denial, report uncertainty and park. A new window or missing widget never establishes owner resolution or draft continuity.
+
 ## Campaign answer check
+
+For an approved HubSpot careers posting at `https://careers.hubspot.com/en/jobs/<number>/<slug>/`, the same page may append exactly `#grnhse_app`. Report the actual visible address including the anchor. Verify the [embedded form identity](greenhouse.md) and recipient separately. The anchor grants no authority for another page, a standalone frame URL or challenge clearance. Never replace a different destination with the approved URL.
 
 In Campaign use the approved posting URL. The same Ashby posting may use its /application page. For a posting at https://careers.kula.ai/<employer>/<number>-<slug>, the Application tab may append exactly /apply/ to that URL. Verify the visible employer, title and posting before each group. A different posting on the same site is an unexpected destination. If a redirect cannot be verified, keep the draft and hand off.
 

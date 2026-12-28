@@ -5,6 +5,12 @@ saved answer describes the owner's decision, not a checkbox state or a phrase to
 type. A question's control may be a checkbox, radio group, dropdown, or text
 field; the same intent can be expressed through any of them.
 
+## When to stop
+
+Read the surrounding notice before entry, upload or navigation. If that action accepts terms, requires a prior decision or has an ambiguous effect, stop before acting. A mandatory acknowledgment further down a form may be independent of current entry. When this is clear, continue only with separately authorized fields and leave the choice untouched. Recheck when the page changes.
+
+In Campaign, defer the decision to the owner. At the consent step, stop and hand off. Count each unanswered required choice once, excluding any already tracked as pending. Report optional choices separately. A consent interrupt always blocks the action group. Apply the live approval rules below in Guided.
+
 ## Remember the decision
 
 Use the canonical Answer Memory Store. Mark a reviewed reusable consent answer
