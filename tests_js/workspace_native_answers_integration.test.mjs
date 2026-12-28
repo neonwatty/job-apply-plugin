@@ -345,16 +345,34 @@ test('Campaign respects ordinary aliases and implicit defaults without losing qu
 });
 
 test('Campaign accepts only the exact Kula posting and its application tab', async t => {
+  const posting = 'https://careers.kula.ai/invoca/69543-forward-deployed-engineer';
+  const form = posting + '/apply/';
+  await checkCampaignDestination(t, 'Invoca', posting, form, [
+    form.replace('careers.', 'jobs.'), form.replace('invoca', 'another'),
+    form.replace('69543', '69544'), form + 'extra', form + '?job=other', form + '#other',
+  ]);
+});
+
+test('Campaign recognizes only the Greenhouse anchor on the same HubSpot posting', async t => {
+  const posting = 'https://careers.hubspot.com/en/jobs/123456/example-role/';
+  const form = posting + '#grnhse_app';
+  await checkCampaignDestination(t, 'HubSpot', posting, form, [
+    form.replace('careers.', 'jobs.'),
+    form.replace('123456', '123457'), form.replace('example-role', 'another-role'),
+    form.replace('/en/', '/de/'), posting + '?job=other#grnhse_app',
+    posting + '#other', form + '/extra', 'https://job-boards.greenhouse.io/embed/job_app?token=123456',
+  ]);
+});
+
+async function checkCampaignDestination(t, company, posting, form, rejected) {
   const { setup, plain, read, write } = await import('./workspace_native_claims_support.mjs');
   const { ApplicationAuthorityService } = await import('../runtime/workspace-core/application-authority.js');
   const { AttemptAuthority } = await import('../runtime/cli/attempt-authority.js');
   const fixture = await nativeFixture();
   t.after(() => fixture.cleanup());
-  const state = await setup(fixture, 'campaign-kula');
-  const posting = 'https://careers.kula.ai/invoca/69543-forward-deployed-engineer';
-  const form = posting + '/apply/';
+  const state = await setup(fixture, 'campaign-destination');
   const jobs = await read(state.root, 'jobs.json');
-  Object.assign(jobs.jobs.job, { url:posting, normalizedUrl:posting, company:'Invoca', role:'Forward Deployed Engineer' });
+  Object.assign(jobs.jobs.job, { url:posting, normalizedUrl:posting, company, role:'Example Role' });
   await write(state.root, 'jobs.json', jobs);
   const service = new ApplicationAuthorityService(state.repository, () => state.clock.now);
   await state.claims.select('job', 1n, true);
@@ -373,10 +391,10 @@ test('Campaign accepts only the exact Kula posting and its application tab', asy
   };
   assert.equal((await evaluate(posting)).authorized, true);
   assert.equal((await evaluate(form)).authorized, true);
-  for (const other of [form.replace('careers.', 'jobs.'), form.replace('invoca', 'another'),
-    form.replace('69543', '69544'), form + 'extra', form + '?job=other', form + '#other']) {
+  await assert.rejects(evaluate(form.replace('careers.', 'owner@careers.')), /must not contain credentials/);
+  for (const other of rejected) {
     assert.equal((await evaluate(other)).reasonCode, 'unexpected_destination');
   }
   await service.revoke(1n);
   assert.equal((await evaluate(form)).authorized, false);
-});
+}

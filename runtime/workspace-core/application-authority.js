@@ -47,6 +47,9 @@ function sameCampaignDestination(job, destination) {
         return false;
     if (visible === posting || sameScheduledDestination(job, destination))
         return true;
+    // The application link scrolls to the embedded form on this exact posting.
+    if (/^https:\/\/careers\.hubspot\.com\/en\/jobs\/[0-9]+\/[a-z0-9][a-z0-9-]*\/$/u.test(posting))
+        return visible === posting + '#grnhse_app';
     return /^https:\/\/careers\.kula\.ai\/[a-z0-9][a-z0-9-]*\/[0-9]+-[a-z0-9][a-z0-9-]*$/u.test(posting)
         && visible === posting + '/apply/';
 }
