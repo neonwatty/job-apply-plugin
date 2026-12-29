@@ -60,12 +60,12 @@ Counts assume all targeted paths can be reviewed through Submit. Carry a shortfa
 
 ## Follow a multi-step form
 
+**Standing permission for this collection.** The owner authorizes the operator and delegated agents to enter minimum fictional test data and upload a clearly labeled dummy résumé on live application forms when needed to reach later screens. The site may retain the data or file. No retention check or repeat upload approval is needed. This permission covers collection only. Never use a real candidate's data or résumé, create an account, agree to terms or submit an application.
+
 1. **Capture before input.** On arrival at every screen, record the heading, step number, visible progress and any prefilled state. Pair the screenshots and structured snapshot described below before changing anything. If an earlier step carried information forward, label it as prefilled. Exclude personal data from research artifacts.
 2. **Inspect each state.** Read help and safely open menus without making selections. If Submit or an equivalent final action is visible, capture that screen and stop. Never press it. If Next clearly navigates without submitting, accepting terms or creating a draft, try it once with the form blank. Save any validation messages separately from the initial screen.
-3. **Handle required inputs.** For a test-enabled flow, enter only the minimum synthetic values needed to proceed. Use clearly labeled test data and a dummy résumé free of real identifiers. Record newly revealed questions before answering them. Stop at a request for consent, attestation, authentication, verification, real contact details, or an unclear action. Preserve the reason when blocked.
+3. **Handle required inputs.** When validation blocks Next, fill only the required fields using clearly fictional values. If a résumé is required, check that the file and its contents identify it as test data and contain no real identifiers. Upload it and verify the displayed attachment. Capture newly revealed questions before answering them. Stop at consent, attestation, authentication, verification, a demand for real contact details or an unclear action. Record the reason when blocked.
 4. **Advance and repeat.** Press only a clearly identified Next or Continue. Confirm the step actually changed. Repeat from step 1 on the new screen, including final review. A validation loop is a blocker. Record the path taken, unvisited branches and last visible action. Avoid treating test values, uploaded content or error messages as employer questions.
-
-**Recommended handling for test data.** Keep public discovery blank. Uploads can leave the browser before the final click. The [SmartRecruiters candidate privacy notice](https://www.smartrecruiters.com/legal/candidate-privacy-policy/) gives no assurance that unfinished uploads are discarded. Use fictional data in an employer-authorized test flow or [vendor sandbox](https://www.smartrecruiters.com/recruiting-software/smartsandbox/). Keep sandbox observations separate from real employer evidence. For a live vacancy without a test route, collect later steps during an authorized genuine application or keep the path partial. Never infer that a sandbox reproduces a particular employer's screening questions.
 
 ## Compare browser views during the pilot
 
@@ -127,6 +127,7 @@ These are topics to look for. Leave room for new categories and preserve unusual
 - [x] Expand 30 occupation and stage combinations across seven platforms. Preserve six pilot targets and reserve six independent test targets.
 - [x] Run approved US public discovery, record access boundaries and keep unreviewed leads out of completion counts.
 - [x] Test blank Next at both SmartRecruiters employers and document the different validation barriers.
+- [x] Record permission for live dummy résumé uploads during collection, including delegated work and possible retention.
 - [ ] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
 - [ ] Run only the pilot. Return six inventories or an explicit shortfall, a lead and blocker log, a coverage table and the independent review findings.
 - [ ] Review the pilot before proceeding. Decide whether any unseen workflow warrants separately authorized observation. Never substitute a mock form for missing evidence.
