@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**Next for review** · [Phase zero access results and six proposed forms](application-collection/phase-zero.md) · [Collection plan](application-collection/README.md) · [Coverage tracker](application-collection/coverage.csv). Discovery found nine public forms or first steps across three occupations. Field collection and independent review are pending.
+**Next for review** · [Full application collection plan](application-collection/README.md) · [210-target tracker](application-collection/coverage.csv) · [Initial access checks](application-collection/phase-zero.md). The pilot tests the collection method on six forms. The wider study seeks one reviewed example per occupation, stage and platform. Field inventories and independent review are pending.
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 

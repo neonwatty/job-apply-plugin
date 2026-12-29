@@ -1,8 +1,8 @@
 # Which questions do real job applications ask?
 
-**Discovery complete · no new inventories captured.** [Phase zero results and recommended pairs](phase-zero.md) · [Coverage tracker](coverage.csv) · [Prior employer examples](../candidate-profile-guide.md#what-an-agent-should-look-for) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**Initial discovery complete · 0 of 210 targets reviewed.** [Phase zero results and recommended pairs](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
-Start with **six public forms**. For each of the three occupations in the résumé pilot, compare the same career stage at two employers using different application systems. Bring back the forms, coverage gaps and first examples of what a user would actually need to supply. Review that evidence before expanding or designing the application schema.
+Seek **one real application per occupation, career stage and platform**. Ten occupations × three stages × seven named systems gives 210 targets. Start with six forms to check collection mechanics. Use the broader sample to decide which candidate information is worth extracting or asking for. This study measures variation across selected examples and cannot establish market prevalence.
 
 ## Why collect again?
 
@@ -14,38 +14,58 @@ The [résumé baseline](../synthetic-v1/profile-v1/runs/resume-001/README.md) is
 
 Begin with English-language US openings to keep geography and language comparable. Include hourly, salaried, on-site, hybrid, remote, licensed and customer-facing work. Treat these as sampling targets. Availability must be checked at collection time.
 
-| Pilot pair | First platform to try | Second platform to try | What makes the comparison useful |
+| Proposed pilot pair | First accessible platform | Second accessible platform | What makes the comparison useful |
 |---|---|---|---|
-| RN-E · entry-level registered nurse | Greenhouse | Workday | License status, placement versus paid practice, shifts and credential dates |
+| RN-E · entry-level registered nurse | Greenhouse | SmartRecruiters | License status, placement versus paid practice, shifts and credential dates |
 | SW-M · mid-career software developer | Ashby | Lever | Platform and tool experience, work samples, links, team attribution |
-| RS-S · senior retail store manager | SmartRecruiters | iCIMS | Direct reports, industry, employment history, schedule and location |
+| RS-S · senior retail store manager | SmartRecruiters | Greenhouse | Direct reports, industry, employment history, schedule and location |
 
-Use three pairs from six employers, with at least three application systems represented. The table lists the original search targets. [Discovery](phase-zero.md) records the actual access boundaries and alternatives. If an example is unavailable, try a different employer in the same role and stage on the target platform first. Then try a different underrepresented system. Keep the pair on distinct systems and log the original access outcome. If that fails, report an incomplete pair. Do not silently change roles or count an inaccessible employer as covered.
+The [six recommended employers](phase-zero.md#recommended-pilot) span four systems. Four forms showed Submit and two stopped at validation on Next. Workday nursing and iCIMS retail remain open targets. Replacement leads must match the same occupation, stage and form platform. Another platform can advance its own target only.
 
-### Expand only after reviewing the pilot
+## Follow-up collection plan
 
-The [tracker](coverage.csv) has 30 role and stage combinations, with two slots each. Target up to **60 distinct applications** in the first study. Slot A captures breadth. Slot B checks whether the questions change across employers and platforms. A paired difference can reflect either factor. This is a diversity sample, so report observed counts instead of market prevalence.
+The [tracker](coverage.csv) has a row for each occupation, stage and platform. Greenhouse, Ashby, Lever, SmartRecruiters, Workday, iCIMS and native Indeed each have 30 targets. A listing on Indeed that opens Lever counts under Lever. Record unknown or employer-built hosts separately until identified. Append 30 rows per additional system, for example LinkedIn Easy Apply. Keep the original seven-system results separately comparable.
 
-| Wave | Add | Running target | Verification before moving on |
-|---|---:|---:|---|
-| Pilot | 6 | 6 | Three reviewed pairs. Can another reader reconstruct every visible question and explain the limits of each capture? |
-| Breadth | 27 | 33 | Fill the remaining A slots. Verify ten roles × early, mid and senior. Report vacancies separately. |
-| Comparison | 21 | 54 | Fill non-reserved B slots. Compare variants, count genuinely new information needs and freeze the proposed field categories. |
-| Independent check | 6 | 60 | Use the reserved B slots, two per stage, with employers unseen in development. Check whether the frozen categories work before revising them. |
+| Wave | Cumulative aim | What to verify |
+|---|---|---|
+| 1. Pilot | 6 | Independently reconstruct the visible questions and exact stopping point. Compare screenshots, structured views and both together. Review errors before scaling. |
+| 2. Breadth | 33 | Add a first example for the other 27 occupation and stage combinations. Prioritize platforms with the least evidence. Probe Workday, iCIMS and Indeed early. |
+| 3. Pairs | 60 | Add a second employer on a different platform for each of those 27 combinations. Report new questions, constraints and controls. |
+| 4. Remaining platforms | 204 | Pursue the other 144 development targets. Revisit access gaps. Freeze proposed categories and extraction instructions with limitations documented. |
+| 5. Independent test | 210 | Open the six reserved targets only after freezing. Use unseen employers. Report missed questions and genuinely new knowledge requirements before revising anything. |
+
+Counts assume all targeted paths can be reviewed through Submit. Carry a shortfall forward explicitly. A partial pilot still tests the method and leaves its target open. The six reserved combinations in the tracker include two per stage. Keep their employers and forms out of development. If a reserved target proves unavailable, report the shortfall. Avoid selecting holdouts based on extractor performance.
+
+### How to search and report gaps
+
+1. Split discovery by occupation. For each open target, search the title seed and a duty-equivalent variant on the named system and employer careers sites. Check official links in Chrome, including redirects. Prefer different employers and keep a backup where available.
+2. Try up to three distinct plausible employer leads per target per pass. Record the date, search terms, link, employer, requisition, role evidence, destination and result in the attempt log. When none match, record the search and date. A failed search means no match found on this pass. Revisit these gaps in the next wave.
+3. Keep access separate from review. Set access to `unsearched`, `no_match`, `listing_only`, `unreachable`, `account_required`, `next_blocked` or `submit_visible`. Preserve all failed attempts even when a better lead replaces one. Link the dated evidence and record the specific obstacle.
+4. Mark review as `pending`, `captured`, `disputed`, `reviewed_partial` or `reviewed_to_submit`. Require a unique capture ID and independent reconciliation for reviewed records. Only the last status closes the target. Seeing Submit on one path leaves all unexplored branches unknown.
+5. Report review counts by occupation, stage and platform. Break open targets down by access status separately to avoid counting a blocked partial twice. Show distinct employers and templates, outstanding gaps and the next action. Count one target once even if it has multiple leads, paths or revisions.
 
 - **Roles.** Software engineering, ML engineering, platform and reliability, forward-deployed engineering, digital product management, marketing, B2B sales, project management, retail sales and registered nursing. The tracker gives a concrete title to start each search.
 - **Career stage.** Early means supervised or learning responsibility. Mid means independent ownership. Senior means broad accountability, technical leadership or managing others. Record a short duty-based justification. A title alone is insufficient. Flag uncertain matches and keep them outside the count until reviewed.
-- **Platform balance.** For the full sample aim for at least five named systems with three distinct employers each. Cap any one system at 40% and any employer at two forms. Include alternate or employer-built systems when useful. Record the actual form host separately from the listing site. Keep unknown hosts separate.
+- **Employer balance.** Aim for no more than two forms from one employer. Flag unavoidable repeats and report template reuse. A difference between two employers on different platforms could come from either factor.
 - **Variation within the sample.** Seek both short and multi-step flows, repeated employment or education entries, uploads, dynamic questions, optional disclosures and employer-specific screening. Include different industries within the same occupation. Report which patterns were absent, which were visible and which might exist behind an inaccessible step.
 
 ## Collection instructions for each slot
 
 1. **Find a live opening.** Start from the title seed and duties, then use variants. Employer careers pages, job boards and public professional networks can supply leads. Follow the official Apply link to the destination. Verify the role, location and requisition still match. Record the observation date, employer, role, level, supporting duty, location, posting URL, public form URL and observed platform. Remove tracking parameters while retaining necessary public job IDs.
 2. **Check for duplicates.** Count one employer requisition once, even when syndicated, localized or reached from different sites. If a requisition ID is missing, compare employer, canonical URL, role and location manually. Keep repeated templates identifiable across distinct jobs. Report both employer counts and template counts so repeated forms cannot inflate evidence.
-3. **Observe read-only in Chrome.** Use an isolated, signed-out view with no autofill or saved candidate details. Leave personal browser settings untouched. Inspect instructions, expandable help and available choices without selecting answers. Stop before any route that might start or save a draft, or that requires an account, verification, input, upload, consent or submission. Do not enter real or fictional candidate data. Preserve existing tabs and drafts. Close only new research tabs after recording.
+3. **Observe in Chrome.** Use an isolated, signed-out view with no autofill or saved candidate details. Leave personal browser settings untouched. Follow the [screen procedure](#follow-a-multi-step-form). Preserve existing tabs and drafts. Close only new research tabs without unfinished drafts after recording.
 4. **Record what was visible.** Follow the checklist below. Preserve ordering and surrounding text. Record a partial list as partial, especially for searchable menus. Never infer an option list from a familiar platform. Do not infer a branch from another employer’s form.
 5. **Check independently.** A second reader uses the same public form version without the first inventory, records the questions and checks labels, requirements, choices, limits, groups and branches. Reconcile differences using the actual form. When it changes, keep separate dated versions. When it disappears before review, keep the observation unverified. No approved evidence means no verified count.
-6. **Close the slot.** Save the capture ID and status. Keep every failed lead in a separate attempt log, including the original host, reason and replacement. Use the next eligible slot if blocked. Collect worker evidence before archiving completed sessions.
+6. **Update the target.** Save the capture ID and status. Keep every failed lead in a separate attempt log, including the original host, reason and replacement. Use the next eligible slot if blocked. Collect worker evidence before archiving completed sessions.
+
+## Follow a multi-step form
+
+1. **Capture before input.** On arrival at every screen, record the heading, step number, visible progress and any prefilled state. Pair the screenshots and structured snapshot described below before changing anything. If an earlier step carried information forward, label it as prefilled. Exclude personal data from research artifacts.
+2. **Inspect each state.** Read help and safely open menus without making selections. If Submit or an equivalent final action is visible, capture that screen and stop. Never press it. If Next clearly navigates without submitting, accepting terms or creating a draft, try it once with the form blank. Save any validation messages separately from the initial screen.
+3. **Handle required inputs.** For a test-enabled flow, enter only the minimum synthetic values needed to proceed. Use clearly labeled test data and a dummy résumé free of real identifiers. Record newly revealed questions before answering them. Stop at a request for consent, attestation, authentication, verification, real contact details, or an unclear action. Preserve the reason when blocked.
+4. **Advance and repeat.** Press only a clearly identified Next or Continue. Confirm the step actually changed. Repeat from step 1 on the new screen, including final review. A validation loop is a blocker. Record the path taken, unvisited branches and last visible action. Avoid treating test values, uploaded content or error messages as employer questions.
+
+**Recommended handling for test data.** Keep public discovery blank. Uploads can leave the browser before the final click. The [SmartRecruiters candidate privacy notice](https://www.smartrecruiters.com/legal/candidate-privacy-policy/) gives no assurance that unfinished uploads are discarded. Use fictional data in an employer-authorized test flow or [vendor sandbox](https://www.smartrecruiters.com/recruiting-software/smartsandbox/). Keep sandbox observations separate from real employer evidence. For a live vacancy without a test route, collect later steps during an authorized genuine application or keep the path partial. Never infer that a sandbox reproduces a particular employer's screening questions.
 
 ## Compare browser views during the pilot
 
@@ -104,12 +124,15 @@ These are topics to look for. Leave room for new categories and preserve unusual
 ## Living checklist and stopping point
 
 - [x] Preserve the [résumé pilot checkpoint](https://github.com/neonwatty/job-apply-plugin/commit/48a792c7e9ae01673c9333236b234c34f95846de), its references, raw drafts, scores and open questions.
-- [x] Prepare the 30-cell tracker, pilot pairs and six reserved comparison slots.
-- [x] Run approved US public discovery, record access boundaries and keep unreviewed leads out of the tracker.
+- [x] Expand 30 occupation and stage combinations across seven platforms. Preserve six pilot targets and reserve six independent test targets.
+- [x] Run approved US public discovery, record access boundaries and keep unreviewed leads out of completion counts.
+- [x] Test blank Next at both SmartRecruiters employers and document the different validation barriers.
 - [ ] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
 - [ ] Run only the pilot. Return six inventories or an explicit shortfall, a lead and blocker log, a coverage table and the independent review findings.
 - [ ] Review the pilot before proceeding. Decide whether any unseen workflow warrants separately authorized observation. Never substitute a mock form for missing evidence.
-- [ ] Expand in waves, update the tracker at each checkpoint and reserve the six independent checks until the categories are frozen.
+- [ ] Reach all 30 occupation and stage combinations, then seek a second system for each. Report partial paths separately.
+- [ ] Search the remaining development targets, update the tracker and publish any shortfalls. Freeze the proposed categories.
+- [ ] Evaluate the six reserved targets independently and record misses before revising the categories.
 - [ ] Publish the observed requirements and remaining uncertainties. Use them to design the application schema and revisit the candidate profile. Address job search separately.
 
 Workers can research leads and review evidence in parallel. Use one operator at a time in the isolated Chrome window, including the independent reader. Give workers distinct capture IDs and one owner responsibility for the shared tracker. Keep at most five agent-created tabs open in total. Check the evidence, keep lightweight remote checkpoints and archive workers after collecting their reports.

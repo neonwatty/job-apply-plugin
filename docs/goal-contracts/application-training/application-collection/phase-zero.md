@@ -9,7 +9,7 @@
 | Greenhouse | 3 | 3 | 0 | 0 | Confirm role-specific differences |
 | Lever | 2 | 2 | 0 | 0 | Keep one backup |
 | Ashby | 2 | 1 | 0 | 1 | WHOOP link unavailable |
-| SmartRecruiters | 2 | 0 | 2 | 0 | Later steps unknown |
+| SmartRecruiters | 2 | 0 | 2 | 0 | Next triggered validation on both |
 | Workday | 2 | 0 | 0 | 2 | One account required, one access policy unknown |
 | iCIMS | 3 | 0 | 0 | 3 | Addresses did not resolve in Chrome |
 | BAYADA careers site | 2 | 1 | 0 | 1 | One replacement, platform unconfirmed |
@@ -17,6 +17,12 @@
 | **Total** | **16** | **7** | **2** | **7** | **9 with public questions** |
 
 Count each employer requisition once, including failed attempts. Group by observed application host or attempted destination for failed checks. A job ID resembling another vendor's ID does not establish the underlying platform. A third-party sign-in or apply button on another platform does not count as an Indeed application. Seeing Submit establishes the extent of the blank view only. Conditional questions, later checks and the ability to submit remain untested.
+
+## Blank Next checks
+
+On 29 December 2026 an operator pressed **Next** once on each blank SmartRecruiters form in signed-out Chrome. Both stayed on the first step. [Salomon](https://jobs.smartrecruiters.com/oneclick-ui/company/Salomon/publication/c62ebacb-f065-4798-a5ba-24379eb95286) and [Munson](https://jobs.smartrecruiters.com/oneclick-ui/company/MunsonHealthcare1/publication/9555caf5-11a2-4142-80df-4f72b960664b) both requested first and last name, email and confirmation, and a résumé. Munson also requested residence, a valid phone number and at least one education entry. Later steps and Submit remain unseen. No data was entered or uploaded. These are access observations pending independent inventory review.
+
+Nine accessible leads give six distinct targets in the [expanded matrix](coverage.csv). Too Lost and Curaleaf repeat the same occupation, stage and platform as other leads. BAYADA's underlying system is unknown. The two Workday leads and three iCIMS failures account for two further targets attempted without seeing a form. The unavailable WHOOP and BAYADA links add no new named target.
 
 ## Recommended pilot
 
@@ -43,4 +49,4 @@ Six different employers across four confirmed systems. Each row pairs different 
 
 ## Next decision
 
-Review the proposed pairs and approve the [read-only collection method](README.md#compare-browser-views-during-the-pilot) before capturing. Keep Workday, iCIMS and native Indeed open for later sampling. Add each new system as a separate row. Recheck active links before each capture and retain any replacement as a distinct attempt. Only independently reconciled inventories advance the tracker.
+Review the proposed pairs and the [screen capture procedure](README.md#follow-a-multi-step-form) before capturing. Keep Workday, iCIMS and native Indeed open for later sampling. Add 30 targets per new system. Recheck active links before each capture and retain any replacement as a distinct attempt. Only independently reconciled inventories through Submit close targets.
