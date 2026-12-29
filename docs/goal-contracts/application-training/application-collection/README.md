@@ -1,6 +1,6 @@
 # Which questions do real job applications ask?
 
-**Pilot reviewed · 5 of 210 targets complete, 1 partial.** [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**15 of 210 targets reviewed through Submit across 12 of 30 role and stage combinations.** [Breadth wave](breadth-01.md) · [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
 Seek **one real application per occupation, career stage and platform**. Ten occupations × three stages × seven named systems gives 210 targets. Start with six forms to check collection mechanics. Use the broader sample to decide which candidate information is worth extracting or asking for. This study measures variation across selected examples and cannot establish market prevalence.
 
@@ -130,8 +130,9 @@ These are topics to look for. Leave room for new categories and preserve unusual
 - [x] Record permission for live dummy résumé uploads during collection, including delegated work and possible retention.
 - [x] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
 - [x] Run the [pilot](pilot-01.md). Record six independently reviewed inventories, including one partial path, plus blockers, coverage and review findings.
-- [ ] Review the pilot before proceeding. Decide whether any unseen workflow warrants separately authorized observation. Never substitute a mock form for missing evidence.
-- [ ] Reach all 30 occupation and stage combinations, then seek a second system for each. Report partial paths separately.
+- [x] Review the pilot and start the [breadth wave](breadth-01.md). Keep the partial Munson evidence and replace its slot with a comparable SmartRecruiters employer.
+- [ ] Reach all 30 occupation and stage combinations. Report partial paths separately.
+- [ ] Seek a second system for each of the 27 new combinations.
 - [ ] Search the remaining development targets, update the tracker and publish any shortfalls. Freeze the proposed categories.
 - [ ] Evaluate the six reserved targets independently and record misses before revising the categories.
 - [ ] Publish the observed requirements and remaining uncertainties. Use them to design the application schema and revisit the candidate profile. Address job search separately.

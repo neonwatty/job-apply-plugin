@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**Pilot results for review** · [Six forms and seven screens](application-collection/pilot-01.md) · [Full collection plan](application-collection/README.md) · [210-target tracker](application-collection/coverage.csv). Five reviewed paths reached Submit. One stopped at an SMS consent condition. The wider study seeks one reviewed example per occupation, stage and platform.
+**15 of 210 targets reviewed through Submit across 12 of 30 role and stage combinations.** [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 
