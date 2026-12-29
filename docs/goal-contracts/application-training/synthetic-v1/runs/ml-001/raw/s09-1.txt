@@ -1,0 +1,19 @@
+**Selene Vosperin**
+
+- **Contact:** Chicago, IL · selene.vosperin@example.com · 312-555-0140. [resume, lines 1–2]
+- **Links:** LinkedIn: https://example.com/in/selene-vosperin · Talks and code/portfolio: https://example.com/selene-vosperin. The candidate explicitly permits using the talks page as a portfolio but asks that the slide deck marked **internal not be shared**. [links, lines 1–3]
+
+**Work and results**
+
+- **Machine Learning Engineer, Rookwhistle Repairs — July 2022–present**, as listed in the supplied resume. Built a linear classifier to assign repair tickets to trade specialists using technician notes and customer descriptions, excluding notes written after dispatch. On the following month’s tickets, macro F1 was **0.81 versus 0.67** for keyword rules. [resume, lines 3–4]
+- Deployed the classifier with **FastAPI in January 2024** and owns monthly retraining, confidence thresholds, and manual-dispatch fallback for unfamiliar products. [resume, line 5]
+- In a six-week trial described as “that spring,” dispatchers reassigned **8% of model-routed tickets versus 13% of rules-routed tickets**, a 5-percentage-point difference. The context suggests spring 2024; trial size and allocation method are not supplied, so statistical significance and causality are uncertain. [resume, lines 5–6]
+- **Operations Analyst, Rookwhistle Repairs — October 2020–June 2022.** Built SQL reports on repeat visits and worked with the dispatch desk to correct inconsistent trade codes. [resume, lines 7–8]
+
+**Education**
+
+- **Copper Hollow University:** MS in applied statistics, September 2021–June 2024, completed part time while employed; degree awarded June 2024. BA in economics, 2020. [resume, lines 9–11]
+
+**Current search preferences**
+
+- Wants ownership of models after deployment and direct collaboration with the people using their predictions. Open to **hybrid work in Chicago with predictable office days**. This does not establish preferences about fully remote work, relocation, or other arrangements. [goals, line 1]

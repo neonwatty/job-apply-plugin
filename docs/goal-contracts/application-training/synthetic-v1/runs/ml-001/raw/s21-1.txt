@@ -1,0 +1,11 @@
+**Ivo Merritane**
+
+- **Contact:** Tucson, AZ · ivo.merritane@example.com · 520-555-0118. [resume, lines 1–2]
+- **Projects:** Class projects on GitHub: https://example.com/ivo-merritane/projects. [resume, line 8]
+- **Education:** BS in computer science at Painted Mesa Institute, expected May 2027; graduation is not yet confirmed. [resume, line 3]
+- **Experience:** Image analysis intern at Kilnwing Tile, summer 2026. Labeled 820 photos of glazed tiles and fine-tuned a PyTorch classifier for surface cracks using a supervisor’s notebook. [resume, lines 4–5]
+- **Results:** On the supervisor’s test set, classifier recall increased from 71% for a color-filter baseline to 84% for Ivo’s model—a 13-percentage-point improvement. The source does not establish performance beyond that test set. [resume, line 5]
+- **Communication:** Presented a laptop demo to the inspection crew. [resume, line 6]
+- **Listed skills:** Python, PyTorch, and OpenCV. [resume, line 7]
+- **Current interests and availability:** Wants to put vision models on actual devices. Available for 15 hours per week during school or full time starting June 2027. [goals, line 1]
+- **Sharing limits:** No explicit sharing restrictions are supplied; this does not establish permission for unrestricted publication. [resume, lines 1–8; goals, line 1]

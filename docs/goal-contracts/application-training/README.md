@@ -16,6 +16,10 @@ The [candidate profile guide](candidate-profile-guide.md) pairs public work exam
 
 The [synthetic candidate collection](synthetic-v1/README.md) covers all 30 role and stage combinations. Each person has a separate input file. Keep reviewer notes hidden during evaluation. Three cases have a résumé alone and four include dated corrections.
 
+The [approved P0 key](synthetic-v1/ml-extraction-key.md) fixes 36 evidence checks and one correction exercise for the three machine learning candidates. Keep the key out of extraction sessions.
+
+In the [P1 extraction baseline](synthetic-v1/runs/ml-001/README.md), the agent covered 35 of 36 selected facts. It handled the relocation correction but turned a condition on moving into an unsupported job preference. The report links each decision to the original response.
+
 ## Evidence from earlier applications
 
 Five applications yielded 91 required and 28 optional field identifiers. The identifiers alone do not preserve the exact questions or choices. The 47 outstanding actions included uploads and manual decisions, so their total cannot measure matching accuracy. The [knowledge inventory](candidate-knowledge-inventory.md#what-the-first-five-applications-tell-us) groups the actions by reason. Individual forms, responses and live evaluation records remain private.
@@ -26,4 +30,4 @@ Five applications yielded 91 required and 28 optional field identifiers. The ide
 
 Keep the visible label, instructions, options, control type, required status and relevant form context for each observed field. Store the expected decision and supporting source separately so the matcher cannot see the answer. Mark missing evidence explicitly. Separate real observations from wording variations.
 
-Use a versioned input set for each comparison. Record changes as new revisions so corrections do not rewrite past results. Keep candidate values out of shared examples. No offline scoring run has been performed yet.
+Use a versioned input set for each comparison. Record changes as new revisions so corrections do not rewrite past results. Keep real candidate values out of shared examples. Application field matching remains unscored.

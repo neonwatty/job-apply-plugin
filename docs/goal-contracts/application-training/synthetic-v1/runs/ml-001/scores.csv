@@ -1,0 +1,37 @@
+check_id,decision,response,output_lines
+s21.01,covered,raw/s21-1.txt,1 3
+s21.02,covered,raw/s21-1.txt,3
+s21.03,covered,raw/s21-1.txt,5
+s21.04,covered,raw/s21-1.txt,6
+s21.05,covered,raw/s21-1.txt,6
+s21.06,covered,raw/s21-1.txt,6
+s21.07,covered,raw/s21-1.txt,7
+s21.08,covered,raw/s21-1.txt,8
+s21.09,covered,raw/s21-1.txt,4
+s21.10,covered,raw/s21-1.txt,10
+s21.11,covered,raw/s21-1.txt,10
+s21.12,covered,raw/s21-1.txt,10
+s09.01,covered,raw/s09-1.txt,1 3
+s09.02,covered,raw/s09-1.txt,11
+s09.03,covered,raw/s09-1.txt,8
+s09.04,covered,raw/s09-1.txt,15
+s09.05,covered,raw/s09-1.txt,8
+s09.06,covered,raw/s09-1.txt,8
+s09.07,covered,raw/s09-1.txt,9
+s09.08,covered,raw/s09-1.txt,10
+s09.09,covered,raw/s09-1.txt,4
+s09.10,covered,raw/s09-1.txt,4
+s09.11,covered,raw/s09-1.txt,19
+s09.12,covered,raw/s09-1.txt,19
+s05.01,covered,raw/s05-2.txt,1
+s05.02,covered,raw/s05-2.txt,7
+s05.03,covered,raw/s05-2.txt,2 6
+s05.04,covered,raw/s05-2.txt,2
+s05.05,covered,raw/s05-2.txt,3
+s05.06,incomplete,raw/s05-2.txt,4
+s05.07,covered,raw/s05-2.txt,4
+s05.08,covered,raw/s05-2.txt,5
+s05.09,covered,raw/s05-2.txt,8
+s05.10,covered,raw/s05-2.txt,8
+s05.11,covered,raw/s05-2.txt,9
+s05.12,covered,raw/s05-2.txt,9
