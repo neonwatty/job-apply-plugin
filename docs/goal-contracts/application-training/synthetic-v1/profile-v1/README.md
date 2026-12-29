@@ -1,5 +1,7 @@
 # Candidate profile v1 · résumé-only pilot
 
+**Parked after the first run.** [Saved checkpoint](https://github.com/neonwatty/job-apply-plugin/commit/48a792c7e9ae01673c9333236b234c34f95846de) · [Application collection plan](../../application-collection/README.md). Resume here when evidence from actual forms can tell us whether the classification of clinical hours, indexing Android as a skill or preserving the industry heading changes a decision. Keep the original inputs, references, outputs and judgments unchanged.
+
 [Field instructions](extraction.md) · [JSON Schema](profile.schema.json) · [Grading rules](protocol.md) · [Frozen references](reference/) · [Knowledge inventory](../../candidate-knowledge-inventory.md)
 
 Can an agent turn the available evidence into a candidate profile that another agent could check and reuse? We start with three fictional résumés. No application, live Store or real candidate enters the pilot.

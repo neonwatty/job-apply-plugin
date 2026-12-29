@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+**Next for review** · [Real application collection plan](application-collection/README.md) · [Coverage tracker](application-collection/coverage.csv). Start with six public application forms across three occupations. Review the evidence before expanding or defining the application schema. Collection has not started.
+
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 
 Start with the [shared agent task catalog](agent-tasks.md). The first two tasks cover identifying missing information for a decision and assessing interest in a job. These tasks guide what an agent needs to discover, verify and use across different job seekers.
@@ -22,7 +24,7 @@ In the [P1 extraction baseline](synthetic-v1/runs/ml-001/README.md), the agent c
 
 In the [P2 instruction comparison](synthetic-v1/runs/scope-001/README.md), one extra sentence preserved both details in all three repeats with the senior candidate. Both versions covered all 36 checks on three new profiles. The revised request also produced an unsupported pronoun on an earlier profile. Keep checking claims outside the answer key.
 
-The [candidate profile v1 pilot](synthetic-v1/profile-v1/README.md) replaces free-form summaries with an explicit extraction target. On three fictional résumés, agents covered 92 of 95 reference facts. The [first structured run](synthetic-v1/profile-v1/runs/resume-001/README.md) identifies three review flags and explains why these counts cannot be compared directly with P1 or P2.
+The [candidate profile v1 pilot](synthetic-v1/profile-v1/README.md) is parked with its references, prompts, raw drafts and scoring intact. Agents covered 92 of 95 reference facts. Revisit the [three review flags](synthetic-v1/profile-v1/runs/resume-001/README.md) once we know which questions real applications ask.
 
 ## Evidence from earlier applications
 
