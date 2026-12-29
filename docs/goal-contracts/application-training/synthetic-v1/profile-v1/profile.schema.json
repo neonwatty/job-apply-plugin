@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Candidate evidence draft v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "candidate", "facts"],
+  "properties": {
+    "version": { "const": 1 },
+    "candidate": { "$ref": "#/$defs/text" },
+    "facts": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/fact" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "value", "evidence"],
+      "properties": {
+        "field": {
+          "anyOf": [
+            {
+              "enum": [
+                "name", "preferred_name", "pronouns", "email", "phone", "location", "link",
+                "skill", "language",
+                "experience.kind", "experience.title", "experience.organization",
+                "experience.location", "experience.period", "experience.activity", "experience.result",
+                "education.institution", "education.study", "education.period",
+                "credential.name", "credential.issuer", "credential.jurisdiction",
+                "credential.status", "credential.issued", "credential.expires",
+                "goal", "priority", "working_conditions", "compensation", "timing",
+                "work_authorization", "sponsorship", "saved_answer", "sharing_limit"
+              ]
+            },
+            { "pattern": "^x\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" }
+          ]
+        },
+        "value": { "$ref": "#/$defs/text" },
+        "group": { "$ref": "#/$defs/text" },
+        "evidence": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:[1-9][0-9]*(-[1-9][0-9]*)?$" }
+        },
+        "state": { "enum": ["supported", "ambiguous", "conflicting"], "default": "supported" },
+        "scope": { "$ref": "#/$defs/text" },
+        "definition": { "$ref": "#/$defs/text" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "field": { "pattern": "^(experience|education|credential)\\." } } },
+          "then": { "required": ["group"] }
+        },
+        {
+          "if": { "properties": { "field": { "const": "experience.kind" } } },
+          "then": { "properties": { "value": { "enum": ["employment", "placement", "simulation", "project", "volunteering", "other"] } } }
+        },
+        {
+          "if": { "properties": { "field": { "pattern": "^x\\." } } },
+          "then": { "required": ["definition"] },
+          "else": { "not": { "required": ["definition"] } }
+        }
+      ]
+    }
+  }
+}

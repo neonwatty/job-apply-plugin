@@ -1,0 +1,21 @@
+{
+  "id": "s01",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Meena Solvayen",
+        "Sacramento, CA | meena.solvayen@example.com",
+        "California registered nurse license, active, issued October 2026, expires August 2028",
+        "BS in Nursing, Goldleaf Valley College, May 2026",
+        "Spring 2026 · Adult medical-surgical placement at Rillstone Community Hospital",
+        "Completed 120 student clinical hours with an RN preceptor. Recorded intake and output and gave shift reports under supervision.",
+        "Critical care simulation lab · April 2026",
+        "Practiced ICU handoffs with a faculty observer. Covered all six items on the handoff checklist in my final two simulations."
+      ]
+    }
+  ]
+}

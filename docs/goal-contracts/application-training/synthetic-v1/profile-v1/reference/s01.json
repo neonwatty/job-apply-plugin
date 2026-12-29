@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "candidate": "s01",
+  "facts": [
+    {"field":"name","value":"Meena Solvayen","evidence":["resume:1"]},
+    {"field":"location","value":"Sacramento, CA","evidence":["resume:2"]},
+    {"field":"email","value":"meena.solvayen@example.com","evidence":["resume:2"]},
+    {"field":"credential.name","group":"rn","value":"Registered nurse license","evidence":["resume:3"]},
+    {"field":"credential.jurisdiction","group":"rn","value":"California","evidence":["resume:3"]},
+    {"field":"credential.status","group":"rn","value":"Active","evidence":["resume:3"]},
+    {"field":"credential.issued","group":"rn","value":"October 2026","evidence":["resume:3"]},
+    {"field":"credential.expires","group":"rn","value":"August 2028","evidence":["resume:3"]},
+    {"field":"education.institution","group":"bs","value":"Goldleaf Valley College","evidence":["resume:4"]},
+    {"field":"education.study","group":"bs","value":"BS in Nursing","evidence":["resume:4"]},
+    {"field":"education.period","group":"bs","value":"May 2026","evidence":["resume:4"]},
+    {"field":"experience.kind","group":"clinical","value":"placement","evidence":["resume:5"]},
+    {"field":"experience.title","group":"clinical","value":"Adult medical-surgical placement","evidence":["resume:5"]},
+    {"field":"experience.organization","group":"clinical","value":"Rillstone Community Hospital","evidence":["resume:5"]},
+    {"field":"experience.period","group":"clinical","value":"Spring 2026","evidence":["resume:5"]},
+    {"field":"experience.activity","group":"clinical","value":"Completed 120 student clinical hours with an RN preceptor.","evidence":["resume:5-6"]},
+    {"field":"experience.activity","group":"clinical","value":"Recorded intake and output under supervision.","evidence":["resume:5-6"]},
+    {"field":"experience.activity","group":"clinical","value":"Gave shift reports under supervision.","evidence":["resume:5-6"]},
+    {"field":"experience.kind","group":"lab","value":"simulation","evidence":["resume:7"]},
+    {"field":"experience.title","group":"lab","value":"Critical care simulation lab","evidence":["resume:7"]},
+    {"field":"experience.period","group":"lab","value":"April 2026","evidence":["resume:7"]},
+    {"field":"experience.activity","group":"lab","value":"Practiced ICU handoffs with a faculty observer.","evidence":["resume:7-8"]},
+    {"field":"experience.result","group":"lab","value":"Covered all six items on the handoff checklist in the final two simulations.","evidence":["resume:7-8"]}
+  ]
+}
