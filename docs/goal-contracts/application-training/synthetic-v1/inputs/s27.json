@@ -1,0 +1,38 @@
+{
+  "id": "s27",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Ravi Keldane",
+        "Durham, NC • ravi.keldane@example.com • 919.555.0105",
+        "Spindle Orchard Marketplace",
+        "Product Manager, shop tools | 07/2023–present",
+        "Own the quarterly roadmap for sellers of used kitchen equipment. Pair with a designer and five engineers and coordinate releases with payments and support.",
+        "Interviewed shop owners who lost local orders when buyers couldn't arrange pickup. Prioritized pickup windows ahead of saved searches and ran the rollout across three states.",
+        "Product Operations Analyst | 03/2021–06/2023",
+        "Built weekly Looker reports and used SQL to track failed refunds by payment type. Wrote scripts for support agents to explain refund timing.",
+        "BS in Economics, Briarlock College, 2020",
+        "https://example.com/in/ravi-keldane"
+      ]
+    },
+    {
+      "id": "pickup_study",
+      "kind": "portfolio",
+      "date": "2026-08-17",
+      "lines": [
+        "I measured the first eight weeks after launch. Of 420 eligible shops, 176 posted pickup slots. Cancellations on local orders fell from 14% in the prior eight weeks to 9%. We changed the reminder emails that month too."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'd happily own another marketplace product, especially pricing or fulfillment. I want a say in what gets built. I can get to Raleigh twice a week if the team meets in person."
+      ]
+    }
+  ]
+}

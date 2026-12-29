@@ -1,0 +1,22 @@
+{
+  "id": "s26",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Tomas Keldrow",
+        "Columbus, OH | tomas.keldrow@example.com",
+        "Platform Engineer, Medalark Ticketing (2023–present)",
+        "Maintain Kubernetes clusters for ticket sales and seat reservations. Carry the primary pager one week in five, including nights.",
+        "Traced failed seat holds during a concert sale to exhausted database connections. Restored reservations by limiting worker concurrency, then added a load test to the deployment pipeline.",
+        "Replaced per-pod alerts with a single page for sustained checkout failures and linked it to a recovery checklist. The rotation averaged 12 pages a week in April 2026 and five in May.",
+        "Systems Technician, Saltspool Printworks (2020–2022)",
+        "Automated Linux host setup with Ansible. Tested quarterly backup restores.",
+        "Tools — Helm, Prometheus, PostgreSQL, Go, Terraform"
+      ]
+    }
+  ]
+}

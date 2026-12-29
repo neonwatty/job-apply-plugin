@@ -1,0 +1,40 @@
+{
+  "id": "s09",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Selene Vosperin",
+        "Chicago, IL     selene.vosperin@example.com     312-555-0140",
+        "Machine Learning Engineer | Rookwhistle Repairs | Jul 2022–present",
+        "Built the model that assigns repair tickets to trade specialists. Trained a linear classifier on technician notes and customer descriptions, filtering out notes written after dispatch. Macro F1 on the following month’s tickets was 0.81 versus 0.67 for the keyword rules.",
+        "Deployed the classifier with FastAPI in January 2024. Own the monthly retraining job, confidence thresholds and fallback to manual dispatch for unfamiliar products.",
+        "In a six-week trial that spring, dispatchers reassigned 8% of model-routed tickets and 13% of tickets routed by rules.",
+        "Operations Analyst | Rookwhistle Repairs | Oct 2020–Jun 2022",
+        "Built SQL reports on repeat visits and repaired inconsistent trade codes with the dispatch desk.",
+        "Education • Copper Hollow University",
+        "MS in applied statistics, part time while employed, September 2021–June 2024. Degree awarded June 2024.",
+        "BA in economics, 2020"
+      ]
+    },
+    {
+      "id": "links",
+      "kind": "profile",
+      "lines": [
+        "LinkedIn — https://example.com/in/selene-vosperin",
+        "Talks and code — https://example.com/selene-vosperin",
+        "Use the talks page for a portfolio. Please don't share the slide deck marked internal."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want to own a model after it ships and work directly with the people who use its predictions. I’m open to hybrid work in Chicago if the office days are predictable."
+      ]
+    }
+  ]
+}

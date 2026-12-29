@@ -1,0 +1,37 @@
+{
+  "id": "s03",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Imani Fenlow",
+        "Denver, CO • imani.fenlow@example.com",
+        "Account Executive | Parchment Kite Software | May 2023–present",
+        "Sell maintenance scheduling software to property managers with 500 to 5,000 units. Run discovery, demos, pilot reviews and commercial negotiations. Forecast renewals separately in Salesforce.",
+        "Closed a two-year, $96,000 contract in August 2026. Organized a pilot at three buildings, brought in a solutions engineer for IT review and negotiated phased rollout dates with the operations director and procurement.",
+        "Booked $412,000 in new annual recurring revenue in 2025 against a personal quota of $400,000.",
+        "Business Development Representative | Alderwick Tenant Tools | 2020–2022",
+        "Prospected management companies across the Mountain West by phone and email."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "date": "2026-10-12",
+      "lines": [
+        "I'd like another closing role selling software to businesses. I'm open to two overnight trips a month. My minimum base salary is $85,000 before commissions."
+      ]
+    },
+    {
+      "id": "travel_update",
+      "kind": "correction",
+      "date": "2026-12-18",
+      "lines": [
+        "My travel plans changed. Please rule out jobs that require any overnight trips, even for the annual kickoff. I can still drive to customers and get home the same day."
+      ]
+    }
+  ]
+}

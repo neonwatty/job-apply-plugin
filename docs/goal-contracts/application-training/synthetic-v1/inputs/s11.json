@@ -1,0 +1,30 @@
+{
+  "id": "s11",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Lena Ordelby",
+        "Minneapolis, MN | lena.ordelby@example.com | 612 555 0127",
+        "Showday Finch • Venue operations supervisor • February 2018 to April 2025",
+        "Scheduled 16 ushers across two theaters. Took over the box office on sold-out nights and trained staff to handle ticket exchanges.",
+        "Product design practicum • North Loom Extension School • Spring 2026",
+        "Worked with a volunteer choir whose members arranged rehearsal rides by email. Interviewed six singers and drafted requirements for a ride board.",
+        "My instructor helped me narrow the first prototype to requesting a seat. Four of five testers finished the task in Figma without a prompt.",
+        "Tools include Figma, Google Sheets and Trello.",
+        "Ride board prototype · https://example.com/lenas-work/rides"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'm looking for an associate product manager job. I miss talking to people who actually use what we make. I'd take a smaller paycheck to have a product lead I can shadow.",
+        "I'd like to stay in the Twin Cities. I'm done with regular evening shifts."
+      ]
+    }
+  ]
+}

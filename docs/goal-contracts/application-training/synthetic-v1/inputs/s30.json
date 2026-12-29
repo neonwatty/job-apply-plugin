@@ -1,0 +1,27 @@
+{
+  "id": "s30",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Drew Parnick",
+        "St. Louis, MO | drew.parnick@example.com | 314-555-0125",
+        "Sales development rep – Pantrywheel Supply – August 2026 to present",
+        "Call independent bakeries about wholesale flour deliveries. My lead reviews two calls a week. I log order volume and renewal dates in Pipedrive and book visits for territory reps.",
+        "November 2026 • 15 visits booked against my target of 12. Ten took place.",
+        "Opening baker – Sparrowseed Loaf Shop – 2022–2026",
+        "Counted stock and checked deliveries."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'd like an inside sales job where I can learn to quote orders. I need a steady hourly wage or salary. I can't do commission only."
+      ]
+    }
+  ]
+}

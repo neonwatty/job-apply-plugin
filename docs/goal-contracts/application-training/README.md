@@ -1,0 +1,29 @@
+# Job Apply evaluation
+
+[Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
+
+Start with the [shared agent task catalog](agent-tasks.md). The first two tasks cover identifying missing information for a decision and assessing interest in a job. These tasks guide what an agent needs to discover, verify and use across different job seekers.
+
+The [candidate knowledge inventory](candidate-knowledge-inventory.md) connects those tasks to what the agent can learn at onboarding and during later decisions. It also groups the 47 original outstanding actions by the issue to investigate first.
+
+The [knowledge gap assessment](knowledge-gap-assessment.md) describes the first capability to test. It covers when to ask, when to check another source and how to verify the effect of a correction.
+
+The [role review](2026-12-29-role-review.md) compares 15 roles outside engineering against live employer examples and the [U.S. posting check](2026-12-29-us-postings.md). The [candidate sourcing plan](candidate-sourcing.md) starts with six volunteers and proposes 30 profiles across ten roles for the first comparison. The [Djinni experience counts](djinni-experience.csv) identify possible sources.
+
+The [30-profile source check](2026-12-29-profile-sources.md) found plausible real work histories for 21 slots. Nine still need volunteer examples. No real candidate records or independently confirmed interest judgments have been added.
+
+The [candidate profile guide](candidate-profile-guide.md) pairs public work examples across ten roles and three career stages with questions from ten employer forms. It describes what an agent should look for and when to ask the candidate.
+
+The [synthetic candidate collection](synthetic-v1/README.md) covers all 30 role and stage combinations. Each person has a separate input file. Keep reviewer notes hidden during evaluation. Three cases have a résumé alone and four include dated corrections.
+
+## Evidence from earlier applications
+
+Five applications yielded 91 required and 28 optional field identifiers. The identifiers alone do not preserve the exact questions or choices. The 47 outstanding actions included uploads and manual decisions, so their total cannot measure matching accuracy. The [knowledge inventory](candidate-knowledge-inventory.md#what-the-first-five-applications-tell-us) groups the actions by reason. Individual forms, responses and live evaluation records remain private.
+
+## Supporting work
+
+[Candidate knowledge extraction](knowledge-extraction.md) covers what the system learns from each source and how it handles subsequent user edits.
+
+Keep the visible label, instructions, options, control type, required status and relevant form context for each observed field. Store the expected decision and supporting source separately so the matcher cannot see the answer. Mark missing evidence explicitly. Separate real observations from wording variations.
+
+Use a versioned input set for each comparison. Record changes as new revisions so corrections do not rewrite past results. Keep candidate values out of shared examples. No offline scoring run has been performed yet.

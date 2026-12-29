@@ -1,0 +1,32 @@
+{
+  "id": "s04",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Mara Vennick",
+        "mara.vennick@example.com / Portland, OR / (503) 555-0110",
+        "Principal Product Manager · Parcelweft Systems · January 2022 – present",
+        "Set product direction for dispatch, driver and billing teams serving regional couriers. Negotiated a common definition of a completed stop after dispatchers disputed fees for failed deliveries.",
+        "Held back automatic billing until drivers could attach proof of delivery offline. Set the criteria for expanding the pilot and reviewed disputed charges with finance each Friday.",
+        "Across the first 12 fleets, disputed invoices dropped from 61 in Q1 2026 to 24 in Q3. The three teams rolled the feature out to 53 fleets by November.",
+        "Coach two product managers on interviewing dispatchers and turning field notes into roadmap proposals. Run a monthly review of experiments across the company.",
+        "Product Manager · Dockpenny Dispatch · 2016–2020",
+        "Introduced route replay for fleet supervisors. Used PostGIS and Tableau to identify routes with long waits at loading bays.",
+        "BA, Geography · East Tern University · 2013",
+        "LinkedIn • https://example.com/in/mara-vennick"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'd like a principal IC role with time in the field. Coaching is a highlight for me, but I want to leave performance reviews to someone else.",
+        "I'm available from March 1, 2027. Quarterly trips to customer sites would be ideal."
+      ]
+    }
+  ]
+}

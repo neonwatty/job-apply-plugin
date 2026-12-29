@@ -1,0 +1,30 @@
+{
+  "id": "s28",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Asha Tevran",
+        "Raleigh, NC • asha.tevran@example.com",
+        "Inkbarrow Press Systems — Principal Software Engineer, 2022 to present",
+        "Responsible for compatibility across the order, print and dispatch APIs. A new edition of a textbook used to invalidate every pending order for the old edition.",
+        "Proposed retaining the edition on each order after comparing a database rewrite with a versioned API. Wrote the Java compatibility layer and a shared contract test suite. Coached engineers on four teams through the migration.",
+        "All four teams retired the old endpoint in Q2 2026. Support recorded two edition errors that quarter, down from 39 in Q2 2025.",
+        "Fallowgear Books — Software Engineer, 2014 to 2020",
+        "Built PostgreSQL reports and maintained a Python service that matched royalty statements to print runs.",
+        "BS, Information Systems • Wren Basin University • 2014"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want to stay an individual contributor. The best part of my week is getting two teams to agree on an interface and then writing the first implementation.",
+        "I can travel for quarterly planning. A weekly flight would rule a job out."
+      ]
+    }
+  ]
+}

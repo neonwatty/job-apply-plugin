@@ -1,0 +1,37 @@
+{
+  "id": "s05",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Dev Anselwick",
+        "Denver, CO / dev.anselwick@example.com",
+        "Fieldglass Finch Rentals, 2019–present",
+        "Staff ML Engineer since 2023. Led a rebuild of fleet demand forecasting after winter storms left several depots short of heaters. Chose separate regional models with a shared fallback for new depots.",
+        "Wrote the backtest that restricts each training run to weather forecasts available at booking time. Set release criteria with planners and taught three regional engineering teams to investigate forecast drift.",
+        "Across 40 depots, our team reduced mean absolute error from 14 to 9 units per depot per week against the seasonal baseline in the 2025 winter backtest.",
+        "ML Engineer, 2019–2023. Shipped nightly forecasts in Python and LightGBM and maintained the Spark job that built rental histories.",
+        "Juniper Quay University, PhD in operations research, 2018"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "date": "2026-09-08",
+      "lines": [
+        "I’d consider moving to Seattle for a forecasting role. I’m looking for hands-on technical leadership and at least $185,000 base."
+      ]
+    },
+    {
+      "id": "correction",
+      "kind": "correction",
+      "date": "2026-12-17",
+      "lines": [
+        "Please take relocation off my list. I’m staying in Denver. Seattle employers are still fine if I can work from Colorado and fly in once a quarter."
+      ]
+    }
+  ]
+}

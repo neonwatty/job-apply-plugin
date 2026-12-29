@@ -1,0 +1,38 @@
+{
+  "id": "s02",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Evan Rillford",
+        "evan.rillford@example.com · Minneapolis, MN · 612-555-0165",
+        "Dovetail Orchard Supply / Android developer / February 2023–present",
+        "Rode along with field buyers to see why produce inspections went missing on rural routes. Designed and shipped an offline queue for photos and notes in Kotlin using Room and WorkManager.",
+        "Wrote tests for interrupted transfers, rolled out to 65 devices and handled support tickets after launch. Fixed duplicate records after a buyer switched accounts mid-sync.",
+        "Our mobile team saw incomplete inspections drop from 11% in March to 3% in June 2025.",
+        "Dovetail Orchard Supply / QA technician / 2021–January 2023",
+        "Reproduced crashes on older phones and maintained the weekly release checklist.",
+        "AAS in software development, North Trestle College, 2021",
+        "LinkedIn · https://example.com/in/evan-rillford"
+      ]
+    },
+    {
+      "id": "work_sample",
+      "kind": "portfolio",
+      "lines": [
+        "https://example.com/evan-rillford/trail-card",
+        "Weekend project, 2026. I used Jetpack Compose to build a trail log from my own hiking notes. You can share the demo. The inspection app belongs to my employer."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want another native Android job. I’d take a smaller raise to keep doing field visits. I need at least $108,000 in base pay."
+      ]
+    }
+  ]
+}

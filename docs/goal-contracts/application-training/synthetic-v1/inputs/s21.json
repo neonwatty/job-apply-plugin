@@ -1,0 +1,28 @@
+{
+  "id": "s21",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Ivo Merritane",
+        "Tucson, AZ | ivo.merritane@example.com | 520-555-0118",
+        "Painted Mesa Institute, BS in computer science expected May 2027",
+        "Summer 2026 · Image analysis intern at Kilnwing Tile",
+        "Labeled 820 photos of glazed tiles. Fine-tuned a PyTorch classifier for surface cracks using my supervisor’s notebook. On her test set, recall rose from 71% with the color filter to 84% with my model.",
+        "Presented a laptop demo to the inspection crew.",
+        "Python / PyTorch / OpenCV",
+        "Class projects on GitHub • https://example.com/ivo-merritane/projects"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I’d like to put vision models on actual devices. I can work 15 hours a week during school or full time starting in June 2027."
+      ]
+    }
+  ]
+}

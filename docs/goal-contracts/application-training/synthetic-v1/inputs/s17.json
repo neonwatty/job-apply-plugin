@@ -1,0 +1,40 @@
+{
+  "id": "s17",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Joelle Marwick",
+        "Denver, CO | joelle.marwick@example.com",
+        "Field Engineering Lead, Foothread Systems  /  2022 – present",
+        "Lead architect for production scheduling deployments at manufacturers. Took the first plant live with a local controls engineer. We kept the existing planner running in parallel for a full month before switching the line.",
+        "Turned our installer into versioned Terraform modules with checks for plant-specific settings. Wrote a sign-off exercise for customer engineers. Teams at seven additional plants used it to complete their own upgrades in 2025.",
+        "Chair the weekly review for high-risk migrations. Mentor three field engineers on failure analysis and customer workshops.",
+        "Senior Data Integration Engineer, Dovemoor Instruments  /  2017 – 2022",
+        "Built and maintained a Python connector for shift reports and a validation suite for equipment identifiers. Investigated missing batches on site with line supervisors.",
+        "Controls Technician, Darrowspool Packaging  /  2012 – 2017",
+        "Commissioned filling equipment on third shift while completing a part-time degree.",
+        "BS in Applied Computing, East Fable Polytechnic, 2016"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "date": "2026-10-02",
+      "lines": [
+        "I'm looking for a principal field engineer role where I'm still accountable for the first rollout. I can travel up to 40% and want to stay in Denver."
+      ]
+    },
+    {
+      "id": "travel_update",
+      "kind": "correction",
+      "date": "2026-12-15",
+      "lines": [
+        "Change my travel limit to 20% for this search. I can do one longer trip for the initial training, up to two weeks. Denver is still home."
+      ]
+    }
+  ]
+}

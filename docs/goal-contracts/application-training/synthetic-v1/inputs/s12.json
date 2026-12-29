@@ -1,0 +1,31 @@
+{
+  "id": "s12",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Celia Westhollow",
+        "Sacramento, CA • celia.westhollow@example.com",
+        "Reliability Lead | Saffron Spoke Freight | March 2021–present",
+        "Commanded the response when a regional outage stopped parcel scans. Paused automatic retries to prevent duplicate events, coordinated traffic recovery with two carriers and led the review with five service owners.",
+        "Set a recovery target for each leg of the scanning pipeline. Designed a replay drill that compares event counts before reopening traffic. Coached incident commanders and rotated drill ownership among the five teams.",
+        "In our quarterly exercises, time to restore scan processing fell from 53 minutes in Q1 2025 to 18 minutes in Q1 2026.",
+        "Site Reliability Engineer | Quincewake Mapping | 2015–2020",
+        "Operated map tile caches across two cloud providers. Built a Go tool to warm new regions before cutover and staffed the overnight escalation rotation.",
+        "B.S. Computer Engineering, Windle Pass University, 2015",
+        "Go, Kafka, Terraform, OpenTelemetry, Linux"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I’m looking for a reliability role where I can keep leading incident reviews. I’ll cover daytime escalations and planned evening drills. I can’t join an overnight pager rotation.",
+        "I can get to a Sacramento office on Tuesdays and Thursdays."
+      ]
+    }
+  ]
+}

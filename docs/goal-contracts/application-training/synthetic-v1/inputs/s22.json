@@ -1,0 +1,36 @@
+{
+  "id": "s22",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Camila Keene",
+        "St. Paul, MN  •  camila.keene@example.com  •  (651) 555-0113",
+        "Implementation intern, Cairnlot Dispatch       Jun 2026 – Sep 2026",
+        "Joined the weekly calls with two freight depots. Reproduced missing delivery scans in a test account and traced both incidents to time stamps without offsets.",
+        "Added 14 Python fixtures for our CSV importer. Paired with the integration lead on a patch and ran the acceptance script against a sample export. The lead handled deployment.",
+        "Prior work",
+        "Route clerk at Gannet Mill Couriers, 2022–2025. Reconciled driver manifests and trained four weekend dispatchers on the handheld scanners.",
+        "Lake Loom Technical College | AAS, Software Development | May 2026",
+        "Capstone • Wrote a small Flask app that let classmates map column names before importing a spreadsheet."
+      ]
+    },
+    {
+      "id": "links",
+      "kind": "profile",
+      "lines": [
+        "My code samples are on GitHub at https://example.com/camila-keene/code. If there's a separate personal website field, use the code page there too."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I miss talking to the people on the loading dock. I'd like a job where I can watch a customer use the product and go back and fix the code. A few trips sound good. I still want someone reviewing my changes."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "s29",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Reese Ellery",
+        "Columbus, OH    reese.ellery@example.com",
+        "PROJECT MANAGER   /   Trembleaf Co-op   /   Jul 2023–Present",
+        "Managed the move from paper inventory tickets to barcode receiving across six depots in Ohio and Ontario. Built a phased schedule with warehouse leads, tracked vendor costs against a $420,000 allocation and ran weekly risk reviews.",
+        "When scanners arrived late, moved supervisor training ahead of equipment setup and negotiated a loaner fleet. The steering committee approved the extra freight cost. All six sites signed off before the November 2025 stock count.",
+        "Closed out the contract and handed support to depot supervisors. Currently planning the return-label rollout.",
+        "OPERATIONS ANALYST   /   Trembleaf Co-op   /   Apr 2020–Jun 2023",
+        "Used Power Query to flag receiving discrepancies. Compiled reconciliation summaries for the depot managers.",
+        "Procurement assistant, Graycliff Kilnworks   /   2017–2019",
+        "BA, Supply Chain Management   /   North Dovewood College   /   2017"
+      ]
+    },
+    {
+      "id": "profile",
+      "kind": "profile",
+      "lines": [
+        "PM | Warehouse systems, purchasing and change management | Completed a 35-hour PMP exam prep course in September 2026."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want to run implementations in operations. Please skip roles where PM means deciding what features go on a product roadmap. I'd consider a fixed-term project if they can guarantee at least a year."
+      ]
+    }
+  ]
+}

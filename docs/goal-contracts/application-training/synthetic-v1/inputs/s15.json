@@ -1,0 +1,31 @@
+{
+  "id": "s15",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Jonah Veymont",
+        "Minneapolis, MN • jonah.veymont@example.com • (612) 555-0117",
+        "Registered Nurse | Minnesota | Active | First issued July 2021 | Expires May 2028",
+        "February 2024 to present — Cottonwood Reach Hospital, Minneapolis",
+        "Staff RN, adult medical ICU, three 12-hour nights per week",
+        "Prioritize care for one or two assigned patients, review trends during rounds and flag changes to the intensivist. Coordinate transfers with the receiving nurse and document the handoff in the electronic record.",
+        "Tested a transfer checklist on my shifts. In the unit’s September 2026 audit, all 14 of my transfer notes included the receiving nurse’s name and handoff time.",
+        "September 2021 to April 2023 — Lake Oriel Medical Pavilion, St. Paul",
+        "RN, inpatient cardiac telemetry",
+        "Managed a four-patient assignment after orientation. Reviewed discharge instructions with families and arranged follow-up calls with the clinic.",
+        "Associate Degree in Nursing, Northwick Lakes College, May 2021"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want to stay in adult critical care in the Twin Cities. I’m done with nights. I can do rotating Saturdays on days, and I’d consider a smaller unit to get a predictable schedule."
+      ]
+    }
+  ]
+}

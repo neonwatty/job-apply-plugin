@@ -1,0 +1,29 @@
+{
+  "id": "s14",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Maribel Quillan",
+        "Baltimore, MD | maribel.quillan@example.com",
+        "Web development apprentice, Plumb Kite Cooperative | Sep–Dec 2026",
+        "Paired with a developer to make the equipment booking form usable from a keyboard. I fixed focus order in the date picker and wrote Playwright tests for six booking paths. My mentor reviewed the changes and deployed the release in November.",
+        "Web development certificate, Lantern Shoal Technical College | August 2026",
+        "HTML, CSS, JavaScript, Git, introductory Ruby on Rails",
+        "Catering supervisor, Crumb and Caliper | 2017–2025",
+        "Scheduled nine staff and worked directly with couples to plan wedding menus. Cut last-minute order changes by introducing a signed tasting sheet."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I’d love to keep working on accessible web forms. A team where someone has time to walk through my code with me matters more than the industry.",
+        "I can commute anywhere on the Baltimore light rail. I’m done working every Saturday."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "s18",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Ellis Dovewick",
+        "Cleveland, OH · ellis.dovewick@example.com · +1 (216) 555-0142",
+        "Fenrail Cold Storage Equipment",
+        "Regional Sales Director, Great Lakes | 2019 to present",
+        "Lead six account executives and two sales engineers selling refrigeration systems to grocery chains. Set territories and quotas, hire reps and review forecasts in Dynamics 365.",
+        "Introduced a margin review for bids that include five years of service. Worked with finance to set discount limits and coached reps on trading price concessions for installation flexibility.",
+        "Took over negotiations when a buyer wanted all 28 stores converted before summer. Secured a $3.6 million order with staged installations and assigned two reps to coordinate service handoffs.",
+        "Great Lakes team finished 2025 with $18.7 million in orders against a $17 million target.",
+        "National Account Executive | 2013–2019",
+        "Won the company's first pharmacy distribution account and expanded it to four warehouses.",
+        "AAS in Industrial Technology, Wrenmill Technical College, 2009"
+      ]
+    },
+    {
+      "id": "headline",
+      "kind": "profile",
+      "date": "2025-03-14",
+      "lines": [
+        "Regional sales leader | Open to VP roles leading field teams in the Midwest",
+        "LinkedIn — https://example.com/in/ellis-dovewick"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'd like to carry a personal number again and spend most of my time on a handful of national accounts. A role with direct reports is a pass. I'm comfortable flying most weeks if I can keep Cleveland as my home base."
+      ],
+      "date": "2026-12-06"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "s06",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Celina Orlave",
+        "Portland, OR | celina.orlave@example.com | 503-555-0185",
+        "Wrenfold Wardrobe, Portland • Sales stylist • March 2023–present",
+        "Run private fittings for workwear and special occasions. Build outfits around pieces the customer already owns and arrange alterations with our tailor.",
+        "Keep sizing and fabric notes in the store’s client book. Text shoppers who opt in when a requested size comes back.",
+        "In fall 2026, 23 of my 40 fitting appointments were with returning clients. My October sales totaled $18,600 against a $17,000 personal goal.",
+        "Resolve exchanges across store and online orders, including gifts with split payments.",
+        "Coral Spindle Resale • Consignment clerk • June 2021–August 2022",
+        "Photographed incoming pieces, tagged stock and reconciled the till at close.",
+        "Certificate in apparel construction, Alder Loom Institute, December 2022",
+        "Styling portfolio • https://example.com/celina-orlave"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "date": "2026-12-03",
+      "lines": [
+        "I’m looking for a permanent styling job in Portland with at least 30 hours a week. I can open or close Monday through Saturday. Sundays are out.",
+        "I’d take a smaller commission for a guaranteed base of $22 an hour."
+      ]
+    },
+    {
+      "id": "correction",
+      "kind": "correction",
+      "date": "2026-12-22",
+      "lines": [
+        "One change to my availability for the new job. I can still open on Saturdays, but I have to leave by 3 pm every Saturday. The other days stay the same."
+      ]
+    }
+  ]
+}

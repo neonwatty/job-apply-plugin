@@ -1,0 +1,43 @@
+{
+  "id": "s10",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Elias Matsen",
+        "Raleigh, North Carolina  /  eli.matsen@example.com  /  919-555-0182",
+        "Integration Engineer   ·   Ploverbeam Utilities   ·   February 2024 to present",
+        "Water district dispatchers used to retype repair requests from a vendor portal. I sat with two crews, mapped the fields and wrote the TypeScript adapter to create work orders through a REST API.",
+        "Added a replay queue in Postgres and an operator screen to reconcile duplicate requests. Brought the pilot to three districts, led the weekday cutovers and supported the first month on call. All three now run their own reconciliations.",
+        "Implementation Analyst   ·   Harrow Glen Civic Systems   ·   2021–2024",
+        "Configured vendor feeds, ran customer training and wrote SQL reports for support. Joined the integrations team in my last year.",
+        "BS, Information Systems • Broadleaf Sound University, 2021"
+      ]
+    },
+    {
+      "id": "contact",
+      "kind": "profile",
+      "lines": [
+        "I go by Eli. Use Elias on paperwork that asks for my legal first name. My LinkedIn is https://example.com/in/eli-matsen."
+      ]
+    },
+    {
+      "id": "sample",
+      "kind": "portfolio",
+      "lines": [
+        "https://example.com/eli-matsen/work-orders is my own demo with generated data. It's fine to link to this. Keep customer names, support tickets and our internal dashboard out of my applications."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "date": "2026-12-03",
+      "lines": [
+        "I'm looking at deployment and solutions engineering. I need to write code most weeks. I'd take a lower base for fewer nights away. No more than four overnights a month. Day trips are fine."
+      ]
+    }
+  ]
+}

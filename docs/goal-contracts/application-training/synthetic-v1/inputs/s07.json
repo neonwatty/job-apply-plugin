@@ -1,0 +1,27 @@
+{
+  "id": "s07",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Nell Orleston",
+        "Portland, OR • nell.orleston@example.com • 503-555-0174",
+        "Infrastructure trainee — Hushreed Audio, July 2026 to present",
+        "Shadow the primary on-call engineer for the podcast upload service. During an October backlog I pulled worker logs while she restored the queue.",
+        "With her guidance I wrote a Bash script to collect logs from all six workers. It cut collection time from nine minutes to two in our November drill.",
+        "Linux, Bash, Grafana",
+        "Network support diploma, Alderwick Career School, 2025"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I want to learn how to run a service. I’m happy to be the second person on call while I get up to speed."
+      ]
+    }
+  ]
+}

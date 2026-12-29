@@ -1,0 +1,27 @@
+{
+  "id": "s13",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Soren Lyle",
+        "Milwaukee, WI | soren.lyle@example.com | 414.555.0133",
+        "Community events volunteer · South Quay Arts Exchange · Spring 2026",
+        "Coordinated signups for 18 exhibitors, kept a shared checklist in Sheets and sent room change notices the afternoon of the event.",
+        "Project office intern · Wrenfirth Fixtures · June to August 2026",
+        "Entered purchase orders against the store refit budget. Flagged a duplicate order to the project manager before payment. Updated the opening checklist after walking the floor with the installation crew.",
+        "Business administration diploma in progress, Matlow City College. Expected May 2027."
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "Project assistant or coordinator work, please. I can work up to 24 hours a week through May 2027. After that I'm looking for full time. I'm happy to be on site."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "s16",
+  "synthetic": true,
+  "as_of": "2026-12-29",
+  "sources": [
+    {
+      "id": "resume",
+      "kind": "resume",
+      "lines": [
+        "Noel Fallowmere",
+        "Philadelphia, PA | noel.fallowmere@example.com | 215-555-0157",
+        "Paid Media Manager, Rivetplum Home Services, October 2023 to present",
+        "Run search and social campaigns for homeowners in six markets. Set bids and adjust daily pacing on $75,000 per month across Google Ads and Meta.",
+        "Matched call records to booked estimates in HubSpot. Found that cheap leads from outside our service area rarely booked.",
+        "Proposed moving $9,000 a month from broad social ads to local search. The marketing director approved the transfer. I updated targeting, rebuilt landing pages and tracked bookings in GA4.",
+        "Cost per booked estimate averaged $81 in Q2 2026, down from $104 in Q1.",
+        "Campaign Assistant, Blue Oar Lantern Agency, June 2021 to September 2023",
+        "Checked tracking links and prepared weekly spend reports for three home repair clients.",
+        "https://example.com/in/noel-fallowmere"
+      ]
+    },
+    {
+      "id": "goals",
+      "kind": "search_note",
+      "lines": [
+        "I'm after an in-house acquisition role where I can follow a lead all the way to a sale. I'd consider an agency if I could work on one account. I need at least $90,000 in base pay."
+      ]
+    },
+    {
+      "id": "work_eligibility",
+      "kind": "saved_answer",
+      "date": "2026-12-20",
+      "lines": [
+        "Are you currently authorized to work in the United States?",
+        "Yes."
+      ]
+    },
+    {
+      "id": "referral",
+      "kind": "saved_answer",
+      "date": "2026-11-10",
+      "lines": [
+        "For the Bright Lark Appliances application only, I heard about the opening from a former teammate. Don't use that answer for other companies."
+      ]
+    }
+  ]
+}
