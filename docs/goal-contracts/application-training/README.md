@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**33 of 210 targets reviewed through Submit across 30 of 30 role and stage combinations.** [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
+**40 of 210 targets reviewed through Submit. 10 of 30 role and stage combinations have two systems.** [Second systems](application-collection/pairs-01.md) · [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 

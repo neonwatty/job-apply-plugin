@@ -1,6 +1,6 @@
 # Which questions do real job applications ask?
 
-**33 of 210 targets reviewed through Submit across 30 of 30 role and stage combinations.** [Breadth wave](breadth-01.md) · [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**40 of 210 targets reviewed through Submit. 10 of 30 role and stage combinations have two systems.** [Second systems](pairs-01.md) · [Breadth wave](breadth-01.md) · [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
 Seek **one real application per occupation, career stage and platform**. Ten occupations × three stages × seven named systems gives 210 targets. Start with six forms to check collection mechanics. Use the broader sample to decide which candidate information is worth extracting or asking for. This study measures variation across selected examples and cannot establish market prevalence.
 
