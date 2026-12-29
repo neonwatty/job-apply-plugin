@@ -14,13 +14,13 @@ SW-M,Software engineering,mid,Android developer,Workday,development,unsearched,p
 SW-M,Software engineering,mid,Android developer,iCIMS,development,unsearched,pending,,,
 SW-M,Software engineering,mid,Android developer,Indeed native,development,unsearched,pending,,,
 SW-S,Software engineering,senior,Staff software engineer,Greenhouse,development,unsearched,pending,,,
-SW-S,Software engineering,senior,Staff software engineer,Ashby,development,unsearched,pending,,,
+SW-S,Software engineering,senior,Staff software engineer,Ashby,development,listing_only,pending,,Cloaked / form not checked,breadth-01.md
 SW-S,Software engineering,senior,Staff software engineer,Lever,development,submit_visible,reviewed_to_submit,breadth01-sw-s,Agiloft,breadth-01.md
 SW-S,Software engineering,senior,Staff software engineer,SmartRecruiters,development,unsearched,pending,,,
 SW-S,Software engineering,senior,Staff software engineer,Workday,development,unsearched,pending,,,
 SW-S,Software engineering,senior,Staff software engineer,iCIMS,development,unsearched,pending,,,
 SW-S,Software engineering,senior,Staff software engineer,Indeed native,development,unsearched,pending,,,
-ML-E,Machine learning engineering,early,Associate ML engineer,Greenhouse,development,unsearched,pending,,,
+ML-E,Machine learning engineering,early,Associate ML engineer,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-ml-e,Bot Auto,breadth-01.md
 ML-E,Machine learning engineering,early,Associate ML engineer,Ashby,holdout,unsearched,pending,,,
 ML-E,Machine learning engineering,early,Associate ML engineer,Lever,development,unsearched,pending,,,
 ML-E,Machine learning engineering,early,Associate ML engineer,SmartRecruiters,development,unsearched,pending,,,
@@ -34,7 +34,7 @@ ML-M,Machine learning engineering,mid,Machine learning engineer,SmartRecruiters,
 ML-M,Machine learning engineering,mid,Machine learning engineer,Workday,development,unsearched,pending,,,
 ML-M,Machine learning engineering,mid,Machine learning engineer,iCIMS,development,unsearched,pending,,,
 ML-M,Machine learning engineering,mid,Machine learning engineer,Indeed native,development,unsearched,pending,,,
-ML-S,Machine learning engineering,senior,Staff ML engineer,Greenhouse,development,unsearched,pending,,,
+ML-S,Machine learning engineering,senior,Staff ML engineer,Greenhouse,development,listing_only,pending,,DoorDash / form not checked,breadth-01.md
 ML-S,Machine learning engineering,senior,Staff ML engineer,Ashby,development,submit_visible,reviewed_to_submit,breadth01-ml-s,Quora,breadth-01.md
 ML-S,Machine learning engineering,senior,Staff ML engineer,Lever,development,unsearched,pending,,,
 ML-S,Machine learning engineering,senior,Staff ML engineer,SmartRecruiters,development,unsearched,pending,,,
@@ -43,12 +43,12 @@ ML-S,Machine learning engineering,senior,Staff ML engineer,iCIMS,development,uns
 ML-S,Machine learning engineering,senior,Staff ML engineer,Indeed native,development,unsearched,pending,,,
 PL-E,Platform and reliability,early,Junior cloud engineer,Greenhouse,development,unsearched,pending,,,
 PL-E,Platform and reliability,early,Junior cloud engineer,Ashby,development,submit_visible,reviewed_to_submit,breadth01-pl-e,Vals AI,breadth-01.md
-PL-E,Platform and reliability,early,Junior cloud engineer,Lever,development,unsearched,pending,,,
+PL-E,Platform and reliability,early,Junior cloud engineer,Lever,development,listing_only,pending,,Rocket Partners / form not checked,breadth-01.md
 PL-E,Platform and reliability,early,Junior cloud engineer,SmartRecruiters,development,unsearched,pending,,,
 PL-E,Platform and reliability,early,Junior cloud engineer,Workday,development,unsearched,pending,,,
 PL-E,Platform and reliability,early,Junior cloud engineer,iCIMS,development,unsearched,pending,,,
 PL-E,Platform and reliability,early,Junior cloud engineer,Indeed native,development,unsearched,pending,,,
-PL-M,Platform and reliability,mid,Site reliability engineer,Greenhouse,development,unsearched,pending,,,
+PL-M,Platform and reliability,mid,Site reliability engineer,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-pl-m,Tekmetric,breadth-01.md
 PL-M,Platform and reliability,mid,Site reliability engineer,Ashby,development,unsearched,pending,,,
 PL-M,Platform and reliability,mid,Site reliability engineer,Lever,holdout,unsearched,pending,,,
 PL-M,Platform and reliability,mid,Site reliability engineer,SmartRecruiters,development,unsearched,pending,,,
@@ -56,7 +56,7 @@ PL-M,Platform and reliability,mid,Site reliability engineer,Workday,development,
 PL-M,Platform and reliability,mid,Site reliability engineer,iCIMS,development,unsearched,pending,,,
 PL-M,Platform and reliability,mid,Site reliability engineer,Indeed native,development,unsearched,pending,,,
 PL-S,Platform and reliability,senior,Principal platform engineer,Greenhouse,development,unsearched,pending,,,
-PL-S,Platform and reliability,senior,Principal platform engineer,Ashby,development,unsearched,pending,,,
+PL-S,Platform and reliability,senior,Principal platform engineer,Ashby,development,listing_only,pending,,Patreon / form not checked,breadth-01.md
 PL-S,Platform and reliability,senior,Principal platform engineer,Lever,development,submit_visible,reviewed_to_submit,breadth01-pl-s,Reign,breadth-01.md
 PL-S,Platform and reliability,senior,Principal platform engineer,SmartRecruiters,development,unsearched,pending,,,
 PL-S,Platform and reliability,senior,Principal platform engineer,Workday,development,unsearched,pending,,,
@@ -64,12 +64,12 @@ PL-S,Platform and reliability,senior,Principal platform engineer,iCIMS,developme
 PL-S,Platform and reliability,senior,Principal platform engineer,Indeed native,development,unsearched,pending,,,
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,Greenhouse,development,unsearched,pending,,,
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,Ashby,development,submit_visible,reviewed_to_submit,breadth01-fd-e,Chalk,breadth-01.md
-FD-E,Forward-deployed engineering,early,Associate deployment engineer,Lever,development,unsearched,pending,,,
+FD-E,Forward-deployed engineering,early,Associate deployment engineer,Lever,development,listing_only,pending,,Palantir Technologies / form not checked,breadth-01.md
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,SmartRecruiters,development,unsearched,pending,,,
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,Workday,development,unsearched,pending,,,
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,iCIMS,development,unsearched,pending,,,
 FD-E,Forward-deployed engineering,early,Associate deployment engineer,Indeed native,development,unsearched,pending,,,
-FD-M,Forward-deployed engineering,mid,Forward deployed engineer,Greenhouse,development,unsearched,pending,,,
+FD-M,Forward-deployed engineering,mid,Forward deployed engineer,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-fd-m,Tavily,breadth-01.md
 FD-M,Forward-deployed engineering,mid,Forward deployed engineer,Ashby,development,unsearched,pending,,,
 FD-M,Forward-deployed engineering,mid,Forward deployed engineer,Lever,development,unsearched,pending,,,
 FD-M,Forward-deployed engineering,mid,Forward deployed engineer,SmartRecruiters,development,unsearched,pending,,,
@@ -78,27 +78,27 @@ FD-M,Forward-deployed engineering,mid,Forward deployed engineer,iCIMS,developmen
 FD-M,Forward-deployed engineering,mid,Forward deployed engineer,Indeed native,development,unsearched,pending,,,
 FD-S,Forward-deployed engineering,senior,Principal field engineer,Greenhouse,holdout,unsearched,pending,,,
 FD-S,Forward-deployed engineering,senior,Principal field engineer,Ashby,development,submit_visible,reviewed_to_submit,breadth01-fd-s,BetterUp,breadth-01.md
-FD-S,Forward-deployed engineering,senior,Principal field engineer,Lever,development,unsearched,pending,,,
+FD-S,Forward-deployed engineering,senior,Principal field engineer,Lever,development,listing_only,pending,,Liatrio / form not checked,breadth-01.md
 FD-S,Forward-deployed engineering,senior,Principal field engineer,SmartRecruiters,development,unsearched,pending,,,
 FD-S,Forward-deployed engineering,senior,Principal field engineer,Workday,development,unsearched,pending,,,
 FD-S,Forward-deployed engineering,senior,Principal field engineer,iCIMS,development,unsearched,pending,,,
 FD-S,Forward-deployed engineering,senior,Principal field engineer,Indeed native,development,unsearched,pending,,,
 PM-E,Digital product management,early,Associate product manager,Greenhouse,holdout,unsearched,pending,,,
-PM-E,Digital product management,early,Associate product manager,Ashby,development,unsearched,pending,,,
+PM-E,Digital product management,early,Associate product manager,Ashby,development,listing_only,pending,,Fin / form not checked,breadth-01.md
 PM-E,Digital product management,early,Associate product manager,Lever,development,submit_visible,reviewed_to_submit,breadth01-pm-e,Deploy,breadth-01.md
 PM-E,Digital product management,early,Associate product manager,SmartRecruiters,development,unsearched,pending,,,
 PM-E,Digital product management,early,Associate product manager,Workday,development,unsearched,pending,,,
 PM-E,Digital product management,early,Associate product manager,iCIMS,development,unsearched,pending,,,
 PM-E,Digital product management,early,Associate product manager,Indeed native,development,unsearched,pending,,,
-PM-M,Digital product management,mid,Product manager,Greenhouse,development,submit_visible,captured,breadth01-pm-m,Garner Health,breadth-01.md
-PM-M,Digital product management,mid,Product manager,Ashby,development,closed,pending,,PAR Technology / job not found,breadth-01.md
+PM-M,Digital product management,mid,Product manager,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-pm-m,Garner Health,breadth-01.md
+PM-M,Digital product management,mid,Product manager,Ashby,development,unreachable,pending,,PAR Technology / job not found,breadth-01.md
 PM-M,Digital product management,mid,Product manager,Lever,development,unsearched,pending,,,
 PM-M,Digital product management,mid,Product manager,SmartRecruiters,development,unsearched,pending,,,
 PM-M,Digital product management,mid,Product manager,Workday,development,unsearched,pending,,,
 PM-M,Digital product management,mid,Product manager,iCIMS,development,unsearched,pending,,,
 PM-M,Digital product management,mid,Product manager,Indeed native,development,unsearched,pending,,,
-PM-S,Digital product management,senior,Principal product manager,Greenhouse,development,unsearched,pending,,,
-PM-S,Digital product management,senior,Principal product manager,Ashby,development,submit_visible,captured,breadth01-pm-s,Cari,breadth-01.md
+PM-S,Digital product management,senior,Principal product manager,Greenhouse,development,listing_only,pending,,Axon / form not checked,breadth-01.md
+PM-S,Digital product management,senior,Principal product manager,Ashby,development,submit_visible,reviewed_to_submit,breadth01-pm-s,Cari,breadth-01.md
 PM-S,Digital product management,senior,Principal product manager,Lever,development,unsearched,pending,,,
 PM-S,Digital product management,senior,Principal product manager,SmartRecruiters,development,unsearched,pending,,,
 PM-S,Digital product management,senior,Principal product manager,Workday,development,unsearched,pending,,,
@@ -106,75 +106,75 @@ PM-S,Digital product management,senior,Principal product manager,iCIMS,developme
 PM-S,Digital product management,senior,Principal product manager,Indeed native,development,unsearched,pending,,,
 MK-E,Marketing,early,Marketing coordinator,Greenhouse,development,unsearched,pending,,,
 MK-E,Marketing,early,Marketing coordinator,Ashby,development,unsearched,pending,,,
-MK-E,Marketing,early,Marketing coordinator,Lever,development,submit_visible,captured,breadth01-mk-e,Daily Wire,breadth-01.md
+MK-E,Marketing,early,Marketing coordinator,Lever,development,submit_visible,reviewed_to_submit,breadth01-mk-e,Daily Wire,breadth-01.md
 MK-E,Marketing,early,Marketing coordinator,SmartRecruiters,development,unsearched,pending,,,
 MK-E,Marketing,early,Marketing coordinator,Workday,development,unsearched,pending,,,
 MK-E,Marketing,early,Marketing coordinator,iCIMS,development,unreachable,pending,,Steampunk / hostname did not resolve,breadth-01.md
 MK-E,Marketing,early,Marketing coordinator,Indeed native,development,unsearched,pending,,,
 MK-M,Marketing,mid,Paid media manager,Greenhouse,development,unsearched,pending,,,
 MK-M,Marketing,mid,Paid media manager,Ashby,development,unsearched,pending,,,
-MK-M,Marketing,mid,Paid media manager,Lever,development,submit_visible,captured,breadth01-mk-m,Silverback Strategies,breadth-01.md
+MK-M,Marketing,mid,Paid media manager,Lever,development,submit_visible,reviewed_to_submit,breadth01-mk-m,Silverback Strategies,breadth-01.md
 MK-M,Marketing,mid,Paid media manager,SmartRecruiters,development,unsearched,pending,,,
 MK-M,Marketing,mid,Paid media manager,Workday,development,unsearched,pending,,,
 MK-M,Marketing,mid,Paid media manager,iCIMS,development,unsearched,pending,,,
 MK-M,Marketing,mid,Paid media manager,Indeed native,development,unsearched,pending,,,
-MK-S,Marketing,senior,Director of growth marketing,Greenhouse,development,unsearched,pending,,,
-MK-S,Marketing,senior,Director of growth marketing,Ashby,development,submit_visible,captured,breadth01-mk-s,Rev,breadth-01.md
+MK-S,Marketing,senior,Director of growth marketing,Greenhouse,development,listing_only,pending,,Fanatics Inc. / form not checked,breadth-01.md
+MK-S,Marketing,senior,Director of growth marketing,Ashby,development,submit_visible,reviewed_to_submit,breadth01-mk-s,Rev,breadth-01.md
 MK-S,Marketing,senior,Director of growth marketing,Lever,holdout,unsearched,pending,,,
 MK-S,Marketing,senior,Director of growth marketing,SmartRecruiters,development,unsearched,pending,,,
 MK-S,Marketing,senior,Director of growth marketing,Workday,development,unsearched,pending,,,
 MK-S,Marketing,senior,Director of growth marketing,iCIMS,development,unsearched,pending,,,
 MK-S,Marketing,senior,Director of growth marketing,Indeed native,development,unsearched,pending,,,
-BS-E,B2B sales,early,Business development representative,Greenhouse,development,submit_visible,captured,breadth01-bs-e,InstaLILY.AI,breadth-01.md
+BS-E,B2B sales,early,Business development representative,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-bs-e,InstaLILY.AI,breadth-01.md
 BS-E,B2B sales,early,Business development representative,Ashby,development,unsearched,pending,,,
 BS-E,B2B sales,early,Business development representative,Lever,development,unsearched,pending,,,
 BS-E,B2B sales,early,Business development representative,SmartRecruiters,development,unsearched,pending,,,
 BS-E,B2B sales,early,Business development representative,Workday,development,unsearched,pending,,,
 BS-E,B2B sales,early,Business development representative,iCIMS,development,unsearched,pending,,,
 BS-E,B2B sales,early,Business development representative,Indeed native,development,unsearched,pending,,,
-BS-M,B2B sales,mid,Account executive,Greenhouse,development,unsearched,pending,,,
-BS-M,B2B sales,mid,Account executive,Ashby,development,submit_visible,captured,breadth01-bs-m,Coverbase,breadth-01.md
+BS-M,B2B sales,mid,Account executive,Greenhouse,development,listing_only,pending,,Daylight Security / form not checked,breadth-01.md
+BS-M,B2B sales,mid,Account executive,Ashby,development,submit_visible,reviewed_to_submit,breadth01-bs-m,Coverbase,breadth-01.md
 BS-M,B2B sales,mid,Account executive,Lever,development,unsearched,pending,,,
 BS-M,B2B sales,mid,Account executive,SmartRecruiters,holdout,unsearched,pending,,,
 BS-M,B2B sales,mid,Account executive,Workday,development,unsearched,pending,,,
 BS-M,B2B sales,mid,Account executive,iCIMS,development,unsearched,pending,,,
 BS-M,B2B sales,mid,Account executive,Indeed native,development,unsearched,pending,,,
 BS-S,B2B sales,senior,Enterprise account executive,Greenhouse,development,unsearched,pending,,,
-BS-S,B2B sales,senior,Enterprise account executive,Ashby,development,submit_visible,captured,breadth01-bs-s,Sycamore,breadth-01.md
-BS-S,B2B sales,senior,Enterprise account executive,Lever,development,unsearched,pending,,,
+BS-S,B2B sales,senior,Enterprise account executive,Ashby,development,submit_visible,reviewed_to_submit,breadth01-bs-s,Sycamore,breadth-01.md
+BS-S,B2B sales,senior,Enterprise account executive,Lever,development,listing_only,pending,,Quiq / form not checked,breadth-01.md
 BS-S,B2B sales,senior,Enterprise account executive,SmartRecruiters,development,unsearched,pending,,,
 BS-S,B2B sales,senior,Enterprise account executive,Workday,development,unsearched,pending,,,
 BS-S,B2B sales,senior,Enterprise account executive,iCIMS,development,unsearched,pending,,,
 BS-S,B2B sales,senior,Enterprise account executive,Indeed native,development,unsearched,pending,,,
-PJ-E,Project management,early,Project coordinator,Greenhouse,development,unsearched,pending,,,
+PJ-E,Project management,early,Project coordinator,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-pj-e,Lincoln Property Company,breadth-01.md
 PJ-E,Project management,early,Project coordinator,Ashby,development,unsearched,pending,,,
 PJ-E,Project management,early,Project coordinator,Lever,development,unsearched,pending,,,
 PJ-E,Project management,early,Project coordinator,SmartRecruiters,development,unsearched,pending,,,
 PJ-E,Project management,early,Project coordinator,Workday,development,unsearched,pending,,,
 PJ-E,Project management,early,Project coordinator,iCIMS,development,unsearched,pending,,,
 PJ-E,Project management,early,Project coordinator,Indeed native,development,account_required,pending,,Parkway Family Auto Group / sign-in before questions,breadth-01.md
-PJ-M,Project management,mid,Project manager,Greenhouse,development,unsearched,pending,,,
+PJ-M,Project management,mid,Project manager,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-pj-m,Walkup Studio,breadth-01.md
 PJ-M,Project management,mid,Project manager,Ashby,development,unsearched,pending,,,
 PJ-M,Project management,mid,Project manager,Lever,development,unsearched,pending,,,
 PJ-M,Project management,mid,Project manager,SmartRecruiters,development,unsearched,pending,,,
 PJ-M,Project management,mid,Project manager,Workday,development,unsearched,pending,,,
 PJ-M,Project management,mid,Project manager,iCIMS,development,unsearched,pending,,,
 PJ-M,Project management,mid,Project manager,Indeed native,development,unsearched,pending,,,
-PJ-S,Project management,senior,Program director,Greenhouse,development,unsearched,pending,,,
+PJ-S,Project management,senior,Program director,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-pj-s,Sparksoft Corporation,breadth-01.md
 PJ-S,Project management,senior,Program director,Ashby,development,unsearched,pending,,,
 PJ-S,Project management,senior,Program director,Lever,development,unsearched,pending,,,
 PJ-S,Project management,senior,Program director,SmartRecruiters,development,unsearched,pending,,,
 PJ-S,Project management,senior,Program director,Workday,development,unsearched,pending,,,
 PJ-S,Project management,senior,Program director,iCIMS,development,unsearched,pending,,,
 PJ-S,Project management,senior,Program director,Indeed native,development,unsearched,pending,,,
-RS-E,Retail sales,early,Sales associate,Greenhouse,development,unsearched,pending,,,
+RS-E,Retail sales,early,Sales associate,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-rs-e,Aviator Nation,breadth-01.md
 RS-E,Retail sales,early,Sales associate,Ashby,development,unsearched,pending,,,
 RS-E,Retail sales,early,Sales associate,Lever,development,unsearched,pending,,,
 RS-E,Retail sales,early,Sales associate,SmartRecruiters,development,unsearched,pending,,,
 RS-E,Retail sales,early,Sales associate,Workday,development,account_required,pending,,J.Crew / account at step 1,breadth-01.md
 RS-E,Retail sales,early,Sales associate,iCIMS,development,unsearched,pending,,,
 RS-E,Retail sales,early,Sales associate,Indeed native,development,unsearched,pending,,,
-RS-M,Retail sales,mid,Department lead,Greenhouse,development,unsearched,pending,,,
+RS-M,Retail sales,mid,Department lead,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-rs-m,Squishable,breadth-01.md
 RS-M,Retail sales,mid,Department lead,Ashby,development,unsearched,pending,,,
 RS-M,Retail sales,mid,Department lead,Lever,development,unsearched,pending,,,
 RS-M,Retail sales,mid,Department lead,SmartRecruiters,development,unsearched,pending,,,
@@ -195,14 +195,14 @@ RN-E,Registered nursing,early,New graduate RN residency,SmartRecruiters,pilot,su
 RN-E,Registered nursing,early,New graduate RN residency,Workday,development,listing_only,pending,,UAMS requires account / South Shore access unknown,phase-zero.md
 RN-E,Registered nursing,early,New graduate RN residency,iCIMS,development,unsearched,pending,,,
 RN-E,Registered nursing,early,New graduate RN residency,Indeed native,development,unsearched,pending,,,
-RN-M,Registered nursing,mid,Staff registered nurse,Greenhouse,development,unsearched,pending,,,
+RN-M,Registered nursing,mid,Staff registered nurse,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-rn-m,Luminis Health,breadth-01.md
 RN-M,Registered nursing,mid,Staff registered nurse,Ashby,development,unsearched,pending,,,
 RN-M,Registered nursing,mid,Staff registered nurse,Lever,development,unsearched,pending,,,
 RN-M,Registered nursing,mid,Staff registered nurse,SmartRecruiters,development,unsearched,pending,,,
 RN-M,Registered nursing,mid,Staff registered nurse,Workday,development,unsearched,pending,,,
 RN-M,Registered nursing,mid,Staff registered nurse,iCIMS,development,unsearched,pending,,,
 RN-M,Registered nursing,mid,Staff registered nurse,Indeed native,development,unsearched,pending,,,
-RN-S,Registered nursing,senior,Charge nurse,Greenhouse,development,unsearched,pending,,,
+RN-S,Registered nursing,senior,Charge nurse,Greenhouse,development,submit_visible,reviewed_to_submit,breadth01-rn-s,Lubbock Heart & Surgical Hospital,breadth-01.md
 RN-S,Registered nursing,senior,Charge nurse,Ashby,development,unsearched,pending,,,
 RN-S,Registered nursing,senior,Charge nurse,Lever,development,unsearched,pending,,,
 RN-S,Registered nursing,senior,Charge nurse,SmartRecruiters,development,unsearched,pending,,,
