@@ -22,6 +22,8 @@ In the [P1 extraction baseline](synthetic-v1/runs/ml-001/README.md), the agent c
 
 In the [P2 instruction comparison](synthetic-v1/runs/scope-001/README.md), one extra sentence preserved both details in all three repeats with the senior candidate. Both versions covered all 36 checks on three new profiles. The revised request also produced an unsupported pronoun on an earlier profile. Keep checking claims outside the answer key.
 
+The [candidate profile v1 pilot](synthetic-v1/profile-v1/README.md) replaces free-form summaries with an explicit extraction target. On three fictional résumés, agents covered 92 of 95 reference facts. The [first structured run](synthetic-v1/profile-v1/runs/resume-001/README.md) identifies three review flags and explains why these counts cannot be compared directly with P1 or P2.
+
 ## Evidence from earlier applications
 
 Five applications yielded 91 required and 28 optional field identifiers. The identifiers alone do not preserve the exact questions or choices. The 47 outstanding actions included uploads and manual decisions, so their total cannot measure matching accuracy. The [knowledge inventory](candidate-knowledge-inventory.md#what-the-first-five-applications-tell-us) groups the actions by reason. Individual forms, responses and live evaluation records remain private.
