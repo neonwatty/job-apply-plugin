@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**Next for review** · [Full application collection plan](application-collection/README.md) · [210-target tracker](application-collection/coverage.csv) · [Initial access checks](application-collection/phase-zero.md). The pilot tests the collection method on six forms. The wider study seeks one reviewed example per occupation, stage and platform. Field inventories and independent review are pending.
+**Pilot results for review** · [Six forms and seven screens](application-collection/pilot-01.md) · [Full collection plan](application-collection/README.md) · [210-target tracker](application-collection/coverage.csv). Five reviewed paths reached Submit. One stopped at an SMS consent condition. The wider study seeks one reviewed example per occupation, stage and platform.
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 

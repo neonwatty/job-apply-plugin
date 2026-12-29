@@ -1,6 +1,6 @@
 # Which questions do real job applications ask?
 
-**Initial discovery complete · 0 of 210 targets reviewed.** [Phase zero results and recommended pairs](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**Pilot reviewed · 5 of 210 targets complete, 1 partial.** [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
 Seek **one real application per occupation, career stage and platform**. Ten occupations × three stages × seven named systems gives 210 targets. Start with six forms to check collection mechanics. Use the broader sample to decide which candidate information is worth extracting or asking for. This study measures variation across selected examples and cannot establish market prevalence.
 
@@ -20,7 +20,7 @@ Begin with English-language US openings to keep geography and language comparabl
 | SW-M · mid-career software developer | Ashby | Lever | Platform and tool experience, work samples, links, team attribution |
 | RS-S · senior retail store manager | SmartRecruiters | Greenhouse | Direct reports, industry, employment history, schedule and location |
 
-The [six recommended employers](phase-zero.md#recommended-pilot) span four systems. Four forms showed Submit and two stopped at validation on Next. Workday nursing and iCIMS retail remain open targets. Replacement leads must match the same occupation, stage and form platform. Another platform can advance its own target only.
+The [six pilot employers](phase-zero.md#recommended-pilot) span four systems. In discovery four forms showed Submit and two stopped at validation on Next. The [pilot](pilot-01.md) reached a fifth final page. Workday nursing and iCIMS retail remain open targets. Replacement leads must match the same occupation, stage and form platform. Another platform can advance its own target only.
 
 ## Follow-up collection plan
 
@@ -40,7 +40,7 @@ Counts assume all targeted paths can be reviewed through Submit. Carry a shortfa
 
 1. Split discovery by occupation. For each open target, search the title seed and a duty-equivalent variant on the named system and employer careers sites. Check official links in Chrome, including redirects. Prefer different employers and keep a backup where available.
 2. Try up to three distinct plausible employer leads per target per pass. Record the date, search terms, link, employer, requisition, role evidence, destination and result in the attempt log. When none match, record the search and date. A failed search means no match found on this pass. Revisit these gaps in the next wave.
-3. Keep access separate from review. Set access to `unsearched`, `no_match`, `listing_only`, `unreachable`, `account_required`, `next_blocked` or `submit_visible`. Preserve all failed attempts even when a better lead replaces one. Link the dated evidence and record the specific obstacle.
+3. Keep access separate from review. Set access to `unsearched`, `no_match`, `listing_only`, `unreachable`, `account_required`, `consent_required`, `next_blocked` or `submit_visible`. Preserve all failed attempts even when a better lead replaces one. Link the dated evidence and record the specific obstacle.
 4. Mark review as `pending`, `captured`, `disputed`, `reviewed_partial` or `reviewed_to_submit`. Require a unique capture ID and independent reconciliation for reviewed records. Only the last status closes the target. Seeing Submit on one path leaves all unexplored branches unknown.
 5. Report review counts by occupation, stage and platform. Break open targets down by access status separately to avoid counting a blocked partial twice. Show distinct employers and templates, outstanding gaps and the next action. Count one target once even if it has multiple leads, paths or revisions.
 
@@ -54,7 +54,7 @@ Counts assume all targeted paths can be reviewed through Submit. Carry a shortfa
 1. **Find a live opening.** Start from the title seed and duties, then use variants. Employer careers pages, job boards and public professional networks can supply leads. Follow the official Apply link to the destination. Verify the role, location and requisition still match. Record the observation date, employer, role, level, supporting duty, location, posting URL, public form URL and observed platform. Remove tracking parameters while retaining necessary public job IDs.
 2. **Check for duplicates.** Count one employer requisition once, even when syndicated, localized or reached from different sites. If a requisition ID is missing, compare employer, canonical URL, role and location manually. Keep repeated templates identifiable across distinct jobs. Report both employer counts and template counts so repeated forms cannot inflate evidence.
 3. **Observe in Chrome.** Use an isolated, signed-out view with no autofill or saved candidate details. Leave personal browser settings untouched. Follow the [screen procedure](#follow-a-multi-step-form). Preserve existing tabs and drafts. Close only new research tabs without unfinished drafts after recording.
-4. **Record what was visible.** Follow the checklist below. Preserve ordering and surrounding text. Record a partial list as partial, especially for searchable menus. Never infer an option list from a familiar platform. Do not infer a branch from another employer’s form.
+4. **Record what was visible.** Preserve ordering and surrounding text. Keep short lists in full. For long lists, record what the dropdown asks and a few representative options marked as examples. For a searchable location field, record its purpose and control type. Do not enumerate cities or countries. If the initial view lacks options, open a short menu without selecting an answer. When a vague label depends on its choices, preserve them together.
 5. **Check independently.** A second reader uses the same public form version without the first inventory, records the questions and checks labels, requirements, choices, limits, groups and branches. Reconcile differences using the actual form. When it changes, keep separate dated versions. When it disappears before review, keep the observation unverified. No approved evidence means no verified count.
 6. **Update the target.** Save the capture ID and status. Keep every failed lead in a separate attempt log, including the original host, reason and replacement. Use the next eligible slot if blocked. Collect worker evidence before archiving completed sessions.
 
@@ -69,7 +69,7 @@ Counts assume all targeted paths can be reviewed through Submit. Carry a shortfa
 
 ## Compare browser views during the pilot
 
-For each blank public step use the same Chrome session, form version and visible state to pair an ordered series of overlapping viewport screenshots with the browser's structured snapshot of rendered labels, controls and groups. Include the whole scrollable step. Pair each safely expanded menu or help panel separately. Record the viewport, sequence, date and limits. Exclude browser chrome, personal details and private pages. Retain authorized raw evidence privately. No full site copy, scripts, session data or HTML in the repository.
+For each blank public step use the same Chrome session, form version and visible state to pair an ordered series of overlapping viewport screenshots with the browser's structured snapshot of rendered labels, controls and groups. Include the whole scrollable step. Watch for banners obscuring inputs. Scroll the field into clear view and capture a supplemental pair if necessary. Pair safely expanded menus, help panels and empty repeatable sections separately. Distinguish fields required inside an optional entry from fields required for the whole application. Record the viewport, sequence, date and limits. Exclude browser chrome, personal details and private pages. Retain authorized raw evidence privately. No full site copy, scripts, session data or HTML in the repository.
 
 Have independent readers establish the expected inventory from the live form and reconcile it before scoring. Give fresh extractors the same task with screenshots alone, the structured view alone, or both. Hold the model and instructions fixed and hide the reference. Compare missed required and optional questions, invented fields, incorrect requirements, grouping and choice errors, time and cost per step. Record missing visual or structural evidence separately from extraction errors. Exclude unseen steps. Prefer the simplest reliable input available to the deployed agent. Revisit limited, sanitized rendered markup only if a recurring error warrants a separate experiment.
 
@@ -82,7 +82,7 @@ This is a collection checklist. Wait for the pilot before locking field names, a
 | Form version | Source and date, stable capture ID, role and stage evidence, country, language, platform, entry route, public steps reached and stopping reason |
 | Step and group | Step title, section heading, instructions, order, repeatable blocks, add/remove affordances, stated minimum and maximum counts |
 | Question | Unique occurrence within the version, exact visible wording, hint, nearby context, required, optional or unknown, and the visible basis for that judgment |
-| Control and choices | Text, number, date, checkbox group, radio, select, searchable list, link, file or other widget. Record labels, option order, multiple selection, units, formats, length, allowed files and alternatives where stated |
+| Control and choices | Record the widget, labels, multi-select behavior, units, formats, limits and upload alternatives. Keep short lists in order, sample long lists and identify searchable lookups by purpose and type. |
 | Conditional behavior | Parent question, triggering condition, affected field or section, visibility and requirement changes. Distinguish observed behavior, written instruction and unknown. A named but unseen next step stays unseen. |
 | Limits and review | Which questions or options could not be inspected, whether visible content was independently reconciled, reviewer notes and version changes |
 
@@ -128,8 +128,8 @@ These are topics to look for. Leave room for new categories and preserve unusual
 - [x] Run approved US public discovery, record access boundaries and keep unreviewed leads out of completion counts.
 - [x] Test blank Next at both SmartRecruiters employers and document the different validation barriers.
 - [x] Record permission for live dummy résumé uploads during collection, including delegated work and possible retention.
-- [ ] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
-- [ ] Run only the pilot. Return six inventories or an explicit shortfall, a lead and blocker log, a coverage table and the independent review findings.
+- [x] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
+- [x] Run the [pilot](pilot-01.md). Record six independently reviewed inventories, including one partial path, plus blockers, coverage and review findings.
 - [ ] Review the pilot before proceeding. Decide whether any unseen workflow warrants separately authorized observation. Never substitute a mock form for missing evidence.
 - [ ] Reach all 30 occupation and stage combinations, then seek a second system for each. Report partial paths separately.
 - [ ] Search the remaining development targets, update the tracker and publish any shortfalls. Freeze the proposed categories.

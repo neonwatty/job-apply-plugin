@@ -7,8 +7,8 @@ SW-E,Software engineering,early,Junior software engineer,Workday,development,uns
 SW-E,Software engineering,early,Junior software engineer,iCIMS,development,unsearched,pending,,,
 SW-E,Software engineering,early,Junior software engineer,Indeed native,development,unsearched,pending,,,
 SW-M,Software engineering,mid,Android developer,Greenhouse,development,unsearched,pending,,,
-SW-M,Software engineering,mid,Android developer,Ashby,pilot,submit_visible,pending,,Perplexity,phase-zero.md
-SW-M,Software engineering,mid,Android developer,Lever,pilot,submit_visible,pending,,Concept Reply,phase-zero.md
+SW-M,Software engineering,mid,Android developer,Ashby,pilot,submit_visible,reviewed_to_submit,pilot-20261229-03,Perplexity,pilot-01.md
+SW-M,Software engineering,mid,Android developer,Lever,pilot,submit_visible,reviewed_to_submit,pilot-20261229-04,Concept Reply,pilot-01.md
 SW-M,Software engineering,mid,Android developer,SmartRecruiters,development,unsearched,pending,,,
 SW-M,Software engineering,mid,Android developer,Workday,development,unsearched,pending,,,
 SW-M,Software engineering,mid,Android developer,iCIMS,development,unsearched,pending,,,
@@ -181,17 +181,17 @@ RS-M,Retail sales,mid,Department lead,SmartRecruiters,development,unsearched,pen
 RS-M,Retail sales,mid,Department lead,Workday,development,unsearched,pending,,,
 RS-M,Retail sales,mid,Department lead,iCIMS,development,unsearched,pending,,,
 RS-M,Retail sales,mid,Department lead,Indeed native,development,unsearched,pending,,,
-RS-S,Retail sales,senior,Store manager,Greenhouse,pilot,submit_visible,pending,,Comfrt,phase-zero.md
+RS-S,Retail sales,senior,Store manager,Greenhouse,pilot,submit_visible,reviewed_to_submit,pilot-20261229-06,Comfrt,pilot-01.md
 RS-S,Retail sales,senior,Store manager,Ashby,development,unsearched,pending,,,
 RS-S,Retail sales,senior,Store manager,Lever,development,unsearched,pending,,,
-RS-S,Retail sales,senior,Store manager,SmartRecruiters,pilot,next_blocked,pending,,Salomon,phase-zero.md
+RS-S,Retail sales,senior,Store manager,SmartRecruiters,pilot,submit_visible,reviewed_to_submit,pilot-20261229-05,Salomon,pilot-01.md
 RS-S,Retail sales,senior,Store manager,Workday,development,unsearched,pending,,,
 RS-S,Retail sales,senior,Store manager,iCIMS,development,unreachable,pending,,Three addresses failed to resolve,phase-zero.md
 RS-S,Retail sales,senior,Store manager,Indeed native,development,unsearched,pending,,,
-RN-E,Registered nursing,early,New graduate RN residency,Greenhouse,pilot,submit_visible,pending,,Lewis County General Hospital,phase-zero.md
+RN-E,Registered nursing,early,New graduate RN residency,Greenhouse,pilot,submit_visible,reviewed_to_submit,pilot-20261229-01,Lewis County General Hospital,pilot-01.md
 RN-E,Registered nursing,early,New graduate RN residency,Ashby,development,unsearched,pending,,,
 RN-E,Registered nursing,early,New graduate RN residency,Lever,development,unsearched,pending,,,
-RN-E,Registered nursing,early,New graduate RN residency,SmartRecruiters,pilot,next_blocked,pending,,Munson Healthcare,phase-zero.md
+RN-E,Registered nursing,early,New graduate RN residency,SmartRecruiters,pilot,consent_required,reviewed_partial,pilot-20261229-02,Munson Healthcare / phone implies SMS consent,pilot-01.md
 RN-E,Registered nursing,early,New graduate RN residency,Workday,development,listing_only,pending,,UAMS requires account / South Shore access unknown,phase-zero.md
 RN-E,Registered nursing,early,New graduate RN residency,iCIMS,development,unsearched,pending,,,
 RN-E,Registered nursing,early,New graduate RN residency,Indeed native,development,unsearched,pending,,,
