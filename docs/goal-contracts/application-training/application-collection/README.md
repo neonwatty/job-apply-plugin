@@ -1,6 +1,6 @@
 # Which questions do real job applications ask?
 
-**Collection plan for review · no new forms captured.** [Coverage tracker](coverage.csv) · [Prior employer examples](../candidate-profile-guide.md#what-an-agent-should-look-for) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**Discovery complete · no new inventories captured.** [Phase zero results and recommended pairs](phase-zero.md) · [Coverage tracker](coverage.csv) · [Prior employer examples](../candidate-profile-guide.md#what-an-agent-should-look-for) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
 Start with **six public forms**. For each of the three occupations in the résumé pilot, compare the same career stage at two employers using different application systems. Bring back the forms, coverage gaps and first examples of what a user would actually need to supply. Review that evidence before expanding or designing the application schema.
 
@@ -20,7 +20,7 @@ Begin with English-language US openings to keep geography and language comparabl
 | SW-M · mid-career software developer | Ashby | Lever | Platform and tool experience, work samples, links, team attribution |
 | RS-S · senior retail store manager | SmartRecruiters | iCIMS | Direct reports, industry, employment history, schedule and location |
 
-Use three pairs from six employers, with at least three application systems represented. These are suggested search targets. No opening has been verified for this pilot. If an example is unavailable, try a different employer in the same role and stage on the target platform first. Then try a different underrepresented system. Keep the pair on distinct systems and log the original access outcome. If that fails, report an incomplete pair. Do not silently change roles or count an inaccessible employer as covered.
+Use three pairs from six employers, with at least three application systems represented. The table lists the original search targets. [Discovery](phase-zero.md) records the actual access boundaries and alternatives. If an example is unavailable, try a different employer in the same role and stage on the target platform first. Then try a different underrepresented system. Keep the pair on distinct systems and log the original access outcome. If that fails, report an incomplete pair. Do not silently change roles or count an inaccessible employer as covered.
 
 ### Expand only after reviewing the pilot
 
@@ -46,6 +46,12 @@ The [tracker](coverage.csv) has 30 role and stage combinations, with two slots e
 4. **Record what was visible.** Follow the checklist below. Preserve ordering and surrounding text. Record a partial list as partial, especially for searchable menus. Never infer an option list from a familiar platform. Do not infer a branch from another employer’s form.
 5. **Check independently.** A second reader uses the same public form version without the first inventory, records the questions and checks labels, requirements, choices, limits, groups and branches. Reconcile differences using the actual form. When it changes, keep separate dated versions. When it disappears before review, keep the observation unverified. No approved evidence means no verified count.
 6. **Close the slot.** Save the capture ID and status. Keep every failed lead in a separate attempt log, including the original host, reason and replacement. Use the next eligible slot if blocked. Collect worker evidence before archiving completed sessions.
+
+## Compare browser views during the pilot
+
+For each blank public step use the same Chrome session, form version and visible state to pair an ordered series of overlapping viewport screenshots with the browser's structured snapshot of rendered labels, controls and groups. Include the whole scrollable step. Pair each safely expanded menu or help panel separately. Record the viewport, sequence, date and limits. Exclude browser chrome, personal details and private pages. Retain authorized raw evidence privately. No full site copy, scripts, session data or HTML in the repository.
+
+Have independent readers establish the expected inventory from the live form and reconcile it before scoring. Give fresh extractors the same task with screenshots alone, the structured view alone, or both. Hold the model and instructions fixed and hide the reference. Compare missed required and optional questions, invented fields, incorrect requirements, grouping and choice errors, time and cost per step. Record missing visual or structural evidence separately from extraction errors. Exclude unseen steps. Prefer the simplest reliable input available to the deployed agent. Revisit limited, sanitized rendered markup only if a recurring error warrants a separate experiment.
 
 ## Minimum evidence to preserve
 
@@ -99,7 +105,8 @@ These are topics to look for. Leave room for new categories and preserve unusual
 
 - [x] Preserve the [résumé pilot checkpoint](https://github.com/neonwatty/job-apply-plugin/commit/48a792c7e9ae01673c9333236b234c34f95846de), its references, raw drafts, scores and open questions.
 - [x] Prepare the 30-cell tracker, pilot pairs and six reserved comparison slots.
-- [ ] Review the proposed US scope, six public forms and read-only limits with the owner.
+- [x] Run approved US public discovery, record access boundaries and keep unreviewed leads out of the tracker.
+- [ ] Review the six proposed forms, partial-step limits and paired browser observations with the owner.
 - [ ] Run only the pilot. Return six inventories or an explicit shortfall, a lead and blocker log, a coverage table and the independent review findings.
 - [ ] Review the pilot before proceeding. Decide whether any unseen workflow warrants separately authorized observation. Never substitute a mock form for missing evidence.
 - [ ] Expand in waves, update the tracker at each checkpoint and reserve the six independent checks until the categories are frozen.

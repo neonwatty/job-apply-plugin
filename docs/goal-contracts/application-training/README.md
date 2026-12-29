@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**Next for review** · [Real application collection plan](application-collection/README.md) · [Coverage tracker](application-collection/coverage.csv). Start with six public application forms across three occupations. Review the evidence before expanding or defining the application schema. Collection has not started.
+**Next for review** · [Phase zero access results and six proposed forms](application-collection/phase-zero.md) · [Collection plan](application-collection/README.md) · [Coverage tracker](application-collection/coverage.csv). Discovery found nine public forms or first steps across three occupations. Field collection and independent review are pending.
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 
