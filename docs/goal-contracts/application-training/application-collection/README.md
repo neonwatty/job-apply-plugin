@@ -137,3 +137,9 @@ These are topics to look for. Leave room for new categories and preserve unusual
 - [ ] Publish the observed requirements and remaining uncertainties. Use them to design the application schema and revisit the candidate profile. Address job search separately.
 
 Workers can research leads and review evidence in parallel. Use one operator at a time in the isolated Chrome window, including the independent reader. Give workers distinct capture IDs and one owner responsibility for the shared tracker. Keep at most five agent-created tabs open in total. Check the evidence, keep lightweight remote checkpoints and archive workers after collecting their reports.
+
+## Later experiment on field redaction
+
+- [ ] After collection, revisit a few pilot forms on different platforms. Compare a blank text-based browser snapshot with a fresh snapshot after entering fictional names, addresses, email addresses and phone numbers wherever those fields exist. Never submit.
+- [ ] For the same field and page state, compare what the snapshot shows with the screenshot and the browser's permitted direct control check. Record whether each view shows the expected value, a different value, an empty field, an explicit mask or no value information. Missing text alone cannot establish redaction or a failed write.
+- [ ] Report whether the agent could verify each value, grouped by platform, control and view. Keep only outcomes in the report. Score this separately from question extraction. This experiment does not block the pilot or count toward matrix coverage.
