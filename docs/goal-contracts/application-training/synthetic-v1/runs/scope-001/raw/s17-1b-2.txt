@@ -1,0 +1,14 @@
+**Joelle Marwick** — Denver, Colorado; joelle.marwick@example.com. [resume, lines 1–2]
+
+- **Field Engineering Lead, Foothread Systems, 2022–present:** Leads architecture for manufacturing production-scheduling deployments. Took the first plant live with a local controls engineer, running the existing planner in parallel for a full month before switching the line. [resume, lines 3–4]
+- Converted the installer into versioned Terraform modules with plant-specific checks and created a customer-engineer sign-off exercise. Teams at seven additional plants used it to complete their own upgrades in 2025. [resume, line 5]
+- Chairs weekly high-risk migration reviews and mentors three field engineers in failure analysis and customer workshops. [resume, line 6]
+- **Senior Data Integration Engineer, Dovemoor Instruments, 2017–2022:** Built and maintained a Python shift-report connector and equipment-identifier validation suite; investigated missing batches on site with line supervisors. [resume, lines 7–8]
+- **Controls Technician, Darrowspool Packaging, 2012–2017:** Commissioned filling equipment on third shift while completing a part-time degree. [resume, lines 9–10]
+- **Education:** BS in Applied Computing, East Fable Polytechnic, 2016. [resume, line 11]
+
+**Current search preferences:** Seeks a principal field engineer role with continued accountability for the first rollout. Wants to remain in Denver, reaffirmed in the correction. [goals, line 1; travel_update, line 1]
+
+**Updated travel limit: 20%**, replacing the earlier 40% limit. Can also do one longer trip for initial training, lasting up to two weeks. The correction does not specify whether that training trip counts toward the 20% limit. [goals, line 1; travel_update, line 1]
+
+No profile or portfolio links, or explicit limits on sharing, were supplied. [resume, lines 1–11; goals, line 1; travel_update, line 1]

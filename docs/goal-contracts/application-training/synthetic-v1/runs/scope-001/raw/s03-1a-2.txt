@@ -1,0 +1,15 @@
+- **Contact:** Imani Fenlow, Denver, CO; imani.fenlow@example.com. [resume, lines 1–2]
+
+- **Current work:** Account Executive at Parchment Kite Software, May 2023–present, according to the résumé. Sells maintenance scheduling software to property managers with 500–5,000 units; runs discovery, demos, pilot reviews and commercial negotiations, and forecasts renewals separately in Salesforce. [resume, lines 3–4]
+
+- **Contract result:** Closed a two-year, $96,000 contract in August 2026. For that deal, organized a pilot at three buildings, involved a solutions engineer in IT review and negotiated phased rollout dates with the operations director and procurement. The source does not describe the $96,000 as annual recurring revenue. [resume, line 5]
+
+- **Quota result:** Booked $412,000 in new annual recurring revenue in 2025 against a personal quota of $400,000—103% attainment, calculated from the supplied figures. [resume, line 6]
+
+- **Previous work:** Business Development Representative at Alderwick Tenant Tools, 2020–2022. Prospected management companies across the Mountain West by phone and email. [resume, lines 7–8]
+
+- **Role and compensation preferences:** Wants another closing role selling software to businesses, with a minimum base salary of $85,000 before commissions. These preferences were supplied October 12, 2026; the travel correction does not change them. [goals, line 1; travel_update, line 1]
+
+- **Updated travel limits:** As of December 18, 2026, rule out jobs requiring **any overnight trips, including an annual kickoff**. Can still drive to customers provided returning home the same day. This replaces the earlier willingness to take two overnight trips per month. [travel_update, line 1; goals, line 1]
+
+- **Missing information:** No profile or portfolio links, education details, or explicit sharing restrictions are supplied. Sharing permission is therefore unspecified. [resume, lines 1–8; goals, line 1; travel_update, line 1]

@@ -1,0 +1,14 @@
+**Dev Anselwick** is based in Denver, CO; email: dev.anselwick@example.com. No portfolio or profile links were supplied. [resume:1–2]
+
+**Work and results**
+
+- **Fieldglass Finch Rentals, 2019–present**, including Staff ML Engineer since 2023. Led a fleet demand forecasting rebuild following storm-related heater shortages, choosing regional models with a shared fallback for new depots. [resume:3–4]
+- Built a backtest that limits training inputs to weather forecasts available at booking time, set release criteria with planners, and taught three regional engineering teams to investigate forecast drift. [resume:5]
+- The **team** reduced mean absolute error from **14 to 9 units per depot per week across 40 depots**, against a seasonal baseline in the **2025 winter backtest**. This is a team-level backtest result; production impact and individual attribution are not established. [resume:6]
+- Previously **ML Engineer, 2019–2023**: shipped nightly forecasts using Python and LightGBM and maintained a Spark job that built rental histories. [resume:7]
+
+**Education:** PhD in operations research, Juniper Quay University, 2018. [resume:8]
+
+**Latest supplied preferences:** As of September 8, 2026, would consider relocating to Seattle for a forecasting role, seeks hands-on technical leadership, and wants at least **$185,000 base salary**. Relocation is conditional, and these preferences have not been reconfirmed as of December 29, 2026. [goals:1; goals date]
+
+**Sharing limits:** No explicit sharing restrictions or permissions were supplied; absence of restrictions should not be treated as consent to publish contact details. [resume:1–8; goals:1]

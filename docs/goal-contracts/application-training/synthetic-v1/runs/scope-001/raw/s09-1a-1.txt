@@ -1,0 +1,22 @@
+**Candidate and contact**
+
+- Selene Vosperin, based in Chicago, IL. Email: selene.vosperin@example.com; phone: 312-555-0140. [resume:1–2]
+- LinkedIn: https://example.com/in/selene-vosperin. Talks and code: https://example.com/selene-vosperin. Use the talks page as the portfolio; do not share the slide deck marked internal. [links:1–3]
+
+**Work and results**
+
+- Machine Learning Engineer at Rookwhistle Repairs, July 2022–present, as reported in the supplied resume. [resume:3]
+- Built a linear classifier to assign repair tickets to trade specialists using technician notes and customer descriptions, excluding notes written after dispatch. On the following month’s tickets, macro F1 was 0.81, compared with 0.67 for keyword rules. [resume:4]
+- Deployed the classifier with FastAPI in January 2024; owns monthly retraining, confidence thresholds, and fallback to manual dispatch for unfamiliar products. [resume:5]
+- In a six-week trial described as “that spring,” dispatchers reassigned 8% of model-routed tickets versus 13% of rules-routed tickets. The context suggests spring 2024, but the trial’s year is not stated explicitly; these rates describe that trial, not general performance. [resume:5–6]
+- Previously Operations Analyst at Rookwhistle Repairs, October 2020–June 2022. Built SQL reports on repeat visits and worked with the dispatch desk to repair inconsistent trade codes. [resume:7–8]
+
+**Education**
+
+- Copper Hollow University: MS in applied statistics, studied part time while employed, September 2021–June 2024; degree awarded June 2024. [resume:9–10]
+- Copper Hollow University: BA in economics, 2020. [resume:9,11]
+
+**Current search preferences**
+
+- Wants ownership of models after deployment and direct work with the people using their predictions. [goals:1]
+- Open to hybrid work in Chicago **if office days are predictable**. This statement does not establish preferences about fully remote work, fully onsite work, or relocation. [goals:1]

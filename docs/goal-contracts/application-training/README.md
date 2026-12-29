@@ -20,6 +20,8 @@ The [approved P0 key](synthetic-v1/ml-extraction-key.md) fixes 36 evidence check
 
 In the [P1 extraction baseline](synthetic-v1/runs/ml-001/README.md), the agent covered 35 of 36 selected facts. It handled the relocation correction but turned a condition on moving into an unsupported job preference. The report links each decision to the original response.
 
+In the [P2 instruction comparison](synthetic-v1/runs/scope-001/README.md), one extra sentence preserved both details in all three repeats with the senior candidate. Both versions covered all 36 checks on three new profiles. The revised request also produced an unsupported pronoun on an earlier profile. Keep checking claims outside the answer key.
+
 ## Evidence from earlier applications
 
 Five applications yielded 91 required and 28 optional field identifiers. The identifiers alone do not preserve the exact questions or choices. The 47 outstanding actions included uploads and manual decisions, so their total cannot measure matching accuracy. The [knowledge inventory](candidate-knowledge-inventory.md#what-the-first-five-applications-tell-us) groups the actions by reason. Individual forms, responses and live evaluation records remain private.

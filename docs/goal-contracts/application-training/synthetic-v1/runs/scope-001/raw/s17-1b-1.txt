@@ -1,0 +1,15 @@
+**Joelle Marwick** is based in Denver, Colorado. Contact: joelle.marwick@example.com. No profile or portfolio links were supplied. [resume, lines 1–2]
+
+**Work and results**
+
+- **Field Engineering Lead, Foothread Systems, 2022–present:** Leads architecture for production scheduling deployments at manufacturers. Took the first plant live with a local controls engineer, keeping the existing planner running in parallel for a month before switching the line. [resume, lines 3–4]
+- Converted the installer into versioned Terraform modules with plant-specific checks and wrote a customer-engineer sign-off exercise. Teams at seven additional plants used it to complete their own upgrades in 2025. [resume, line 5]
+- Chairs weekly reviews of high-risk migrations and mentors three field engineers on failure analysis and customer workshops. [resume, line 6]
+- **Senior Data Integration Engineer, Dovemoor Instruments, 2017–2022:** Built and maintained a Python shift-report connector and equipment-identifier validation suite; investigated missing batches on site with line supervisors. [resume, lines 7–8]
+- **Controls Technician, Darrowspool Packaging, 2012–2017:** Commissioned filling equipment on third shift while completing a part-time degree. [resume, lines 9–10]
+
+**Education:** BS in Applied Computing, East Fable Polytechnic, 2016. [resume, line 11]
+
+**Latest stated search preferences:** As of October 2, 2026, seeks a principal field engineer role with continued accountability for the first rollout, wants to remain in Denver, and can travel up to 40%. These preferences have not been reconfirmed for December 29, 2026. [goals, line 1; goals source date]
+
+**Sharing limits:** No explicit sharing restrictions were supplied; the sources do not establish permission for unrestricted public distribution. [resume, lines 1–11; goals, line 1]

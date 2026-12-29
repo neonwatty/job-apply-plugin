@@ -1,0 +1,9 @@
+Dev Anselwick is a Denver, Colorado–based ML engineer. Contact: dev.anselwick@example.com. No profile or portfolio links were supplied. [resume:1–2]
+
+- **Work:** Fieldglass Finch Rentals, 2019–present; Staff ML Engineer since 2023, previously ML Engineer from 2019–2023. [resume:3–4,7]
+- **Technical leadership:** Led a fleet demand forecasting rebuild following winter-storm shortages, choosing regional models with a shared fallback for new depots. Created a backtest using only weather forecasts available at booking time, set release criteria with planners, and trained three regional engineering teams to investigate forecast drift. [resume:4–5]
+- **Results:** The team reduced mean absolute error from 14 to 9 units per depot per week across 40 depots against the seasonal baseline in the 2025 winter backtest. This is a team result measured in a backtest; a production impact figure was not supplied. [resume:6]
+- **Engineering experience:** Shipped nightly forecasts using Python and LightGBM and maintained a Spark job building rental histories. [resume:7]
+- **Education:** PhD in operations research, Juniper Quay University, 2018. [resume:8]
+- **Latest stated preferences:** Open to considering a move to Seattle for a forecasting role; seeking hands-on technical leadership and at least **$185,000 base salary**. These preferences were recorded September 8, 2026; continued applicability as of December 29, 2026 is unconfirmed. [goals:1; goals date]
+- **Sharing limits:** None were specified in the supplied materials; this does not establish permission for unrestricted sharing. [resume:1–8; goals:1]
