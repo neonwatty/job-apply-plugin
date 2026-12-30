@@ -1,0 +1,195 @@
+ref,role,group,required,variant,original,request,placeCheck,placeSets,otherHints,moved,note
+D01-010,RN,core,yes,mailing_city,city,city,none,-,-,-,
+D01-011,RN,core,yes,mailing_state,state,state,none,-,-,-,
+D02-005,SW,core,yes,location_unspecified,residence,residence,none,-,-,-,
+D02-006,SW,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D02-007,SW,application,yes,weekly_office_ability,site,site,none,-,-,-,
+D02-008,SW,application,yes,unassisted_employer_interest,human+narrative,human+narrative,none,-,-,-,
+D02-009,SW,application,yes,unassisted_ai_practice,human+narrative,human+narrative,none,-,-,-,
+D03-005,SW,core,yes,current_location,residence,residence,none,-,-,-,
+D03-012,SW,application,yes,current_office_proximity,site,site,local,city|residence,-,-,Current proximity to an office. Clarify what counts as close.
+D03-013,SW,shared,yes,annual_base_and_total_with_commission,base_pay+total_pay,base_pay+total_pay,none,-,-,-,
+D04-005,RS,core,no,city_unspecified,city,city,none,-,-,-,
+D04-033,RS,application,no,conditional_relocation,site,site,local,city|residence,-,-,Check whether relocation applies before asking about a move.
+D04-035,RS,application,yes,privacy_read_and_agree,attest+consent,attest+consent,none,-,-,-,Keep the declaration of reading and the agreement together.
+D05-009,RS,specialist,yes,high_volume_retail_management_tenure,skill,skill,none,-,-,-,
+D05-010,RS,transferable,yes,retail_profit_and_performance,skill,skill,none,-,-,-,
+D05-011,RS,transferable,yes,retail_people_management,skill,skill,none,-,-,-,
+D05-012,RS,specialist,yes,inventory_and_loss_control,skill,skill,none,-,-,-,
+D05-013,RS,specialist,yes,social_content_and_store_events,skill,skill,none,-,-,-,
+D05-014,RS,specialist,yes,brand_merchandising,skill,skill,none,-,-,-,
+D06-006,SW,core,yes,city_unspecified,city,city,none,-,-,-,
+D06-010,SW,personal,yes,engineering_track,skill,skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D06-013,SW,application,yes,relocation_openness,site,site,none,-,-,-,
+D06-015,SW,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D07-005,SW,core,no,current_location,residence,residence,none,-,-,-,
+D07-015,SW,core,yes,sponsorship_role_employer_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D08-008,ML,application,yes,onsite_ability,site,site,none,-,-,-,
+D08-010,ML,core,yes,sponsorship_authorization_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D09-006,ML,core,no,current_location,residence,residence,none,-,-,-,
+D09-010,ML,shared,no,preferred_pair_if_different,preferred_family+preferred_given,preferred_family+preferred_given,none,-,legal_family+legal_given,-,Compare corresponding legal names only to decide whether a preferred-name exception applies.
+D09-012,ML,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D10-005,ML,core,yes,location_unspecified,residence,residence,none,-,-,-,Geographic lookup formats do not settle purpose. Preserve the original whole-place concept and clarification.
+D10-011,ML,application,yes,intended_work_country,site,site,none,-,-,-,
+D10-012,ML,application,no,other_work_country_details,site,site,none,-,-,-,
+D10-014,ML,core,yes,sponsorship_selected_country_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D11-007,PL,mixed,yes,local_or_relocation_status,city+site,site,local,city|residence,-,city,Distinguish already local from willingness and ability to relocate at offer.
+D11-008,PL,mixed,yes,authorization_us_status_category,immigration_status+work_auth,immigration_status+work_auth,none,-,sponsor_now,-,Only a residual immigration category calls for current sponsorship. Do not infer it from status.
+D12-006,PL,core,yes,city_unspecified,city,city,none,-,-,-,
+D12-010,PL,specialist,yes,production_cloud_management,skill,skill,none,-,-,-,
+D12-011,PL,specialist,yes,containers_and_orchestration,skill,skill,none,-,-,-,
+D12-012,PL,specialist,yes,deployment_pipeline,skill,skill,none,-,-,-,
+D12-013,PL,specialist,yes,infrastructure_scripting,skill,skill,none,-,-,-,
+D12-014,PL,specialist,yes,infrastructure_as_code,skill,skill,none,-,-,-,
+D12-017,PL,mixed,yes,sponsorship_or_transfer_now_or_future,sponsor_future+sponsor_now+transfer,sponsor_future+sponsor_now+transfer,none,-,-,-,
+D13-005,PL,core,yes,current_location,residence,residence,none,-,-,-,
+D13-013,PL,core,no,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D14-004,FD,core,yes,current_location,residence,residence,none,-,-,-,
+D14-005,FD,mixed,yes,country_dependent_office_willingness,country+site,site,national,country|residence|city+country,-,country,Check base and any named exception before US attendance. A city exception may require more detail.
+D15-007,FD,core,yes,city_unspecified,city,city,none,-,-,-,
+D16-009,FD,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D16-010,FD,application,yes,nearby_commutable_office,site,site,local,city|residence,-,-,Check proximity to the relevant office against the distance limit and verify attendance separately.
+D17-005,PM,core,no,current_location,residence,residence,none,-,-,-,
+D17-013,PM,mixed,yes,sponsorship_with_explanation,sponsor_future+sponsor_now+visa_explanation,sponsor_future+sponsor_now+visa_explanation,none,-,-,-,
+D18-007,PM,core,yes,city_unspecified,city,city,none,-,-,-,
+D18-013,PM,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D18-014,PM,application,yes,local_or_moving_and_hybrid,site,site,if_local,city|residence,-,-,An established move plan may settle location. Attendance still matters.
+D18-015,PM,core,yes,residence_state,state,state,none,-,-,-,
+D19-005,PM,core,yes,currently_us_based,country,country,none,-,-,-,National base is the fact requested. No separate workplace decision.
+D19-006,PM,core,yes,current_location,residence,residence,none,-,-,-,
+D19-009,PM,core,yes,sponsorship_maintenance_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D19-010,PM,specialist,yes,financial_platform_ownership_tenure,skill,skill,none,-,-,-,
+D19-011,PM,specialist,yes,payment_rail_product_ownership,skill,skill,none,-,-,-,
+D20-005,MK,core,yes,current_location,residence,residence,none,-,-,-,
+D20-014,MK,application,yes,full_time_onsite_commitment,site,site,none,-,-,-,
+D20-015,MK,mixed,yes,local_or_relocation_status,city+site,site,local,city|residence,-,city,Check area membership before considering relocation.
+D20-017,MK,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D20-018,MK,core,yes,residence_state,state,state,none,-,-,-,
+D20-022,MK,application,yes,accuracy_investigation_release,attest+consent,attest+consent,none,-,-,-,
+D20-024,MK,application,yes,agreement_inventory,attest+eligible,attest+eligible,none,-,-,-,Retain the certification and agreement scope. Any dispute over its label is separate from supporting evidence.
+D21-005,MK,core,no,current_location,residence,residence,none,-,-,-,
+D21-009,MK,specialist,yes,live_ad_campaign_lifecycle,skill,skill,none,-,-,-,
+D21-010,MK,specialist,yes,agency_client_communication,skill,skill,none,-,-,-,
+D21-011,MK,specialist,yes,monthly_single_account_media_budget,skill,skill,none,-,-,-,
+D21-012,MK,mixed,yes,us_authorized_without_sponsorship_now_future,scope_review+sponsor_future+sponsor_now+work_auth,scope_review+sponsor_future+sponsor_now+work_auth,none,-,-,-,Both readers proposed a future work permission code. Keep this scope issue separate from the evidence split and preserve the original key.
+D22-005,MK,application,yes,hybrid_or_relocation_status,site,site,if_local,city|residence,-,-,A relocation branch needs nonlocal status. A direct schedule commitment may suffice.
+D22-006,MK,core,yes,residence_city_state_country,city+country+state,city+country+state,none,-,-,-,
+D22-008,MK,application,no,referral_or_other_source_details,referral+source,referral+source,none,-,-,-,
+D22-010,MK,core,yes,sponsorship_role_employer_opt_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D22-012,MK,specialist,yes,marketing_domain_ownership,skill,skill,none,-,-,-,
+D22-013,MK,transferable,yes,marketing_sql_level,skill,skill,none,-,-,-,
+D22-014,MK,specialist,no,experimentation_responsibility_level,skill,skill,none,-,-,-,
+D22-015,MK,specialist,yes,annual_media_budget,skill,skill,none,-,-,-,
+D22-016,MK,transferable,yes,marketing_tool_use,skill,skill,none,-,-,-,
+D22-017,MK,specialist,yes,experimentation_program_outcome,narrative+skill,narrative+skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D22-018,MK,specialist,no,acquisition_or_revenue_outcome,narrative+skill,narrative+skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D24-008,BS,application,yes,intended_work_location,site,site,none,-,-,-,
+D24-010,BS,core,yes,sponsorship_us_this_employer_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D24-011,BS,application,yes,hybrid_and_travel,site,site,none,-,-,-,
+D25-010,BS,core,yes,current_location,residence,residence,none,-,-,-,
+D25-012,BS,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D26-012,PJ,core,yes,sponsorship_employer_case_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D28-006,PJ,core,yes,city_unspecified,city,city,none,-,-,-,
+D28-017,PJ,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D30-013,RS,application,yes,flexible_retail_schedule,site,site,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D30-014,RS,specialist,yes,retail_tenure,skill,skill,none,-,-,-,
+D31-005,RN,core,yes,residence_city,city,city,none,-,-,-,
+D31-028,RN,core,yes,sponsorship_now_or_future_including_opt_j1,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D31-033,RN,specialist,yes,accredited_nursing_graduation,skill,skill,none,-,degree+discipline+school,-,Program and award can help verify nursing education. Accreditation and completion require evidence.
+D31-034,RN,specialist,yes,nursing_exam_and_license,skill,skill,none,-,-,-,Timing is relative to hire. It does not request a preferred start date. Retain the deadline in the check.
+D31-035,RN,specialist,yes,related_professional_nursing_months,skill,skill,none,-,grad_expected,-,Check graduation only for the new graduate option. Zero related months does not mean no professional practice.
+D31-036,RN,specialist,yes,cardiac_life_support_by_start,skill,skill,none,-,start,-,A future certification branch depends on an applicable start date. Verify it for this role. A preferred start alone is insufficient.
+D31-037,RN,application,yes,residency_commute,site,site,none,-,-,-,
+D32-017,RN,core,yes,address_city,city,city,none,-,-,-,
+D32-018,RN,core,yes,address_state,state,state,none,-,-,-,
+D32-024,RN,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D33-006,RN,core,yes,city_unspecified,city,city,none,-,-,-,
+D33-018,RN,core,yes,sponsorship_authorization_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D33-022,RN,application,yes,job_travel_ability,site,site,none,-,-,-,
+D33-028,RN,mixed,yes,us_authorized_without_sponsorship_current,scope_review+sponsor_now+work_auth,scope_review+sponsor_now+work_auth,none,-,-,-,
+D33-036,RN,specialist,yes,rn_license_details,skill,skill,none,-,-,-,
+D33-037,RN,transferable,yes,unspecified_experience_years,skill,skill,none,-,-,-,
+D33-038,RN,specialist,yes,medical_record_documentation,skill,skill,none,-,-,-,
+D33-039,RN,personal,yes,oral_and_written_communication,skill,skill,none,-,-,-,
+D33-040,RN,transferable,yes,supervisory_history,skill,skill,none,-,-,-,
+D33-041,RN,specialist,yes,clinical_qualifications_inventory,skill,skill,none,-,-,-,
+D34-006,SW,transferable,yes,quantified_role_fit,narrative+skill,narrative+skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D34-007,SW,application,yes,posted_work_model_commitment,site,site,none,-,-,-,
+D34-009,SW,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D35-005,SW,mixed,yes,local_or_relocation_status,city+site,site,if_local,city|residence,-,city,The local branch needs current status. A direct refusal of onsite work may settle another branch.
+D35-006,SW,mixed,yes,sponsorship_or_us_renewal_now_or_future,renewal+sponsor_future+sponsor_now,renewal+sponsor_future+sponsor_now,none,-,-,-,
+D36-006,ML,core,yes,current_location,residence,residence,none,-,-,-,
+D36-015,ML,mixed,yes,employer_immigration_filing,sponsor_future+sponsor_now+status_rule,sponsor_future+sponsor_now+status_rule,none,-,immigration_status,-,A current nonimmigrant status can trigger the employer rule. Keep its scope and disclosure limits.
+D36-018,ML,application,yes,internship_availability,site,site,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D36-027,ML,application,yes,internship_office_choice,site,site,none,-,-,-,
+D36-028,ML,specialist,yes,ml_research,skill,skill,none,-,-,-,
+D37-013,ML,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D37-014,ML,application,yes,onsite_travel_openness,site,site,none,-,-,-,
+D37-017,ML,application,yes,unassisted_application_agreement,attest+human,attest+human,none,-,-,-,
+D37-018,ML,application,yes,unassisted_team_interest,human+narrative,human+narrative,none,-,-,-,
+D38-006,ML,core,yes,city_unspecified,city,city,none,-,-,-,
+D38-012,ML,specialist,yes,post_degree_ml_industry,skill,skill,none,-,degree+edu_end,-,Match the award to its completion date before measuring subsequent industry experience.
+D39-005,PL,core,no,current_location,residence,residence,none,-,-,-,
+D39-013,PL,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D39-015,PL,personal,no,browser_navigation_explanation,narrative+skill,narrative+skill,none,-,-,-,A fresh writing task may warrant a distinct classification. Leave it for separate review.
+D40-005,PL,core,yes,current_location,residence,residence,none,-,-,-,
+D40-012,PL,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D41-006,PL,core,yes,location_unspecified,residence,residence,none,-,-,-,
+D41-010,PL,core,yes,sponsorship_us_now_or_future_including_opt,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D41-011,PL,application,yes,weekly_office_ability,site,site,none,-,-,-,
+D42-005,FD,core,yes,current_location,residence,residence,none,-,-,-,
+D42-014,FD,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D42-021,FD,application,yes,seasonal_location,site,site,none,-,-,-,
+D42-027,FD,core,yes,california_residency,state,state,none,-,-,-,State residency itself is requested. Do not infer it from a city or a mailing record.
+D44-006,FD,core,no,current_location,residence,residence,none,-,-,-,
+D44-013,FD,core,yes,sponsorship_work_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D44-014,FD,application,yes,domestic_international_travel,site,site,none,-,-,-,
+D44-018,FD,core,yes,sponsorship_work_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D44-019,FD,application,yes,variable_monthly_travel,site,site,none,-,-,-,
+D46-006,PM,core,yes,location_unspecified,residence,residence,none,-,-,-,
+D46-016,PM,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D46-017,PM,mixed,yes,local_and_full_week_status,city+site,site,if_local,city|residence,-,city,Resolve the relevant office for local attendance or relocation. A remote-only choice may stand alone.
+D46-018,PM,application,no,other_work_model_details,site,site,none,-,-,-,
+D47-006,PM,core,yes,city_unspecified,city,city,none,-,-,-,
+D47-011,PM,core,yes,current_city_region,residence,residence,none,-,-,-,
+D47-012,PM,application,yes,near_hub_or_willing_to_move,site,site,if_local,city|residence,-,-,A confirmed willingness to move can settle the alternative to existing proximity.
+D47-013,PM,application,yes,fixed_onsite_schedule_comfort,site,site,none,-,-,-,
+D47-014,PM,mixed,yes,authorization_us_any_employer_now_and_future,work_auth+work_auth_future,work_auth+work_auth_future,none,-,-,-,
+D47-015,PM,core,yes,sponsorship_us_now_or_future_transfer_extension,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D48-007,MK,core,yes,city_unspecified,city,city,none,-,-,-,
+D48-012,MK,application,yes,travel_percentage_willingness,site,site,none,-,-,-,
+D48-016,MK,mixed,yes,address_locality_combined,city+postal+state,city+postal+state,none,-,-,-,
+D48-018,MK,mixed,yes,residence_and_commute,city+site,site,local,city|residence,-,city,Separate current residence in the area from practical ability to commute at the required frequency.
+D49-004,MK,application,yes,full_time_onsite_enthusiasm,site,site,none,-,-,-,
+D49-006,MK,transferable,yes,relevant_years_excluding_study,skill,skill,none,-,edu_end+edu_start,-,Check study intervals when excluding education from relevant tenure.
+D49-012,MK,core,yes,location_unspecified,residence,residence,none,-,-,-,
+D49-014,MK,core,yes,sponsorship_benefit_now_or_future_portability,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,Keep the employer definition in the written assessment. A policy is not another candidate fact.
+D50-007,MK,core,yes,city_unspecified,city,city,none,-,-,-,
+D50-025,MK,application,yes,weekly_office_ability,site,site,none,-,-,-,
+D51-005,BS,application,yes,onsite_enthusiasm,site,site,none,-,-,-,
+D51-007,BS,core,yes,sponsorship_benefit_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D53-005,BS,core,yes,current_location,residence,residence,none,-,-,-,
+D54-001,PJ,application,no,application_office_choice,site,site,none,-,-,-,
+D54-006,PJ,core,yes,current_location,residence,residence,none,-,-,-,
+D54-015,PJ,core,yes,sponsorship_visa_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D54-020,PJ,application,yes,unresolved_sms_notice_input,consent+other,consent+other,none,-,-,-,"The notice mentions a phone, but the expected entry remains unresolved. A consent notice is not a request for a number."
+D54-022,PJ,transferable,yes,enterprise_platform_experience,skill,skill,none,-,-,-,
+D54-023,PJ,personal,yes,outlook_calendar_rating,skill,skill,none,-,-,-,
+D54-024,PJ,specialist,yes,project_management_certification,skill,skill,none,-,-,-,
+D54-025,PJ,application,yes,hybrid_reporting_acknowledgment,attest+site,attest+site,none,-,-,-,
+D55-005,PJ,core,yes,current_location,residence,residence,none,-,-,-,
+D55-010,PJ,core,yes,sponsorship_us_this_employer_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D55-011,PJ,transferable,yes,implementation_delivery_example,narrative+skill,narrative+skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D55-012,PJ,transferable,yes,onboarding_prioritization_example,narrative+skill,narrative+skill,none,-,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D56-004,PJ,core,yes,location_unspecified,residence,residence,none,-,-,-,
+D56-006,PJ,core,yes,sponsorship_authorization_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D57-005,RS,core,yes,current_location,residence,residence,none,-,-,-,
+D58-005,RS,core,yes,current_location,residence,residence,none,-,-,-,
+D59-007,RN,specialist,yes,rn_license_status,skill,skill,none,-,-,-,
+D59-008,RN,specialist,yes,iv_experience_and_recent_practice,skill,skill,none,-,-,-,
+D59-010,RN,core,yes,sponsorship_us_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D60-006,RN,core,yes,sponsorship_us_maintenance_now_or_future,sponsor_future+sponsor_now,sponsor_future+sponsor_now,none,-,-,-,
+D60-009,RN,shared,no,highest_completed_education_school,education_level+school,education_level+school,none,-,-,-,Both institution and education level are directly requested in the full context.
+D60-010,RN,ambiguous,yes,multisite_or_healthcare_setting,skill,skill,none,-,-,-,
+D60-011,RN,specialist,yes,ambulatory_surgery_experience,skill,skill,none,-,-,-,
+D60-012,RN,ambiguous,yes,active_state_licensure_unspecified,skill,skill,none,-,-,-,

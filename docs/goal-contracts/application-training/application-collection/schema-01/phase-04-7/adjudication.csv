@@ -1,0 +1,40 @@
+ref,requestA,requestB,placeA,placeB,otherA,otherB,decision
+D03-012,site,site,local,local,-,-,Current proximity to an office. Clarify what counts as close.
+D04-033,site,site,local,local,-,-,Check whether relocation applies before asking about a move.
+D04-035,attest,attest,none,none,-,-,Keep the declaration of reading and the agreement together.
+D06-010,interest,skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D09-010,preferred_family+preferred_given,preferred_family+preferred_given,none,none,legal_family+legal_given,legal_family+legal_given,Compare corresponding legal names only to decide whether a preferred-name exception applies.
+D10-005,city+country+state,city+country+state,none,none,-,-,Geographic lookup formats do not settle purpose. Preserve the original whole-place concept and clarification.
+D11-007,site,site,local,local,-,-,Distinguish already local from willingness and ability to relocate at offer.
+D11-008,immigration_status+work_auth,immigration_status+work_auth,none,none,sponsor_now,sponsor_now,Only a residual immigration category calls for current sponsorship. Do not infer it from status.
+D14-005,site,site,national,national,-,-,Check base and any named exception before US attendance. A city exception may require more detail.
+D16-010,site,site,local,local,-,-,Check proximity to the relevant office against the distance limit and verify attendance separately.
+D18-014,site,site,if_local,if_local,-,-,An established move plan may settle location. Attendance still matters.
+D19-005,site,country,national,none,-,-,National base is the fact requested. No separate workplace decision.
+D20-015,site,site,local,local,-,-,Check area membership before considering relocation.
+D20-024,relationship,relationship,none,none,-,-,Retain the certification and agreement scope. Any dispute over its label is separate from supporting evidence.
+D21-012,scope_review+sponsor_future+sponsor_now+work_auth+work_auth_future,scope_review+sponsor_future+sponsor_now+work_auth+work_auth_future,none,none,-,-,Both readers proposed a future work permission code. Keep this scope issue separate from the evidence split and preserve the original key.
+D22-005,site,site,if_local,if_local,-,-,A relocation branch needs nonlocal status. A direct schedule commitment may suffice.
+D22-017,narrative,narrative+skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D22-018,narrative,narrative+skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D30-013,availability,eligible,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D31-033,skill,skill,none,none,degree+school,degree+discipline+school,Program and award can help verify nursing education. Accreditation and completion require evidence.
+D31-034,skill,skill,none,none,-,-,Timing is relative to hire. It does not request a preferred start date. Retain the deadline in the check.
+D31-035,skill,skill,none,none,grad_expected,edu_end,Check graduation only for the new graduate option. Zero related months does not mean no professional practice.
+D31-036,skill,skill,none,none,start,start,A future certification branch depends on an applicable start date. Verify it for this role. A preferred start alone is insufficient.
+D34-006,narrative,narrative+skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D35-005,site,site,if_local,if_local,-,-,The local branch needs current status. A direct refusal of onsite work may settle another branch.
+D36-015,sponsor_future+sponsor_now+status_rule,sponsor_future+sponsor_now+status_rule,none,none,immigration_status,immigration_status,A current nonimmigrant status can trigger the employer rule. Keep its scope and disclosure limits.
+D36-018,availability,eligible,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D38-012,skill,skill,none,none,degree+edu_end,degree+edu_end,Match the award to its completion date before measuring subsequent industry experience.
+D39-015,exercise,exercise,none,none,-,-,A fresh writing task may warrant a distinct classification. Leave it for separate review.
+D42-027,eligible,state,local,none,-,-,State residency itself is requested. Do not infer it from a city or a mailing record.
+D46-017,site,site,if_local,if_local,-,-,Resolve the relevant office for local attendance or relocation. A remote-only choice may stand alone.
+D47-012,site,site,if_local,if_local,-,-,A confirmed willingness to move can settle the alternative to existing proximity.
+D48-018,site,site,local,local,-,-,Separate current residence in the area from practical ability to commute at the required frequency.
+D49-006,skill,skill,none,none,edu_end+edu_start,edu_end+edu_start,Check study intervals when excluding education from relevant tenure.
+D49-014,sponsor_future+sponsor_now+status_rule,sponsor_future+sponsor_now,none,none,-,-,Keep the employer definition in the written assessment. A policy is not another candidate fact.
+D54-020,consent,consent,none,none,phone,-,"The notice mentions a phone, but the expected entry remains unresolved. A consent notice is not a request for a number."
+D55-011,narrative,narrative+skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D55-012,narrative,narrative+skill,none,none,-,-,Keep original field class. The alternative concerns terminology or a direct task rather than extra profile evidence.
+D60-009,education_level,education_level+school,none,none,-,-,Both institution and education level are directly requested in the full context.
