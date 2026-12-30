@@ -29,6 +29,14 @@ A combined question earns one control only when all its inputs are covered and n
 
 The optional workload differs. The nine support 56 of 380 optional controls, versus 208 with all 59 observed families. A dedicated LinkedIn control appears at 50 employers, including 29 optional. Website or other-link fields, GitHub and dedicated portfolio fields appear at 22, 14 and 12 employers respectively, always optional. Patreon separately allows a website or portfolio in a single control. Check for them even when the required list is clear. Preserve preferred destinations separately. All eight controls required inside optional entries and Rev’s one ambiguous requirement are excluded from both denominators.
 
+## If the goal is fewer interrupted applications
+
+The nine maximize required controls supported by any nine families under these groupings, assuming equal cost. We checked all 511 ways to remove one or more of the nine. The smallest loss averaged 20.5 controls per removed family when both sponsorship horizons were removed together. Each outside family can add at most seven required controls.
+
+**The best next step depends on what we count.** Adding the next four by frequency brings coverage to 419 controls and leaves the same 10 forms fully covered. Instead, adding current employer, legal name, preferred name and total cash brings coverage to 411 controls and **14 fully covered forms**, matching the expanded profile on that measure. Reign #006 and VICI #006 need current employer, Sycamore #001 and #003–004 need both name types, and SOVRA #007 needs total cash. These are all four additional cases under the main location assumption.
+
+Try confirming current employer when the evidence already supports it. Ask about the two name types or the exact pay basis only when a form calls for them. We chose these four after seeing the gaps. Check whether the pattern repeats on new employers before changing setup.
+
 ## Where an agent still needs help
 
 The 217 required controls outside the expanded profile break down as follows. Each control appears once here. Employers can appear in several rows.
