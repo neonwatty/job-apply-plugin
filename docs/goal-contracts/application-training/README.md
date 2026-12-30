@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-**60 of 210 targets reviewed through Submit. 30 of 30 role and stage combinations have two systems.** [Proposed analysis](application-collection/analysis-plan.md) · [Second systems](application-collection/pairs-01.md) · [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
+**60 of 210 targets reviewed through Submit. 30 of 30 role and stage combinations have two systems.** [Application analysis](application-collection/analysis-01.md) · [Analysis checklist](application-collection/analysis-plan.md) · [Second systems](application-collection/pairs-01.md) · [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
 
 [Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
 

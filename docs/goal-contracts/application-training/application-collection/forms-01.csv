@@ -1,0 +1,61 @@
+pair,side,employer,platform,id,total,required,optional,withinEntry,unclearStatus,core,extraProfile,residual,Applicant,Situation,Writing,Evidence,Terms,Scope,Unclear,boundary,trail
+BS-E,first,InstaLILY.AI,Greenhouse,breadth01-bs-e,13,3,10,0,0,3,0,0,0,0,0,0,0,0,0,See inventory,0
+BS-E,second,Monk,Ashby,pairs01-bs-e,9,8,1,0,0,6,0,2,0,1,1,0,0,0,0,See inventory,0
+BS-M,first,Coverbase,Ashby,breadth01-bs-m,11,9,2,0,0,7,0,2,0,2,0,0,0,0,0,See inventory,0
+BS-M,second,Daylight Security,Greenhouse,pairs01-bs-m,8,7,1,0,0,7,0,0,0,0,0,0,0,0,0,See inventory,0
+BS-S,first,Sycamore,Ashby,breadth01-bs-s,12,10,2,0,0,7,3,0,0,0,0,0,0,0,0,See inventory,0
+BS-S,second,Quiq,Lever,pairs01-bs-s,11,5,6,0,0,5,0,0,0,0,0,0,0,0,0,See inventory,0
+FD-E,first,Chalk,Ashby,breadth01-fd-e,9,9,0,0,0,6,0,3,0,1,1,0,0,0,0,Automation check outside fields,1
+FD-E,second,Palantir Technologies,Lever,pairs01-fd-e,30,18,12,0,0,7,6,5,3,1,0,0,0,0,0,See inventory,1
+FD-M,first,Tavily,Greenhouse,breadth01-fd-m,13,7,6,0,0,6,0,1,1,0,0,0,0,0,0,See inventory,0
+FD-M,second,Strala,Ashby,pairs01-fd-m,3,3,0,0,0,3,0,0,0,0,0,0,0,0,0,See inventory,0
+FD-S,first,BetterUp,Ashby,breadth01-fd-s,10,7,3,0,0,5,0,2,0,1,1,0,0,0,0,See inventory,0
+FD-S,second,Liatrio,Lever,pairs01-fd-s,21,14,7,0,0,10,0,4,1,2,0,0,1,0,0,See inventory,0
+MK-E,first,Daily Wire,Lever,breadth01-mk-e,25,19,6,0,0,7,0,12,3,4,0,0,1,0,0,See inventory,4
+MK-E,second,GuidePoint Security,Greenhouse,pairs01-mk-e,21,17,4,0,0,8,4,5,0,2,0,0,1,0,0,See inventory,2
+MK-M,first,Silverback Strategies,Lever,breadth01-mk-m,17,11,6,0,0,5,0,6,0,1,0,3,1,1,0,See inventory,0
+MK-M,second,Rogo,Ashby,pairs01-mk-m,14,13,1,0,0,7,1,5,0,1,1,1,2,0,0,See inventory,0
+MK-S,first,Rev,Ashby,breadth01-mk-s,21,14,6,0,1,5,1,8,0,1,0,5,1,0,0,See inventory,1
+MK-S,second,Fanatics Inc.,Greenhouse,pairs01-mk-s,34,16,18,0,0,9,2,5,0,3,0,0,0,0,0,See inventory,2
+ML-E,first,Bot Auto,Greenhouse,breadth01-ml-e,22,9,13,0,0,8,0,1,0,1,0,0,0,0,0,See inventory,0
+ML-E,second,Match Group,Lever,pairs01-ml-e,32,18,14,0,0,6,5,7,0,3,0,1,0,1,0,See inventory,2
+ML-M,first,Zoox,Lever,breadth01-ml-m,17,7,10,0,0,5,0,2,1,0,0,0,0,0,0,See inventory,1
+ML-M,second,Adapter,Greenhouse,pairs01-ml-m,18,13,5,0,0,7,3,3,2,1,0,0,0,0,0,Applicant only,0
+ML-S,first,Quora,Ashby,breadth01-ml-s,20,11,9,0,0,8,0,3,1,2,0,0,0,0,0,See inventory,0
+ML-S,second,DoorDash,Greenhouse,pairs01-ml-s,26,20,6,0,0,11,0,9,6,0,0,1,0,0,0,See inventory,2
+PJ-E,first,Lincoln Property Company,Greenhouse,breadth01-pj-e,24,18,6,0,0,8,1,9,4,1,0,0,1,0,0,See inventory,3
+PJ-E,second,Tevora,Lever,pairs01-pj-e,31,20,11,0,0,7,1,12,3,0,1,3,1,0,1,See inventory,3
+PJ-M,first,Walkup Studio,Greenhouse,breadth01-pj-m,12,4,8,0,0,4,0,0,0,0,0,0,0,0,0,See inventory,0
+PJ-M,second,PetDesk,Lever,pairs01-pj-m,13,9,4,0,0,7,0,2,0,0,0,2,0,0,0,See inventory,0
+PJ-S,first,Sparksoft Corporation,Greenhouse,breadth01-pj-s,21,17,4,0,0,10,2,5,2,1,0,0,1,0,0,Check later interview rules,1
+PJ-S,second,SOVRA,Ashby,pairs01-pj-s,10,7,3,0,0,6,1,0,0,0,0,0,0,0,0,See inventory,0
+PL-E,first,Vals AI,Ashby,breadth01-pl-e,9,7,2,0,0,4,1,2,1,1,0,0,0,0,0,Applicant only,0
+PL-E,second,Rocket Partners,Lever,pairs01-pl-e,15,5,10,0,0,5,0,0,0,0,0,0,0,0,0,See inventory,0
+PL-M,first,Tekmetric,Greenhouse,breadth01-pl-m,18,17,1,0,0,9,1,7,0,0,0,5,1,0,0,See inventory,1
+PL-M,second,The Voleon Group,Ashby,pairs01-pl-m,13,6,7,0,0,6,0,0,0,0,0,0,0,0,0,See inventory,0
+PL-S,first,Reign,Lever,breadth01-pl-s,14,6,8,0,0,5,1,0,0,0,0,0,0,0,0,See inventory,0
+PL-S,second,Patreon,Ashby,pairs01-pl-s,15,9,6,0,0,7,0,2,0,1,0,0,0,0,0,See inventory,1
+PM-E,first,Deploy,Lever,breadth01-pm-e,15,7,8,0,0,4,1,2,0,0,0,0,0,1,0,See inventory,1
+PM-E,second,Fin,Ashby,pairs01-pm-e,3,3,0,0,0,3,0,0,0,0,0,0,0,0,0,See inventory,0
+PM-M,first,Garner Health,Greenhouse,breadth01-pm-m,21,13,8,0,0,11,0,2,0,1,0,0,1,0,0,See inventory,0
+PM-M,second,Valkai,Ashby,pairs01-pm-m,29,12,17,0,0,7,4,1,0,1,0,0,0,0,0,See inventory,0
+PM-S,first,Cari,Ashby,breadth01-pm-s,12,12,0,0,0,8,1,3,0,0,0,2,0,0,0,See inventory,1
+PM-S,second,Axon,Greenhouse,pairs01-pm-s,23,20,3,0,0,9,2,9,3,4,0,0,0,0,0,See inventory,2
+RN-E,first,Lewis County General Hospital,Greenhouse,pilot-20261229-01,15,11,4,0,0,8,2,1,1,0,0,0,0,0,0,See inventory,0
+RN-E,second,Henry Ford Health,SmartRecruiters,breadth01-rn-e,42,18,20,4,0,7,0,11,2,2,1,4,0,0,0,See inventory,2
+RN-M,first,Luminis Health,Greenhouse,breadth01-rn-m,35,21,14,0,0,10,2,9,4,1,0,0,1,0,0,See inventory,3
+RN-M,second,Biograph,Ashby,pairs01-rn-m,10,7,3,0,0,5,0,2,0,0,0,2,0,0,0,See inventory,0
+RN-S,first,Lubbock Heart & Surgical Hospital,Greenhouse,breadth01-rn-s,41,38,3,0,0,8,9,21,4,4,0,6,1,1,0,See inventory,5
+RN-S,second,Compass Surgical Partners,Ashby,pairs01-rn-s,14,11,3,0,0,6,1,4,0,0,0,3,1,0,0,See inventory,0
+RS-E,first,Aviator Nation,Greenhouse,breadth01-rs-e,14,7,7,0,0,7,0,0,0,0,0,0,0,0,0,See inventory,0
+RS-E,second,VICI,Lever,pairs01-rs-e,12,6,6,0,0,5,1,0,0,0,0,0,0,0,0,See inventory,0
+RS-M,first,Squishable,Greenhouse,breadth01-rs-m,17,12,5,0,0,7,0,5,0,3,0,1,0,0,0,See inventory,1
+RS-M,second,Dolls Kill,Lever,pairs01-rs-m,11,6,5,0,0,6,0,0,0,0,0,0,0,0,0,See inventory,0
+RS-S,first,Salomon,SmartRecruiters,pilot-20261229-05,35,6,25,4,0,5,0,1,1,0,0,0,0,0,0,See inventory,0
+RS-S,second,Comfrt,Greenhouse,pilot-20261229-06,21,15,6,0,0,7,0,8,0,0,0,6,1,0,0,See inventory,1
+SW-E,first,ZipRecruiter,Greenhouse,breadth01-sw-e,19,15,4,0,0,9,4,2,0,1,0,1,0,0,0,See inventory,0
+SW-E,second,Hedge Specialty,Ashby,pairs01-sw-e,10,8,2,0,0,5,0,3,0,1,1,1,0,0,0,See inventory,0
+SW-M,first,Perplexity,Ashby,pilot-20261229-03,11,11,0,0,0,6,0,5,3,1,1,0,0,0,0,Unassisted answers and separate exercise,0
+SW-M,second,Concept Reply,Lever,pilot-20261229-04,20,12,8,0,0,9,1,2,1,1,0,0,0,0,0,See inventory,0
+SW-S,first,Agiloft,Lever,breadth01-sw-s,20,9,11,0,0,7,1,1,0,0,0,0,1,0,0,See inventory,0
+SW-S,second,Cloaked,Ashby,pairs01-sw-s,6,6,0,0,0,4,1,1,0,1,0,0,0,0,0,See inventory,0

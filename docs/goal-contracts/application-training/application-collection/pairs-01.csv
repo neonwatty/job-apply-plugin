@@ -1,0 +1,31 @@
+cell,first,second,requiredFirst,requiredSecond,shared,onlyFirst,onlySecond,phone,linkedin,auth,sponsorship,pay,workplace,qualifications,decision,referral_source
+BS-E,InstaLILY.AI,Monk,3,8,email name,,linkedin resume sponsor_future sponsor_now work_auth,neither,second,second,second,neither,second,neither,neither,neither
+BS-M,Coverbase,Daylight Security,9,7,email linkedin name phone_record resume,sponsor_future sponsor_now work_auth,,both,both,first,first,neither,first,neither,neither,neither
+BS-S,Sycamore,Quiq,10,5,email linkedin locality phone_record,legal_name preferred_name resume sponsor_future sponsor_now work_auth,name,both,both,first,first,neither,neither,neither,neither,neither
+FD-E,Chalk,Palantir Technologies,9,18,email locality name resume,linkedin phone_record,discipline grad_expected high_grad high_school languages school sponsor_future sponsor_now work_auth,first,first,second,second,neither,both,neither,second,both
+FD-M,Tavily,Strala,7,3,email name,locality phone_record,resume,first,neither,neither,neither,neither,neither,neither,first,neither
+FD-S,BetterUp,Liatrio,7,14,email name resume sponsor_future sponsor_now,phone_record,linkedin work_auth,first,second,second,both,second,both,neither,second,neither
+MK-E,Daily Wire,GuidePoint Security,19,17,email locality name phone_record resume,sponsor_future sponsor_now,employment_visa postal preferred_name street_address work_auth,both,neither,second,first,both,both,neither,first,both
+MK-M,Silverback Strategies,Rogo,11,13,email linkedin name resume sponsor_future sponsor_now work_auth,phone_record,locality school,first,both,both,both,both,second,both,neither,neither
+MK-S,Rev,Fanatics Inc.,14,16,email locality resume sponsor_future sponsor_now,legal_name work_auth,base_pay name phone_record proof,second,neither,first,both,second,both,first,neither,both
+ML-E,Bot Auto,Match Group,9,18,email name phone_record resume sponsor_future sponsor_now work_auth,,degree grad_expected hourly_pay locality school studying,both,neither,both,both,second,both,second,neither,second
+ML-M,Zoox,Adapter,7,13,email name phone_record resume sponsor_future sponsor_now,,degree discipline school,both,neither,neither,both,neither,second,neither,both,first
+ML-S,Quora,DoorDash,11,20,email linkedin locality name phone_record resume sponsor_future sponsor_now work_auth,,,both,both,both,both,neither,first,second,both,second
+PJ-E,Lincoln Property Company,Tevora,18,20,email name phone_record resume sponsor_future sponsor_now work_auth,start,education_level locality,both,neither,both,both,both,second,second,both,both
+PJ-M,Walkup Studio,PetDesk,4,9,email name resume,,locality phone_record sponsor_future sponsor_now work_auth,second,neither,second,second,neither,neither,second,neither,neither
+PJ-S,Sparksoft Corporation,SOVRA,17,7,email locality name resume sponsor_future sponsor_now work_auth,clearance education_level linkedin phone_record,total_cash,first,first,both,both,both,neither,neither,first,neither
+PL-E,Vals AI,Rocket Partners,7,5,email name resume work_auth,immigration_status locality phone_record,sponsor_future sponsor_now,first,neither,both,second,neither,first,neither,first,neither
+PL-M,Tekmetric,The Voleon Group,17,6,email locality name resume sponsor_future sponsor_now work_auth,linkedin phone_record transfer,,first,first,both,both,first,neither,first,neither,first
+PL-S,Reign,Patreon,6,9,email locality name phone_record resume,current_company,linkedin sponsor_future sponsor_now,both,second,neither,second,neither,second,neither,neither,second
+PM-E,Deploy,Fin,7,3,email name resume,gpa phone_record sponsor_future sponsor_now,,first,neither,neither,first,neither,neither,neither,neither,first
+PM-M,Garner Health,Valkai,13,12,email linkedin locality phone_record resume sponsor_future sponsor_now work_auth,name,employer legal_name preferred_name,both,both,both,both,first,both,neither,neither,neither
+PM-S,Cari,Axon,12,20,email locality phone_record resume sponsor_future sponsor_now work_auth,legal_name linkedin,name proof work_auth_future,both,first,both,both,neither,second,first,second,first
+RN-E,Lewis County General Hospital,Henry Ford Health,11,18,email locality name,phone_record postal resume street_address,sponsor_future sponsor_now work_auth,first,neither,second,second,neither,second,second,both,second
+RN-M,Luminis Health,Biograph,21,7,email name resume sponsor_future sponsor_now work_auth,locality phone_record postal street_address,,first,neither,both,both,first,neither,second,first,neither
+RN-S,Lubbock Heart & Surgical Hospital,Compass Surgical Partners,38,11,email name phone_record resume sponsor_future sponsor_now work_auth,degree discipline edu_end edu_start education_level locality school start,street_address,both,neither,both,both,both,first,both,first,first
+RS-E,Aviator Nation,VICI,7,6,email name phone_record resume,work_auth,current_company locality,both,neither,first,neither,neither,neither,neither,neither,neither
+RS-M,Squishable,Dolls Kill,12,6,email name phone_record resume,work_auth,linkedin locality,both,second,first,neither,neither,first,first,neither,neither
+RS-S,Salomon,Comfrt,6,15,email name resume,,phone_record work_auth,second,neither,second,neither,second,neither,second,first,second
+SW-E,ZipRecruiter,Hedge Specialty,15,8,email name resume sponsor_future sponsor_now work_auth,degree grad_expected locality phone_record school,,first,neither,both,both,neither,both,both,neither,neither
+SW-M,Perplexity,Concept Reply,11,12,email locality name phone_record resume sponsor_future sponsor_now,,base_pay linkedin total_pay work_auth,both,second,second,both,second,both,neither,both,neither
+SW-S,Agiloft,Cloaked,9,6,email linkedin name resume sponsor_future sponsor_now,phone_record start work_auth,locality renewal,first,both,first,both,first,second,neither,neither,neither
