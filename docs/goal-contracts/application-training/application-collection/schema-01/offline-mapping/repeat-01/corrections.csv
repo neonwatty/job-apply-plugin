@@ -1,0 +1,5 @@
+ref,old,new,check
+D05-015,pay,base_pay,"Use the applicant's target base salary range for the role. Check currency and period. The advertised band and a separate bonus are context."
+D31-032,narrative,interest,"Identify the intended nursing development plan among six listed choices. The number of allowed selections remains unclear."
+D33-023,attest,eligible,"Check ability to comply with a smoke-free workplace policy. Neither smoking history nor certification is requested."
+D48-018,city+site,residence+site,"Confirm current residence in the surrounding area and ability to commute to the specified office five to six days a week. Clarify the conflict with the posted office percentage. Do not require residence within the county boundary."

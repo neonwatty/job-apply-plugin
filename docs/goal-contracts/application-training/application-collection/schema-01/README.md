@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Offline mapping results](offline-mapping/README.md) · [Current evaluation instructions](offline-mapping/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
+**[Current development repeat](offline-mapping/repeat-01/README.md) · [Current evaluation instructions](offline-mapping/repeat-01/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -40,7 +40,7 @@ Among the 13 forms in the middle row after screening, four are in B2B sales, thr
 
 ## Comparing future runs
 
-**Assume full permission automatically for every offline evaluation case.** Use the [mapping instructions](offline-mapping/prompt.md) for every observed control. No candidate permission check, handoff, missing answer or restriction can exclude a question or determine the mapping score. Consent and declarations still have meanings to identify. This default applies only to offline testing. Live permissions and product behavior are unchanged.
+**Assume full permission automatically for every offline evaluation case.** Use the [mapping instructions](offline-mapping/repeat-01/prompt.md) with the [four versioned corrections](offline-mapping/repeat-01/corrections.csv) for every observed control. No candidate permission check, handoff, missing answer or restriction can exclude a question or determine the mapping score. Consent and declarations still have meanings to identify. This default applies only to offline testing. Live permissions and product behavior are unchanged.
 
 Measure the requested concepts first, then check specialist topics and material qualifications separately. Keep supporting evidence distinct from the request. Report exact field matches and forms with every required field mapped correctly. Show core, occupation and wording differences independently. Preserve ambiguous cases for review.
 
@@ -51,6 +51,7 @@ Use the same schema and observations when comparing agents. When comparing schem
 - [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
 
 - [x] **[Diagnose the 39 required concept differences](offline-mapping/audit-39/README.md).** Compare both interpretations with the forms, separate code-only lookup risks and keep the original grades.
+- [x] **[Development repeat](offline-mapping/repeat-01/README.md).** Compare eight lookup cases and rescore all 60 forms on both keys. On the corrected key 42 forms matched all required concepts, 56 preserved meaning and 39 passed concepts, topics and meaning together. Six reserved targets remain sealed.
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. That phase stopped before candidate answers.
 - [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue was how a lookup separates present residence from willingness to move or commute.
 - [x] **4.6 · [Focused prompt comparison](phase-04-6/README.md).** Repeat all 60 readings and reviews with the schema fixed. Mixed location questions improved from 1 / 7 to 6 / 7 strict matches. Strict core-only matches fell from 451 / 455 to 449 / 455. Keep the earlier prompt as the baseline.
