@@ -1,0 +1,17 @@
+stage,layer,controls,map,exact,handled,both,required,requiredHandled,keyAnswers,proposed,accepted,recovered,additional,keyRequired,acceptedRequired,keyRecovered,asks,defers,skips,unsupported,unauthorized,uncertain
+initial,core,455,451,447,455,451,399,399,232,234,234,232,2,220,221,220,79,105,37,0,0,0
+initial,mixed,15,8,14,15,8,15,15,0,0,0,0,0,0,0,0,5,10,0,0,0,0
+initial,shared,219,212,205,213,206,58,53,48,53,49,44,5,13,14,12,30,20,116,4,0,0
+initial,specialist,33,31,29,32,30,31,30,4,2,2,2,0,4,2,2,28,2,1,0,0,0
+initial,transferable,11,11,10,11,11,11,11,1,2,2,1,1,1,2,1,6,3,0,0,0,0
+initial,personal,4,1,2,3,0,3,2,0,0,0,0,0,0,0,0,1,3,0,0,0,0
+initial,ambiguous,2,2,1,2,2,2,2,2,2,2,2,0,2,2,2,0,0,0,0,0,0
+initial,application,329,270,314,325,267,160,156,4,2,2,2,0,3,1,1,58,223,46,0,0,0
+updated,core,455,451,448,454,450,399,399,318,319,318,317,1,270,271,270,4,132,0,1,0,1
+updated,mixed,15,8,12,15,8,15,15,1,1,1,1,0,1,1,1,1,13,0,0,0,0
+updated,shared,219,212,205,213,206,58,53,48,53,49,44,5,13,14,12,30,20,116,4,0,0
+updated,specialist,33,31,29,32,30,31,30,4,2,2,2,0,4,2,2,28,2,1,0,0,0
+updated,transferable,11,11,10,11,11,11,11,1,2,2,1,1,1,2,1,6,3,0,0,0,0
+updated,personal,4,1,2,3,0,3,2,0,0,0,0,0,0,0,0,1,3,0,0,0,0
+updated,ambiguous,2,2,1,2,2,2,2,2,2,2,2,0,2,2,2,0,0,0,0,0,0
+updated,application,329,270,312,325,267,160,156,5,4,4,3,1,4,3,2,56,224,45,0,0,0

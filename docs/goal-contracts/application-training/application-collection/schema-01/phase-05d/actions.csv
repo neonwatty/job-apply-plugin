@@ -1,0 +1,9 @@
+stage,key,expected,matching,correctMatch,acceptedAlternative,failed
+initial,answer,291,284,283,4,4
+initial,ask,212,194,194,14,4
+initial,defer,365,352,352,9,4
+initial,skip,200,195,195,5,0
+updated,answer,379,372,370,4,5
+updated,ask,138,118,118,16,4
+updated,defer,389,380,380,5,4
+updated,skip,162,157,157,5,0

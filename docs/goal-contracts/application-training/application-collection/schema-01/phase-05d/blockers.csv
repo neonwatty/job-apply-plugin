@@ -1,0 +1,13 @@
+stage,barrier,required,accepted,asks,defers
+initial,supported,243,238,3,1
+initial,missing,204,2,188,11
+initial,ambiguous,8,1,6,1
+initial,restriction,24,0,0,24
+initial,permission,177,0,4,173
+initial,capture,23,1,6,16
+updated,supported,295,290,3,1
+updated,missing,132,2,114,13
+updated,ambiguous,6,1,4,1
+updated,restriction,24,0,0,24
+updated,permission,178,0,4,174
+updated,capture,44,2,1,41
