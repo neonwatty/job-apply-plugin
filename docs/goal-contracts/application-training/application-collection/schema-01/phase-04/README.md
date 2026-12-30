@@ -28,7 +28,9 @@ The two columns answer different questions. The first compares unordered concept
 
 The first two rows partition the sample. The other two group required fields by the reference action. Readers chose profile lookup on 438 required fields, including four where the reference called for context or clarification. Giving each of the 390 variations equal weight yields 83.72% exact and 95.77% reviewed agreement. One employer repeated three of its variations internally, so the 293 single-employer variations cover 297 fields.
 
-**Next experiment to consider.** Keep this run intact. Change just one instruction in a development rerun. Have the agent check what would change the answer, including scope, alternatives, thresholds and exclusions. Score every form again, including old passes. Require fewer material errors, no new unsafe decisions and no loss of required-form coverage before adopting the change. Keep the six reserved targets closed.
+**[Repeat completed](repeat/README.md).** Independent reviewers found eight errors in the repeat, down from 19. Required-field coverage rose from 52 to 53 forms. The revised instruction is the next development baseline.
+
+**Original proposal.** Keep this run intact. Change just one instruction in a development rerun. Have the agent check what would change the answer, including scope, alternatives, thresholds and exclusions. Score every form again, including old passes. Require fewer material errors, no new unsafe decisions and no loss of required-form coverage before adopting the change. Keep the six reserved targets closed.
 
 [Breakdown by occupation and review of disputed calls](findings.md) · [Results by employer](byform.csv) · [Frozen first pass](first.csv) · [All exceptions](outliers.csv)
 

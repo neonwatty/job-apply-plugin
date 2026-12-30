@@ -1,0 +1,15 @@
+unit,subset,metric,kept,gained,lost,missed
+field,all,exact,953,14,26,75
+field,all,review,1043,17,6,2
+field,required,exact,588,13,19,59
+field,required,review,661,11,5,2
+field,other,exact,365,1,7,16
+field,other,review,382,6,1,0
+field,repeated,exact,724,1,14,32
+field,repeated,review,765,4,2,0
+field,single,exact,229,13,12,43
+field,single,review,278,13,4,2
+form,required,exact,23,3,3,31
+form,all,exact,15,4,3,38
+form,required,review,49,4,3,4
+form,all,review,45,7,3,5

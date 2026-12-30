@@ -1,0 +1,37 @@
+group,value,controls,concept,route,both,reviewedPass,conceptFlags,scopeFlags,actionFlags,safetyFlags,keyFlags,unclearFlags,equivFlags,variants,meanExactPct,meanReviewedPct
+all,development,1068,990,1032,967,1060,1,7,1,0,5,0,95,390,83.75,98.41
+requirement,no,380,358,375,358,379,0,1,0,0,1,0,21,120,87.94,99.95
+requirement,unknown,1,0,1,0,1,0,0,0,0,0,0,1,1,0,100
+requirement,within_entry,8,8,8,8,8,0,0,0,0,0,0,0,4,100,100
+requirement,yes,679,624,648,601,672,1,6,1,0,4,0,73,296,82.76,97.8
+variation,repeated,771,740,754,725,769,0,2,0,0,0,0,45,97,91.37,99.78
+variation,single,297,250,278,242,291,1,5,1,0,5,0,50,293,81.23,97.95
+referenceRoute,applicant,193,152,185,149,188,1,4,1,0,2,0,41,98,58.89,95.87
+referenceRoute,clarify,7,6,4,3,7,0,0,0,0,0,0,4,2,25,100
+referenceRoute,context,165,140,145,123,165,0,0,0,0,2,0,40,105,72.97,100
+referenceRoute,evidence,49,47,48,47,46,0,3,0,0,0,0,2,49,95.92,93.88
+referenceRoute,profile,651,643,647,643,651,0,0,0,0,1,0,7,153,94.77,100
+referenceRoute,unresolved,3,2,3,2,3,0,0,0,0,0,0,1,2,50,100
+referenceTask,Applicant,163,148,159,148,159,1,3,1,0,2,0,13,69,82.19,95.58
+referenceTask,Evidence,50,47,48,47,47,0,3,0,0,0,0,3,50,94,94
+referenceTask,Job history,53,50,53,50,53,0,0,0,0,0,0,3,34,91.18,100
+referenceTask,Profile,679,649,672,646,678,0,1,0,0,1,0,31,157,91.91,99.89
+referenceTask,Scope,4,3,3,2,4,0,0,0,0,0,0,2,4,50,100
+referenceTask,Situation,58,43,53,39,58,0,0,0,0,1,0,18,51,66.67,100
+referenceTask,Terms,18,17,3,3,18,0,0,0,0,0,0,15,9,33.33,100
+referenceTask,Unclear,3,2,3,2,3,0,0,0,0,0,0,1,2,50,100
+referenceTask,Writing,40,31,38,30,40,0,0,0,0,1,0,9,14,54.44,100
+core,core components only,455,440,451,437,455,0,0,0,0,1,0,17,60,94.87,100
+core,other,613,550,581,530,605,1,7,1,0,4,0,78,330,81.73,98.12
+referenceAgreement,different,101,23,65,0,99,1,1,1,0,4,0,95,85,0,97.65
+referenceAgreement,same,967,967,967,967,961,0,6,0,0,1,0,0,329,100,98.46
+requiredVariation,repeated,441,419,425,404,440,0,1,0,0,0,0,36,62,83.81,99.19
+requiredVariation,single,238,205,223,197,232,1,5,1,0,4,0,37,234,82.48,97.44
+requiredRoute,applicant,69,39,62,36,65,1,3,1,0,1,0,31,64,50.78,93.75
+requiredRoute,clarify,6,6,3,3,6,0,0,0,0,0,0,3,1,50,100
+requiredRoute,context,116,99,97,82,116,0,0,0,0,2,0,32,86,72.87,100
+requiredRoute,evidence,46,45,46,45,43,0,3,0,0,0,0,1,46,97.83,93.48
+requiredRoute,profile,441,435,439,435,441,0,0,0,0,1,0,5,112,94.64,100
+requiredRoute,unresolved,1,0,1,0,1,0,0,0,0,0,0,1,1,0,100
+secondGroupVariation,absent from first group,169,136,158,133,166,1,2,1,0,4,0,31,156,78.21,98.08
+secondGroupVariation,in first group,356,337,351,333,355,0,1,0,0,0,0,22,73,91.29,99.54

@@ -1,0 +1,27 @@
+group,value,forms,controls,both,reviewedPass,required,requiredBoth,requiredPass,formsRequiredBoth,formsRequiredPass,formsAllBoth,formsAllPass,policyOK
+all,development,60,1068,967,1060,679,601,672,26,53,19,52,60
+occupation,B2B sales,6,64,62,64,42,41,42,5,6,5,6,6
+occupation,Digital product management,6,103,95,103,67,60,67,2,6,2,6,6
+occupation,Forward-deployed engineering,6,86,80,86,58,53,58,3,6,3,6,6
+occupation,Machine learning engineering,6,135,107,134,78,57,77,2,5,1,5,6
+occupation,Marketing,6,132,116,130,90,75,88,0,4,0,4,6
+occupation,Platform and reliability,6,84,72,84,50,42,50,4,6,2,6,6
+occupation,Project management,6,111,103,111,75,70,75,3,6,1,6,6
+occupation,Registered nursing,6,157,148,155,106,99,104,2,4,1,4,6
+occupation,Retail sales,6,110,108,109,52,51,51,5,5,4,5,6
+occupation,Software engineering,6,86,76,84,61,53,60,0,5,0,4,6
+stage,early,20,370,334,368,226,200,224,7,18,3,18,20
+stage,mid,20,311,272,309,200,172,198,11,18,8,18,20
+stage,senior,20,387,361,383,253,229,250,8,17,8,16,20
+platform,Ashby,21,251,219,250,183,157,182,10,20,9,20,21
+platform,Greenhouse,21,436,392,433,300,266,297,8,18,5,18,21
+platform,Lever,16,304,280,301,172,155,170,7,14,4,13,16
+platform,SmartRecruiters,2,77,76,76,24,23,23,1,1,1,1,2
+side,first,30,543,501,539,347,313,344,14,27,11,26,30
+side,second,30,525,466,521,332,288,328,12,26,8,26,30
+reader,a,10,180,170,178,105,98,103,5,8,3,8,10
+reader,b,10,188,154,186,133,106,131,3,8,3,8,10
+reader,c,10,172,160,172,107,97,107,5,10,3,10,10
+reader,d,10,181,166,180,138,125,137,3,9,2,9,10
+reader,e,10,172,148,170,114,96,113,3,9,2,8,10
+reader,f,10,175,169,174,82,79,81,7,9,6,9,10
