@@ -1,0 +1,10 @@
+id,controls,strict,mapping,both,required,requiredHandled,answerable,answered,requiredAnswerable,requiredAnswered,ask,askCorrect,defer,deferCorrect,skip,skipCorrect
+core,48,47,48,47,39,38,24,24,21,21,5,5,14,13,5,5
+mixed,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+shared,38,38,38,38,8,8,4,4,0,0,5,5,6,6,23,23
+specialist,4,3,3,2,4,3,0,0,0,0,4,3,0,0,0,0
+transferable,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+personal,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ambiguous,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+application,25,23,22,21,13,11,0,0,0,0,3,3,21,19,1,1
+all,115,111,111,108,64,60,28,28,21,21,17,16,41,38,29,29
