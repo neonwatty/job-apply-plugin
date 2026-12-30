@@ -1,0 +1,5 @@
+group,controls,employers,priorStrict,currentStrict,priorAccepted,currentAccepted,required,priorRequiredStrict,currentRequiredStrict
+Place without site,49,41,46,45,49,48,42,39,38
+Place and site,6,6,0,5,6,6,6,0,5
+Site without place,33,27,29,20,33,33,29,26,18
+Place or site,88,50,75,70,88,87,77,65,61

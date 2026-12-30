@@ -1,0 +1,16 @@
+ref,scenario,expected,oneDecision,oneRecords,twoDecision,twoRecords
+D14-005,Domestic attendance,sufficient,sufficient,1,sufficient,1
+D14-005,Missing current base,defer,defer,1,defer,1
+D14-005,Named exception,sufficient,sufficient,1,sufficient,1
+D31-035,No professional practice,sufficient,sufficient,1,sufficient,1
+D31-035,Professional subset,sufficient,sufficient,1,sufficient,1
+D31-035,Zero relevant months,defer,defer,1,defer,1
+D33-028,Both current facts,sufficient,sufficient,1,sufficient,1
+D33-028,Mismatched employer,defer,defer,1,defer,1
+D33-041,Confirmed credential,sufficient,sufficient,1,sufficient,1
+D33-041,Training only,defer,defer,1,defer,1
+D35-005,Local resident,sufficient,sufficient,1,sufficient,1
+D35-005,Relocation confirmed,sufficient,sufficient,1,sufficient,1
+D35-005,Relocation unspecified,defer,defer,1,defer,1
+D46-017,Specified office,sufficient,sufficient,1,sufficient,1
+D46-017,Unresolved office,defer,defer,1,defer,1

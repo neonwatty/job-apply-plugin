@@ -1,0 +1,7 @@
+ref,meaning,need,check
+D03-012,Office proximity,Current base,Proximity is undefined. Check the intended radius before deciding.
+D04-033,Conditional relocation,Current base,Determine whether relocation applies before asking about it.
+D16-010,Distance and attendance,Current base or distance confirmation,A city alone cannot establish a 45-mile limit. Check the relevant office and minimum attendance.
+D18-014,Current base or planned move,Conditional,Preserve the alternative and check attendance in either branch.
+D22-005,Attendance or nonlocal relocation,Conditional,A separate nonlocal choice may require present base. Verify willingness and the weekly schedule.
+D47-012,Proximity or relocation,Conditional,Either condition may suffice. Avoid collecting residence when a confirmed intention settles the decision.

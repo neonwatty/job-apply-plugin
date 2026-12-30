@@ -1,0 +1,15 @@
+role,topic,employers,controls,concepts,firstAction,exact,reviewed,strict,required,requiredExact,requiredReviewed,requiredStrict,formsExact,formsReviewed,formsStrict,formsWithRequired,requiredFormsStrict,topicExact,topicAndReview,requiredTopicAndReview,formsTopicAndReview,spurious,missed
+RN,clinical_license,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0
+RN,clinical_training,2,3,2,3,2,3,2,3,2,3,2,1,2,1,2,1,3,3,3,2,0,0
+RN,clinical_practice,4,4,3,4,3,4,3,4,3,4,3,3,4,3,4,3,4,4,4,4,0,0
+RS,store_tenure,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0
+RS,store_execution,1,3,3,3,3,2,2,3,3,2,2,1,0,0,1,0,3,2,2,0,0,0
+MK,ad_campaign,1,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,2,2,2,1,0,0
+MK,media_budget,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0
+MK,growth,1,4,4,4,4,4,4,2,2,2,2,1,1,1,1,1,4,4,2,1,0,0
+PL,infrastructure,1,4,4,4,4,4,4,4,4,4,4,1,1,1,1,1,4,4,4,1,0,0
+PL,delivery,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
+PM,financial_product,1,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,2,2,2,1,0,0
+ML,ml_research,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
+ML,ml_industry,1,1,0,1,0,1,0,1,0,1,0,0,1,0,1,0,1,1,1,1,0,0
+PJ,project_credential,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
