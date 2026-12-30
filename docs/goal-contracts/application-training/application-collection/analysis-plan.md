@@ -1,6 +1,8 @@
 # What should the agent know before it opens a job application?
 
-**Proposed analysis · Collection paused · 29 December 2026**
+**Analysis in progress · Collection paused · 29 December 2026**
+
+The input is frozen at [the 60-path checkpoint](https://github.com/neonwatty/job-apply-plugin/commit/ed0fd535557c576ed1c869f1ecabef3c33583a52). The private index holds 1,144 field occurrences with unique IDs and references to the original observations. Two independent readers are interpreting them. A separate review is checking evidence in 30 candidate examples.
 
 Find the smallest set of reusable candidate information that would let an agent answer the most required questions across employers. Identify where it needs evidence, a new answer or a decision from the applicant. Use the results to design the [candidate profile, form and attempt records](../job-apply-system.md).
 
@@ -17,7 +19,7 @@ Find the smallest set of reusable candidate information that would let an agent 
 ## How to run it
 
 - [x] Check the [pilot](pilot-01.md), [first examples](breadth-01.md) and [second examples](pairs-01.md) against their saved inventories. Five, 28 and 27 complete paths yield **60 forms and 1,068 observations**. The earlier comparison covered only the 27 new pairs. Include the three pilot pairs here.
-- [ ] Give each observation its capture ID and ordinal. Keep original labels, nearby text, choices, requirements, evidence and control order intact. Keep Munson’s 25 and Adobe’s 51 partial observations separate, including Munson after its replacement in the [tracker](coverage.csv).
+- [x] Give each observation its capture ID and ordinal. Keep original labels, nearby text, choices, requirements, evidence and control order intact. Keep Munson’s 25 and Adobe’s 51 partial observations separate, including Munson after its replacement in the [tracker](coverage.csv).
 - [ ] Have an agent interpret each question in context. Link it to zero, one or several facts or decisions. Record evidence needed, scope, freshness, permission and appropriate action. Independent review must resolve or flag disagreements on required and sensitive questions, choices and stopping points. Leave unsupported interpretations open.
 - [ ] Count a concept once per employer for frequency. Keep all occurrences for verification. Liatrio’s three LinkedIn URL entries require three checks and a separate confirmation. Compare that with one question combining present and future sponsorship, where a single response may require two facts.
 - [ ] Keep required (679), optional (380), required within an optional entry (8) and unclear (1) separate. Distinguish visible absence from unknown branches. Credit a required question to the proposed core only when it covers all the facts needed. Report one-time decisions and manual steps alongside reusable coverage.
