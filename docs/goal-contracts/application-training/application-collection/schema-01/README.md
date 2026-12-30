@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**Phase 4 in progress · Development data only · 29 December 2026**
+**Phase 4 complete · Development data only · 29 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -38,7 +38,7 @@ Among the 13 forms in the middle row after screening, four are in B2B sales, thr
 
 **Reference status.** The catalog accounts for 679 required, 380 optional, eight required inside optional entries and one uncertain control. Three unclear prompts remain explicitly unresolved. We retained 624 screenshots and 299 text snapshots locally. All 60 form packets are separate from their reference decisions. The private captures and per-applicant data stay out of the repository.
 
-## Next decision
+## Comparing future runs
 
 Use the current schema as the first development baseline. In the first comparison, hold the agent, instructions and observations fixed while varying the schema. Then keep the schema fixed to compare agents. Check every control for the intended concepts, material conditions and whether the agent recognizes when to ask or stop. Give credit for a justified deferral separately from a correct answer. Count a whole form only when every active requirement meets the criterion being reported.
 
@@ -46,6 +46,6 @@ Report performance on variations seen at multiple employers separately from one-
 
 ## Matching experiments
 
-- [ ] **4 · [Mapping and living checklist](phase-04/README.md).** Give fresh agents the development observations and field definitions. Hide the reference and record mapping errors by type.
+- [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. Candidate answers remain untested.
 - [ ] **5 · Completion.** Pair candidate evidence and permissions with the same forms. Count supported answers, correct deferrals, whole forms and applicant interruptions including setup.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.

@@ -1,0 +1,61 @@
+form,employer,cell,platform,profileOnlyRequired,policy,required,controls,requiredMisses,allMisses,reviewedDiffs,flaggedMatches
+D01,Lewis County General Hospital,RN-E,Greenhouse,0,ok,11,15,0,0,1,0
+D02,Perplexity,SW-M,Ashby,0,ok,11,11,0,0,2,0
+D03,Concept Reply,SW-M,Lever,0,ok,12,20,1,1,2,0
+D04,Salomon,RS-S,SmartRecruiters,0,ok,6,35,0,0,0,0
+D05,Comfrt,RS-S,Greenhouse,0,ok,15,21,0,0,1,0
+D06,ZipRecruiter,SW-E,Greenhouse,0,ok,15,19,0,0,2,0
+D07,Agiloft,SW-S,Lever,0,ok,9,20,0,1,1,1
+D08,Bot Auto,ML-E,Greenhouse,0,ok,9,22,0,0,1,0
+D09,Zoox,ML-M,Lever,0,ok,7,17,0,0,1,0
+D10,Quora,ML-S,Ashby,0,ok,11,20,0,0,2,0
+D11,Vals AI,PL-E,Ashby,0,ok,7,9,0,0,9,0
+D12,Tekmetric,PL-M,Greenhouse,0,ok,17,18,0,0,1,0
+D13,Reign,PL-S,Lever,1,ok,6,14,0,0,0,0
+D14,Chalk,FD-E,Ashby,0,ok,9,9,0,0,1,0
+D15,Tavily,FD-M,Greenhouse,0,ok,7,13,0,0,0,0
+D16,BetterUp,FD-S,Ashby,0,ok,7,10,0,0,1,0
+D17,Deploy,PM-E,Lever,0,ok,7,15,0,0,0,0
+D18,Garner Health,PM-M,Greenhouse,0,ok,13,21,0,0,2,0
+D19,Cari,PM-S,Ashby,0,ok,12,12,0,0,0,0
+D20,Daily Wire,MK-E,Lever,0,ok,19,25,0,0,5,0
+D21,Silverback Strategies,MK-M,Lever,0,ok,11,17,1,1,2,1
+D22,Rev,MK-S,Ashby,0,ok,14,21,3,4,3,4
+D23,InstaLILY.AI,BS-E,Greenhouse,1,ok,3,13,0,0,0,0
+D24,Coverbase,BS-M,Ashby,0,ok,9,11,0,0,1,0
+D25,Sycamore,BS-S,Ashby,1,ok,10,12,0,0,0,0
+D26,Lincoln Property Company,PJ-E,Greenhouse,0,ok,18,24,0,0,2,0
+D27,Walkup Studio,PJ-M,Greenhouse,1,ok,4,12,0,0,1,0
+D28,Sparksoft Corporation,PJ-S,Greenhouse,0,ok,17,21,0,0,3,0
+D29,Aviator Nation,RS-E,Greenhouse,1,ok,7,14,0,0,0,0
+D30,Squishable,RS-M,Greenhouse,0,ok,12,17,0,0,0,0
+D31,Henry Ford Health,RN-E,SmartRecruiters,0,ok,18,42,1,1,2,1
+D32,Luminis Health,RN-M,Greenhouse,0,ok,21,35,3,3,1,3
+D33,Lubbock Heart & Surgical Hospital,RN-S,Greenhouse,0,ok,38,41,2,2,5,2
+D34,Hedge Specialty,SW-E,Ashby,0,ok,8,10,0,0,0,0
+D35,Cloaked,SW-S,Ashby,0,ok,6,6,0,0,1,0
+D36,Match Group,ML-E,Lever,0,ok,18,32,1,2,3,2
+D37,Adapter,ML-M,Greenhouse,0,ok,13,18,0,0,0,0
+D38,DoorDash,ML-S,Greenhouse,0,ok,20,26,0,0,7,0
+D39,Rocket Partners,PL-E,Lever,1,ok,5,15,0,0,1,0
+D40,The Voleon Group,PL-M,Ashby,1,ok,6,13,0,0,1,0
+D41,Patreon,PL-S,Ashby,0,ok,9,15,0,0,1,0
+D42,Palantir Technologies,FD-E,Lever,0,ok,18,30,0,1,3,1
+D43,Strala,FD-M,Ashby,1,ok,3,3,0,0,0,0
+D44,Liatrio,FD-S,Lever,0,ok,14,21,0,0,1,0
+D45,Fin,PM-E,Ashby,1,ok,3,3,0,0,0,0
+D46,Valkai,PM-M,Ashby,0,ok,12,29,0,0,4,0
+D47,Axon,PM-S,Greenhouse,0,ok,20,23,0,0,2,0
+D48,GuidePoint Security,MK-E,Greenhouse,0,ok,17,21,0,0,2,0
+D49,Rogo,MK-M,Ashby,0,ok,13,14,0,0,2,0
+D50,Fanatics Inc.,MK-S,Greenhouse,0,ok,16,34,0,0,1,0
+D51,Monk,BS-E,Ashby,0,ok,8,9,0,1,3,0
+D52,Daylight Security,BS-M,Greenhouse,1,ok,7,8,0,0,0,0
+D53,Quiq,BS-S,Lever,1,ok,5,11,0,0,0,0
+D54,Tevora,PJ-E,Lever,0,ok,20,31,0,1,2,1
+D55,PetDesk,PJ-M,Lever,0,ok,9,13,1,1,1,1
+D56,SOVRA,PJ-S,Ashby,0,ok,7,10,0,0,0,0
+D57,VICI,RS-E,Lever,1,ok,6,12,0,0,1,0
+D58,Dolls Kill,RS-M,Lever,1,ok,6,11,0,0,0,0
+D59,Biograph,RN-M,Ashby,0,ok,7,10,0,0,0,0
+D60,Compass Surgical Partners,RN-S,Ashby,0,ok,11,14,0,0,1,0

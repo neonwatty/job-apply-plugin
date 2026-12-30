@@ -15,7 +15,7 @@ We grouped 1,068 observations into **390 variants**. Each variant describes one 
 | Same label with different handling | 24 of 472 normalized labels needed multiple variants. Nine of those needed different concept sets. | Check context before carrying an answer forward. |
 | Repeated versus rare | 97 variants appeared at multiple employers and account for 771 controls. The remaining 293 appeared at one employer each. | Report first encounters and repeat performance separately. A rare decision still matters. |
 
-The second employer in each pair contributes 525 controls. For 492 of them, the same set of broad concepts occurred somewhere among the first employers of the 30 pairs, ignoring the order of the codes. Only 356 had a matching variant there. Restricting both groups to required controls gives 299 concept matches and 193 variant matches among the second group’s 332 required controls. These are retrospective comparisons across two groups of employers. Both groups helped define the vocabulary. An agent has yet to try the mappings.
+The second employer in each pair contributes 525 controls. For 492 of them, the same set of broad concepts occurred somewhere among the first employers of the 30 pairs, ignoring the order of the codes. Only 356 had a matching variant there. Restricting both groups to required controls gives 299 concept matches and 193 variant matches among the second group’s 332 required controls. These are retrospective comparisons across two groups of employers. Both groups helped define the vocabulary. The [phase 4 findings](phase-04/findings.md) show how fresh agents interpreted these variations.
 
 ## Examples for a reviewer
 
