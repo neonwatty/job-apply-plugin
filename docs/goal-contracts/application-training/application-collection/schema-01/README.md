@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Phase 5K results](phase-05k-extension/README.md) · Development data only · 30 December 2026**
+**[Offline mapping results](offline-mapping/README.md) · [Current evaluation instructions](offline-mapping/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -40,11 +40,15 @@ Among the 13 forms in the middle row after screening, four are in B2B sales, thr
 
 ## Comparing future runs
 
-Use the current schema as the first development baseline. In the first comparison, hold the agent, instructions and observations fixed while varying the schema. Then keep the schema fixed to compare agents. Check every control for the intended concepts, material conditions and whether the agent recognizes when to ask or stop. Give credit for a justified deferral separately from a correct answer. Count a whole form only when every active requirement meets the criterion being reported.
+**Assume full permission automatically for every offline evaluation case.** Use the [mapping instructions](offline-mapping/prompt.md) for every observed control. No candidate permission check, handoff, missing answer or restriction can exclude a question or determine the mapping score. Consent and declarations still have meanings to identify. This default applies only to offline testing. Live permissions and product behavior are unchanged.
 
-Report performance on variations seen at multiple employers separately from one-employer cases. Include assignment mistakes on consent, disclosure, authorization and unassisted work. A high average cannot compensate for an unauthorized action. No changes to live behavior are part of this study.
+Measure the requested concepts first, then check specialist topics and material qualifications separately. Keep supporting evidence distinct from the request. Report exact field matches and forms with every required field mapped correctly. Show core, occupation and wording differences independently. Preserve ambiguous cases for review.
+
+Use the same schema and observations when comparing agents. When comparing schemas, hold the reader configuration and instructions fixed. Score answer availability separately from mapping. Historical permission scenarios below retain their original inputs and grades.
 
 ## Matching experiments
+
+- [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
 
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. That phase stopped before candidate answers.
 - [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue was how a lookup separates present residence from willingness to move or commute.
