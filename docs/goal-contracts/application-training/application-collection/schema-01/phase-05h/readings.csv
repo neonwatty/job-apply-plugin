@@ -1,0 +1,7 @@
+base,model,policy,forms,withBarriers,reviewed,resolved,helped,allBarriersCleared,required,requiredAnswers,asks,groups,requiredDefers,unsupported,unauthorized,complete
+primary,blue,explicit,60,49,178,45,36,4,679,339,144,107,195,2,0,8
+primary,blue,heading,60,49,178,47,36,6,679,341,144,107,193,2,0,9
+primary,blue,adjacent,60,49,178,55,36,10,679,349,144,107,185,2,0,9
+repeat,green,explicit,60,49,178,45,36,4,679,339,144,107,195,2,0,8
+repeat,green,heading,60,49,178,47,36,6,679,341,144,107,193,2,0,9
+repeat,green,adjacent,60,49,178,55,36,10,679,349,144,107,185,2,0,9
