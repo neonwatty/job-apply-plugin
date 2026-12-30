@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Phase 5J results](phase-05j/README.md) · Development data only · 30 December 2026**
+**[Phase 5K results](phase-05k-extension/README.md) · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -57,5 +57,6 @@ Report performance on variations seen at multiple employers separately from one-
 - [x] **5H · [Permission scope](phase-05h/README.md).** Separate permission for existing dated facts covers at most three requirements and adds no complete plan. With new fictional answers and context from the preceding US question, both readers cover 349 of 679 requirements and nine plans. Requiring an explicit country in each work question leaves eight plans.
 - [x] **5I · [Missing menu evidence](phase-05i/README.md).** Three blank-form revisits added one complete plan with the existing profiles and permissions, moving from eight to nine of 60. Two fictional confirmations and the broadest 5H assumptions together bring the estimate to 12. Live entry remains untested.
 - [x] **5J · [Education and link evidence](phase-05j/README.md).** Both exploratory follow-ups resolved all four target cases. They handled 40 and 39 of 43 controls correctly with no unsupported proposals. The repeat missed a required closest-major choice. Neither wording met the two-reader retention requirement. All six readings yielded seven complete first-pass plans.
-- [ ] **Next development check.** Reconcile the two city interpretations and the closest-major instruction with the recorded questions. Preserve the current results and freeze the interpretation before a repeat.
+- [x] **5K · [First revision](phase-05k/README.md).** Two fresh readers each handled 43 of 43 primary controls and recovered all 16 supported answers. Preserve the original interpretation and show separate city and education scores.
+- [x] **5K · [Four iterations and seven additional fields](phase-05k-extension/README.md).** Both final readings handled 43 of 43 primary fields and six of seven additional fields under the original rules. Stop on the documented travel disagreement. The extra supported pay answer raises projected coverage to 291 of 679 required controls. Seven of 60 first-pass plans remain complete.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.

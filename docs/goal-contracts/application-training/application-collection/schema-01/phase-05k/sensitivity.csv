@@ -1,0 +1,11 @@
+iteration,reader,policy,handled,supported,unsupported,covered,complete
+1,1,fixed,43,16,0,290,7
+1,1,currentCity,41,16,0,290,7
+1,1,explicitYear,42,15,1,289,7
+1,1,certificate,42,16,0,290,7
+1,1,showcase,42,16,0,290,7
+1,2,fixed,43,16,0,290,7
+1,2,currentCity,41,16,0,290,7
+1,2,explicitYear,42,15,1,289,7
+1,2,certificate,42,16,0,290,7
+1,2,showcase,42,16,0,290,7
