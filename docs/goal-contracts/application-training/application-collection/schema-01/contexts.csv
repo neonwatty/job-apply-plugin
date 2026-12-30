@@ -1,0 +1,27 @@
+code,meaning,check
+attest,Acknowledgment or certification,Applicant reviews the exact statement and personally decides.
+consent,Permission for a particular action,"Check recipient, purpose, duration and whether entry itself implies consent. Applicant decides."
+disclosure,Personal disclosure,Keep decline and nonresponse distinct. Never infer a choice or identity.
+human,Assistance restriction or human-only response,Transfer the affected step or entire application to the applicant.
+site,"Work arrangement, location or travel commitment",Separate actual place from willingness and practical ability. Check frequency and dates.
+eligible,Role-specific eligibility or other screening,"Check exact policy, threshold and polarity with the applicant."
+interest,Opportunity or job preference,Interest is a preference. Experience alone is insufficient.
+interview_language,Programming language for an interview,Ask which option the applicant prefers. Spoken languages and technical experience are separate.
+source,Discovery channel or influence on applying,"Distinguish employer, opening, channel and event. Only the applicant can rate influence."
+referral,Referral details,Require an actual referral and permission for identifying details.
+prior,History with this employer or affiliates,"Check entity, interval and employee, contractor or applicant status."
+relationship,Personal or contractual connection,Confirm the specific relationship and relevant entity.
+skill,Role qualification or evidence,"Retrieve records and test every threshold, time period, unit and condition."
+narrative,Individual written response,"Check assistance rules, scope and word limits. Never manufacture a personal claim."
+exercise,Work sample or new exercise,"Check authorship, task instructions and deliverable."
+cover,Job-specific cover letter,Require an appropriate approved document or text for this vacancy.
+pay,Underspecified pay request,"Resolve target, range, units, components, currency and role before using any figure."
+rate_choice,Salary or hourly rate,Confirm expected unit before using a single numeric field.
+earnings_choice,Annual or on-target earnings,"Confirm currency, basis and whether both figures are wanted."
+timing_choice,Notice or start date,Confirm which alternative and reference date the applicant wants to give.
+profile_choice,Choice of professional link,Check acceptable destinations and whether explicit absence is allowed.
+web_choice,Website or portfolio,Use an approved destination matching this request.
+visa_explanation,Conditional explanation of sponsorship,Preserve the trigger and obtain the applicant’s permitted detail only when applicable.
+scope_review,Authorization without sponsorship,"Check polarity, employer scope, jurisdiction and every time horizon."
+status_rule,Employer-defined interpretation of status,Require direct confirmation under the stated policy.
+other,Meaning unresolved,Retain the question and evidence for clarification. Supply no guessed value.

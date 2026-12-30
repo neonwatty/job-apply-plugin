@@ -1,0 +1,72 @@
+field,family,tier,kind,source,meaning,check
+given,name,core,text,contact,Ordinary given name,"Use the supplied component, do not split a full name."
+family,name,core,text,contact,Ordinary family name,"Keep particles, multiple surnames and punctuation."
+full,name,core,text,contact,Ordinary full name,Use confirmed spelling and order.
+email,email,core,text,contact,Selected application email address,Use the same address for repeats and verify each.
+resume,resume,core,artifact,document,Selected résumé revision,"Check allowed revision, file type and size or exact approved text."
+phone,phone_record,core,text,contact,Number selected for applications,Preserve leading zeros. Check local versus international format and SMS terms.
+dial,phone_record,core,text,contact,Calling prefix of that number,"Use the phone record, never infer from an address."
+work_auth,work_auth,core,boolean,applicant,Current authorization to work,"Match country, employer scope and as-of date. Separate proof and visa needs."
+sponsor_now,sponsor_now,core,boolean,applicant,Need for employer sponsorship today,"Match jurisdiction, employer, action and time. Check definitions and polarity."
+sponsor_future,sponsor_future,core,boolean,applicant,Expected future need for employer sponsorship,Require an explicit future answer in the same scope.
+city,locality,core,text,contact,City for a specified purpose,"Separate mailing, current and intended locations."
+state,locality,core,text,contact,State or region for that purpose,Match country and address record. Check residency wording.
+country,locality,core,text,contact,Country of residence or current base as specified,Distinguish current base from citizenship and permission to work.
+residence,locality,core,text,contact,Current locality as one entry,Resolve intended versus current first. Verify the actual selected place.
+linkedin,linkedin,core,link,contact,Applicant’s LinkedIn profile URL,Check activity if requested. An explicit absence requires a permitted option.
+current_company,current_company,targeted,text,history,Organization currently employing the applicant,Confirm present tenure. Most recent may differ.
+legal_given,legal_name,targeted,text,applicant,Legal given name,Use an explicit legal component only.
+legal_family,legal_name,targeted,text,applicant,Legal family name,Check document scope. Do not derive from an ordinary name.
+legal_full,legal_name,targeted,text,applicant,Full legal name in official order,Read help even on a generic name control.
+preferred_given,preferred_name,targeted,text,applicant,Chosen given name,Never infer a preference from legal identity.
+preferred_family,preferred_name,targeted,text,applicant,Chosen family name,Use only an explicit preference.
+preferred_full,preferred_name,targeted,text,applicant,Preferred name in the requested form,Check whether the prompt wants both components.
+total_cash,total_cash,targeted,money,applicant,Target cash compensation including bonus,"Confirm role, bonus applicability, currency, period and target."
+street,street_address,additional,text,contact,Street and number or first address line,Match the requested address purpose and record.
+street2,street_address,additional,text,contact,Additional address line,Only when supplied for the same record.
+address,street_address,additional,text,contact,Complete address as one entry,Confirm purpose and exact suggestion. Avoid silently substituting residence.
+postal,postal,additional,text,contact,Postal code,Preserve leading zeros and country format.
+pronunciation,pronunciation,additional,text,applicant,Pronunciation of the requested name,Use the applicant’s rendering in the requested format.
+school,school,additional,text,education,Institution on one education record,"Distinguish current, last attended and completed."
+degree,degree,additional,text,education,Award or program on that record,Separate program pursued from award granted.
+discipline,discipline,additional,text,education,Field of study,"Check major, minor or specialization against the actual options."
+education_level,education_level,additional,text,education,Highest attained or requested education level,Check completed versus in progress. Institution can be an additional input.
+school_location,school_location,additional,text,education,Location of the institution,Use the appropriate campus.
+edu_description,edu_description,additional,text,education,Description of this education entry,Keep placement distinct from professional practice.
+edu_start,edu_start,additional,text,education,Education start at source precision,Keep month and year linked. Never invent a missing month.
+edu_end,edu_end,additional,text,education,Education end at source precision,Preserve actual versus expected and ongoing status.
+studying,studying,additional,boolean,education,Current enrollment,Check program and date. A degree title alone is insufficient.
+grad_expected,grad_expected,additional,text,education,Anticipated completion or already graduated status,"Check time bands, gaps and required date precision."
+gpa,gpa,additional,text,education,Grade average with grading scale,"Check weighted, cumulative and scale. Do not convert silently."
+high_school,high_school,additional,text,education,Secondary school attended,Separate from postsecondary institutions.
+high_grad,high_grad,additional,text,education,Secondary graduation year,Use the matching school record only.
+employer,employer,additional,text,history,Employer for a particular episode,Respect current or most recent wording and selected episode.
+job_title,job_title,additional,text,history,Title during an episode,Keep promotions and concurrent roles separate.
+job_location,job_location,additional,text,history,Location where the work occurred,Do not substitute current address or headquarters.
+job_description,job_description,additional,text,history,Duties and results for that episode,Preserve individual versus team ownership.
+job_start,job_start,additional,text,history,Employment start at source precision,Use only the recorded date components.
+job_end,job_end,additional,text,history,Employment end at source precision,Handle current work separately. No invented end date.
+current_job,current_job,additional,boolean,history,Whether this employment continues,Confirm status as of the application.
+start,start,additional,text,applicant,Earliest or desired start as specified,"Preserve date, notice interval or offset from offer. Check available bands."
+availability,availability,additional,text,applicant,Desired working hours,"Check period, bounds and schedule conditions."
+base_pay,base_pay,additional,money,applicant,Target base pay excluding variable pay,"Check currency, period, range and target versus minimum."
+annual_gross,annual_gross,additional,money,applicant,Gross annual expectation,Require gross yearly basis in the requested currency.
+hourly_pay,hourly_pay,additional,money,applicant,Expected hourly rate,Require hourly basis. Do not annualize implicitly.
+total_pay,total_pay,additional,money,applicant,Total compensation including specified components,"Check commissions, period, equity treatment and separate base request."
+work_auth_future,work_auth_future,additional,boolean,applicant,Authorization in the future,Do not substitute current authorization or sponsorship.
+proof,proof,additional,boolean,applicant,Ability to supply the specified documentation,Check whether proof of identity is also requested. No document upload inferred.
+immigration_status,immigration_status,additional,text,applicant,Applicant-confirmed status category,Never infer a status from a yes or no answer.
+transfer,transfer,additional,boolean,applicant,Need for visa transfer,Check the employer action and covered time horizon.
+renewal,renewal,additional,boolean,applicant,Need for employment authorization renewal,Confirm scope explicitly. Renewal can differ from sponsorship.
+employment_visa,employment_visa,additional,boolean,applicant,Need for an employment visa,Keep visa and employer sponsorship distinct.
+visa_details,visa_details,additional,text,applicant,Specific immigration details requested,"Check condition, intended recipient and permissible disclosure."
+clearance,clearance,additional,text,applicant,Current security clearance and permitted detail,Reconfirm active status and what can be disclosed.
+languages,languages,additional,list,applicant,Self-reported languages,Do not infer from place of origin. Respect disclosure choices.
+website,website,additional,link,contact,Selected website or other approved public link,Check the requested destination. No default substitution.
+portfolio,portfolio,additional,link,contact,Portfolio URL,Confirm content and access suit the request.
+github,github,additional,link,contact,GitHub profile URL,Keep separate from code submissions and personal websites.
+instagram,instagram,additional,link,contact,Instagram profile URL,Require permission for this specific public link.
+facebook,facebook,additional,link,contact,Facebook profile URL,Confirm account and permission to use it.
+twitter,twitter,additional,link,contact,Twitter or X profile URL,Check URL versus handle and permission.
+tiktok,tiktok,additional,link,contact,TikTok profile URL,Distinguish personal profile from work samples.
+projects,projects,additional,artifact,document,Selected project file revision,"Check ownership, permitted sharing and file constraints."

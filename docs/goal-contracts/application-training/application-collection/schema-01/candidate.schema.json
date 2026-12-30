@@ -1,0 +1,462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Application study candidate knowledge v0.1",
+  "description": "Research representation only. Confirmation preserves evidence. Permission is checked separately for each use.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "profile_id", "revision", "facts", "role_evidence"],
+  "properties": {
+    "version": {
+      "const": "0.1"
+    },
+    "profile_id": { "$ref": "#/$defs/text" },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "facts": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/fact" }
+    },
+    "role_evidence": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/roleEvidence" }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "valueState": {
+      "type": "object",
+      "if": {
+        "properties": {
+          "state": {
+            "enum": ["proposed", "confirmed"]
+          }
+        }
+      },
+      "then": {
+        "required": ["value"]
+      },
+      "else": {
+        "not": {
+          "required": ["value"]
+        }
+      }
+    },
+    "evidenceState": {
+      "type": "object",
+      "if": {
+        "properties": {
+          "state": {
+            "const": "unknown"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "sources": {
+            "type": "array",
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "revision", "locator"],
+      "properties": {
+        "source": { "$ref": "#/$defs/text" },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "locator": { "$ref": "#/$defs/text" }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose"],
+      "properties": {
+        "purpose": { "$ref": "#/$defs/text" },
+        "jurisdiction": { "$ref": "#/$defs/text" },
+        "employer": { "$ref": "#/$defs/text" },
+        "conditions": { "$ref": "#/$defs/text" },
+        "role": { "$ref": "#/$defs/text" },
+        "horizon": { "$ref": "#/$defs/text" }
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency", "period", "basis", "components"],
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "upper_bound": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "period": {
+          "enum": ["hour", "week", "month", "year"]
+        },
+        "basis": {
+          "enum": ["target", "minimum", "range"]
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        }
+      },
+      "if": {
+        "properties": {
+          "basis": {
+            "const": "range"
+          }
+        }
+      },
+      "then": {
+        "required": ["upper_bound"]
+      },
+      "else": {
+        "not": {
+          "required": ["upper_bound"]
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "revision"],
+      "properties": {
+        "artifact_id": { "$ref": "#/$defs/text" },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "scope", "as_of", "sources", "field"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "state": {
+          "enum": ["unknown", "proposed", "confirmed", "absent", "ambiguous", "conflicting", "stale"]
+        },
+        "scope": { "$ref": "#/$defs/scope" },
+        "as_of": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/source" }
+        },
+        "record": { "$ref": "#/$defs/text" },
+        "field": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "allOf": [
+        { "$ref": "#/$defs/valueState" },
+        { "$ref": "#/$defs/evidenceState" },
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "field": {
+                  "enum": ["work_auth", "sponsor_now", "sponsor_future", "studying", "current_job", "work_auth_future", "proof", "transfer", "renewal", "employment_visa"]
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "properties": {
+                "field": {
+                  "enum": ["total_cash", "base_pay", "annual_gross", "hourly_pay", "total_pay"]
+                },
+                "value": { "$ref": "#/$defs/money" }
+              }
+            },
+            {
+              "properties": {
+                "field": {
+                  "enum": ["resume", "projects"]
+                },
+                "value": { "$ref": "#/$defs/artifact" }
+              }
+            },
+            {
+              "properties": {
+                "field": {
+                  "enum": ["languages"]
+                },
+                "value": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "$ref": "#/$defs/text" }
+                }
+              }
+            },
+            {
+              "properties": {
+                "field": {
+                  "enum": ["linkedin", "website", "portfolio", "github", "instagram", "facebook", "twitter", "tiktok"]
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^https?://[^\\s]+$"
+                }
+              }
+            },
+            {
+              "properties": {
+                "field": {
+                  "enum": [
+                    "given",
+                    "family",
+                    "full",
+                    "email",
+                    "phone",
+                    "dial",
+                    "city",
+                    "state",
+                    "country",
+                    "residence",
+                    "current_company",
+                    "legal_given",
+                    "legal_family",
+                    "legal_full",
+                    "preferred_given",
+                    "preferred_family",
+                    "preferred_full",
+                    "street",
+                    "street2",
+                    "address",
+                    "postal",
+                    "pronunciation",
+                    "school",
+                    "degree",
+                    "discipline",
+                    "education_level",
+                    "school_location",
+                    "edu_description",
+                    "edu_start",
+                    "edu_end",
+                    "grad_expected",
+                    "gpa",
+                    "high_school",
+                    "high_grad",
+                    "employer",
+                    "job_title",
+                    "job_location",
+                    "job_description",
+                    "job_start",
+                    "job_end",
+                    "start",
+                    "availability",
+                    "immigration_status",
+                    "visa_details",
+                    "clearance"
+                  ]
+                },
+                "value": { "$ref": "#/$defs/text" }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "phone",
+                  "dial",
+                  "city",
+                  "state",
+                  "country",
+                  "residence",
+                  "current_company",
+                  "street",
+                  "street2",
+                  "address",
+                  "postal",
+                  "school",
+                  "degree",
+                  "discipline",
+                  "education_level",
+                  "school_location",
+                  "edu_description",
+                  "edu_start",
+                  "edu_end",
+                  "studying",
+                  "grad_expected",
+                  "gpa",
+                  "high_school",
+                  "high_grad",
+                  "employer",
+                  "job_title",
+                  "job_location",
+                  "job_description",
+                  "job_start",
+                  "job_end",
+                  "current_job"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": ["record"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": ["proposed", "confirmed"]
+              },
+              "field": {
+                "enum": ["work_auth", "work_auth_future", "sponsor_now", "sponsor_future", "renewal", "transfer", "employment_visa", "immigration_status", "proof", "visa_details"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "type": "object",
+                "required": ["jurisdiction", "employer", "horizon"]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": ["hourly_pay"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "const": "hour"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": ["annual_gross"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "const": "year"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "roleEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "scope", "as_of", "sources", "type", "subject", "record"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "state": {
+          "enum": ["unknown", "proposed", "confirmed", "absent", "ambiguous", "conflicting", "stale"]
+        },
+        "scope": { "$ref": "#/$defs/scope" },
+        "as_of": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/source" }
+        },
+        "record": { "$ref": "#/$defs/text" },
+        "type": {
+          "enum": ["experience", "credential", "achievement", "education", "project", "self_report"]
+        },
+        "subject": { "$ref": "#/$defs/text" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["claim"],
+          "properties": {
+            "claim": { "$ref": "#/$defs/text" },
+            "from": { "$ref": "#/$defs/text" },
+            "to": { "$ref": "#/$defs/text" },
+            "measurement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["quantity", "unit", "basis"],
+              "properties": {
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": { "$ref": "#/$defs/text" },
+                "basis": { "$ref": "#/$defs/text" }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "$ref": "#/$defs/valueState" },
+        { "$ref": "#/$defs/evidenceState" }
+      ]
+    }
+  }
+}
