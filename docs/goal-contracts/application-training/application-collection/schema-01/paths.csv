@@ -1,0 +1,61 @@
+cell,employer,id,required,core,coreScreened,extended,extendedScreened,all,allScreened
+BS-E,InstaLILY.AI,breadth01-bs-e,3,3,3,3,3,3,3
+BS-E,Monk,pairs01-bs-e,8,6,6,6,6,6,6
+BS-M,Coverbase,breadth01-bs-m,9,7,7,7,7,7,7
+BS-M,Daylight Security,pairs01-bs-m,7,7,7,7,7,7,7
+BS-S,Quiq,pairs01-bs-s,5,5,5,5,5,5,5
+BS-S,Sycamore,breadth01-bs-s,10,7,7,10,10,10,10
+FD-E,Chalk,breadth01-fd-e,9,6,6,6,6,6,6
+FD-E,Palantir Technologies,pairs01-fd-e,18,7,7,7,7,13,13
+FD-M,Strala,pairs01-fd-m,3,3,3,3,3,3,3
+FD-M,Tavily,breadth01-fd-m,7,6,6,6,6,6,6
+FD-S,BetterUp,breadth01-fd-s,7,5,5,5,5,5,5
+FD-S,Liatrio,pairs01-fd-s,14,10,10,10,10,10,10
+MK-E,Daily Wire,breadth01-mk-e,19,7,7,7,7,7,7
+MK-E,GuidePoint Security,pairs01-mk-e,17,8,8,9,9,12,12
+MK-M,Rogo,pairs01-mk-m,13,7,6,7,6,8,7
+MK-M,Silverback Strategies,breadth01-mk-m,11,5,5,5,5,5,5
+MK-S,Fanatics Inc.,pairs01-mk-s,16,9,9,9,9,11,11
+MK-S,Rev,breadth01-mk-s,14,5,5,6,6,6,6
+ML-E,Bot Auto,breadth01-ml-e,9,8,8,8,8,8,8
+ML-E,Match Group,pairs01-ml-e,18,6,6,6,6,11,11
+ML-M,Adapter,pairs01-ml-m,13,7,0,7,0,10,0
+ML-M,Zoox,breadth01-ml-m,7,5,5,5,5,5,5
+ML-S,DoorDash,pairs01-ml-s,20,11,11,11,11,11,11
+ML-S,Quora,breadth01-ml-s,11,8,7,8,7,8,7
+PJ-E,Lincoln Property Company,breadth01-pj-e,18,8,8,8,8,9,9
+PJ-E,Tevora,pairs01-pj-e,20,7,7,7,7,8,8
+PJ-M,PetDesk,pairs01-pj-m,9,7,7,7,7,7,7
+PJ-M,Walkup Studio,breadth01-pj-m,4,4,4,4,4,4,4
+PJ-S,SOVRA,pairs01-pj-s,7,6,5,7,6,7,6
+PJ-S,Sparksoft Corporation,breadth01-pj-s,17,10,10,10,10,12,12
+PL-E,Rocket Partners,pairs01-pl-e,5,5,5,5,5,5,5
+PL-E,Vals AI,breadth01-pl-e,7,4,0,4,0,5,0
+PL-M,Tekmetric,breadth01-pl-m,17,9,9,9,9,10,10
+PL-M,The Voleon Group,pairs01-pl-m,6,6,6,6,6,6,6
+PL-S,Patreon,pairs01-pl-s,9,7,6,7,6,7,6
+PL-S,Reign,breadth01-pl-s,6,5,5,6,6,6,6
+PM-E,Deploy,breadth01-pm-e,7,4,4,4,4,5,5
+PM-E,Fin,pairs01-pm-e,3,3,3,3,3,3,3
+PM-M,Garner Health,breadth01-pm-m,13,11,11,11,11,11,11
+PM-M,Valkai,pairs01-pm-m,12,7,6,10,9,11,10
+PM-S,Axon,pairs01-pm-s,20,9,9,9,9,11,11
+PM-S,Cari,breadth01-pm-s,12,8,8,9,9,9,9
+RN-E,Henry Ford Health,breadth01-rn-e,18,7,7,7,7,7,7
+RN-E,Lewis County General Hospital,pilot-20261229-01,11,8,8,8,8,10,10
+RN-M,Biograph,pairs01-rn-m,7,5,5,5,5,5,5
+RN-M,Luminis Health,breadth01-rn-m,21,10,10,10,10,12,12
+RN-S,Compass Surgical Partners,pairs01-rn-s,11,6,6,6,6,7,7
+RN-S,Lubbock Heart & Surgical Hospital,breadth01-rn-s,38,8,8,8,8,17,17
+RS-E,Aviator Nation,breadth01-rs-e,7,7,7,7,7,7,7
+RS-E,VICI,pairs01-rs-e,6,5,5,6,6,6,6
+RS-M,Dolls Kill,pairs01-rs-m,6,6,6,6,6,6,6
+RS-M,Squishable,breadth01-rs-m,12,7,7,7,7,7,7
+RS-S,Comfrt,pilot-20261229-06,15,7,7,7,7,7,7
+RS-S,Salomon,pilot-20261229-05,6,5,5,5,5,5,5
+SW-E,Hedge Specialty,pairs01-sw-e,8,5,5,5,5,5,5
+SW-E,ZipRecruiter,breadth01-sw-e,15,9,9,9,9,13,13
+SW-M,Concept Reply,pilot-20261229-04,12,9,9,9,9,10,10
+SW-M,Perplexity,pilot-20261229-03,11,6,5,6,5,6,5
+SW-S,Agiloft,breadth01-sw-s,9,7,7,7,7,8,8
+SW-S,Cloaked,pairs01-sw-s,6,4,4,4,4,5,5

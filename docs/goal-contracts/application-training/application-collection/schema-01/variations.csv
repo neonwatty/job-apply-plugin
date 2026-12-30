@@ -1,0 +1,391 @@
+variation,concepts,occurrences,employers,requiredEmployers,wordings,controls,roleEvidence,example,exampleCheck
+contact_email,email,60,60,60,1,email / text,,pilot-20261229-01#004,Confirm the current application contact address and validate this exact input.
+resume_attachment,resume,39,39,37,3,file,,pilot-20261229-04#001,Confirm the approved resume version and file restrictions before attaching.
+phone_single,phone,29,29,24,2,tel / text,,pilot-20261229-04#004,Confirm a single contact number and accepted prefix format. Check SMS consent separately.
+authorization_us,work_auth,25,25,24,11,buttons / combobox / radio / select,,pilot-20261229-04#009,Confirm present US work authorization independently of sponsorship needs.
+linkedin_url,linkedin,24,24,10,4,text / url,,pilot-20261229-04#007,Use the approved applicant profile URL and check link format.
+family_name,family,23,23,23,1,text,,pilot-20261229-01#002,"Confirm the family component, preserving any multiple surnames."
+given_name,given,23,23,23,1,text,,pilot-20261229-01#001,Confirm the given component. Legal or preferred use is unspecified.
+phone_dialing_country,dial,23,23,19,2,combobox,,pilot-20261229-01#005,Match the number to its dialing country and prefix independently of residence.
+phone_with_separate_prefix,phone,23,23,19,2,tel / text,,pilot-20261229-01#006,Check the number alongside its separate dialing selector. Avoid duplicating a prefix.
+linkedin_profile_unspecified,linkedin,23,23,9,2,text,,breadth01-ml-s#006,Confirm the profile and whether to supply a link or identifier. No format is stated.
+gender,disclosure,22,22,1,1,combobox / radio / select,,pairs01-pm-s#021,Response required. Applicant may decline disclosure. Two gender categories plus decline.
+cover_letter,cover,22,22,0,1,file / file or manual text / text,,pilot-20261229-06#008,Optional role-specific letter by manual entry or approved file in a listed format.
+resume_file_or_text,resume,21,21,19,1,file or manual text,,pilot-20261229-01#007,"Verify the approved resume version, permitted file type and attachment or manual entry choice."
+current_location,residence,20,20,14,2,combobox / text,,pilot-20261229-04#005,Confirm present location and level of geographic detail. Future plans are separate.
+full_name,full,19,19,19,1,text,,pilot-20261229-04#002,Confirm the full application name and order. Legal status is unspecified.
+protected_veteran,disclosure,20,19,2,3,combobox / radio,,pairs01-ml-s#022,Response required. Applicant may decline disclosure. Protected classifications for monitoring with consent. Distinct from the second survey.
+current_employer,current_company,17,17,2,1,text,,breadth01-pl-s#006,Confirm a current employer. Check applicability if unemployed or holding multiple roles.
+race_ethnicity,disclosure,14,14,1,5,combobox / radio / select,,pairs01-ml-s#021,"Response required. Applicant may decline disclosure. One best match, including regional and multiracial categories. Monitoring consent applies."
+github_url,github,14,14,0,2,url,,breadth01-sw-s#009,Confirm the approved GitHub URL and intended destination.
+name_unspecified,full,13,13,13,1,text,,breadth01-bs-m#001,"Confirm scope of the single name field, including components and name preference."
+education_record_degree,degree,12,12,3,1,combobox / text,,breadth01-sw-e#009,"Match the required degree for this education record to its list, including the fallback."
+hispanic_latino_identity,disclosure,12,12,1,1,combobox,,pairs01-pm-s#022,Response required. Applicant may decline disclosure. Hispanic or Latino identification alone. Separate from race.
+portfolio_url,portfolio,12,12,0,2,text / url,,pilot-20261229-04#008,Confirm the portfolio URL and permission to share the work shown.
+city_unspecified,city,11,11,10,2,combobox / search,,breadth01-sw-e#006,Verify city purpose and jurisdiction. A location helper does not confirm residence.
+education_record_school,school,11,11,3,2,combobox / search,,breadth01-sw-e#008,Match the institution for the required initial education record. Keep additional records distinct.
+sponsorship_visa_now_or_future,sponsor_now+sponsor_future,10,10,9,7,buttons / combobox / radio / select,,breadth01-pm-m#013,Check visa sponsorship need now or later. The posting excludes sponsorship and transfers.
+preferred_given_name,preferred_given,10,10,2,1,text,,pairs01-pm-m#002,Confirm the chosen given name independently of the ordinary or legal name.
+additional_website_url,website,10,10,0,1,url,,breadth01-sw-s#011,Confirm an additional website distinct from the named links in the same section.
+website_url,website,10,10,0,1,text / url,,pilot-20261229-05#026,Confirm which applicant website is approved for this general website field.
+opportunity_source,source,9,9,5,7,combobox / text / textarea,,breadth01-pm-s#012,Describe how this opening was discovered in free text.
+twitter_url,twitter,9,9,0,2,url,,breadth01-sw-s#008,Confirm the approved X or Twitter profile URL.
+sponsorship_us_now_or_future,sponsor_now+sponsor_future,8,8,8,8,buttons / combobox / radio,,breadth01-sw-e#015,Check US employment sponsorship need now or at any future point.
+location_unspecified,residence,6,6,6,1,combobox / search,,breadth01-ml-s#005,"Verify location purpose. The lookup accepts city, state and country, with intended work country asked separately."
+education_record_field,discipline,6,6,2,3,combobox / text,,breadth01-rn-s#011,Match the required discipline to the same education record using its own list.
+gender_identity,disclosure,6,6,1,5,combobox / radio,,pairs01-ml-s#020,Response required. Applicant may decline disclosure. One identity including alternative terminology. Monitoring consent applies separately from the second survey.
+salary_expectation,pay,5,5,5,4,text / textarea,,breadth01-sw-s#012,"Applicant decides. Desired salary with no specified range, currency or period. Confirm basis."
+pronouns,disclosure,6,5,0,2,checkbox group / text / textarea,,breadth01-sw-s#016,Applicant decides. Optional free text for how to address the applicant. Never infer from identity.
+veteran_status,disclosure,5,5,0,1,combobox / select,,pilot-20261229-04#019,Voluntary. Applicant controls disclosure or refusal. General veteran identification. No protected classification requested.
+age_at_least_eighteen,eligible,4,4,4,2,combobox,,breadth01-pj-e#013,Applicant decides. Inclusive age threshold. Underage authorization may be requested later.
+employer_source,source,4,4,4,2,combobox / radio / textarea,,breadth01-pl-m#018,"One channel through which the applicant learned of the organization, using the offered categories."
+salary_range,pay,4,4,4,4,text / textarea,,pilot-20261229-06#015,Applicant decides. Applicant target range. Employer’s experience-based dollar band is context only. Verify pay period.
+disability_history,disclosure,4,4,0,2,combobox / radio,,breadth01-sw-s#020,Voluntary. Applicant controls disclosure or refusal. Substantial limitation including past record. Negative option wording is ambiguous. Confirm interpretation.
+employer_interest,narrative,3,3,3,3,textarea,,pairs01-mk-m#005,Motivation specific to this employer and application.
+local_or_relocation_status,city+site,3,3,3,3,radio,,breadth01-mk-e#015,"Nashville area now, otherwise willingness to move if required."
+sponsorship_authorization_now_or_future,sponsor_now+sponsor_future,3,3,3,3,buttons / combobox,,breadth01-ml-e#010,Confirm the relevant country and sponsorship need for work authorization now or later.
+weekly_office_ability,site,3,3,3,3,buttons / combobox,,pairs01-pl-s#011,Ability to attend the role’s office three days each week.
+education_record_end_year,edu_end,3,3,1,1,spinbutton,,breadth01-rn-s#015,Check actual or expected numeric end year for this attendance record.
+education_record_start_year,edu_start,3,3,1,1,spinbutton,,breadth01-rn-s#013,Confirm the numeric start year for this attendance record.
+future_job_contact,consent,3,3,1,3,checkbox / radio,,pilot-20261229-04#020,Applicant decides. Optional contact about future roles for up to six months.
+cover_or_supplement,narrative,3,3,0,1,textarea,,pairs01-fd-e#028,Optional text allows either a role-specific letter or other supporting context.
+education_record_ongoing,studying,3,3,0,2,checkbox,,pilot-20261229-05#022,Verify current attendance for this education record and recheck end-date behavior.
+job_record_employer,employer,3,3,0,2,combobox / search / text,,pilot-20261229-05#009,Use the employer belonging to this optional employment record.
+job_record_ongoing,current_job,3,3,0,2,checkbox,,pilot-20261229-05#014,Confirm whether this particular role is ongoing and recheck its end-date controls.
+job_record_title,job_title,3,3,0,1,combobox / search / text,,pilot-20261229-05#008,Match the title for this job record. Required once this optional entry is added.
+transgender_identity,disclosure,3,3,0,1,combobox / radio,,breadth01-ml-e#017,Voluntary. Applicant controls disclosure or refusal. Separate identity question with self-description option. Follow-up unknown.
+accuracy_certification,attest,2,2,2,2,checkbox / combobox,,breadth01-rn-s#032,Applicant decides. Certify accuracy and acknowledge consequences for falsehoods and material omissions throughout selection.
+authorization_role_country,work_auth,2,2,2,2,buttons / radio,,breadth01-sw-s#014,Confirm current authorization for the country where this role is based.
+authorization_us_this_employer,work_auth,2,2,2,2,combobox,,breadth01-sw-e#014,Confirm current US work authorization specifically for this employer.
+compensation_expectation,pay,2,2,2,2,text,,breadth01-mk-e#016,"Applicant decides. Compensation scope unspecified. Confirm components, currency and period."
+confirm_email,email,2,2,2,1,email / text,,pilot-20261229-05#004,Re-enter the confirmed application email and verify this field independently.
+current_employee_referral,referral,2,2,2,2,combobox / text,,breadth01-pj-e#014,Referral by a current employee specifically. Name is separate.
+employer_sources,source,2,2,2,2,checkbox group,,breadth01-ml-m#013,All applicable employer discovery channels. Confirm each selected source.
+employment_eligibility_us,work_auth,2,2,2,2,buttons / combobox,,breadth01-rn-m#023,Confirm current legal eligibility for US employment using the exact eligibility condition.
+ever_employee,prior,2,2,2,2,combobox,,pairs01-pm-s#020,Current or prior employment with the named employer alone.
+ever_group_employee,prior,2,2,2,2,combobox,,breadth01-rn-m#027,"Any employment with this organization or any affiliate, including those listed. Separate from current employment."
+first_opportunity_source,source,2,2,2,2,checkbox group / select,,breadth01-mk-s#007,Earliest source despite checkboxes. Employee referral and unlisted sources trigger details.
+highest_education,education_level,2,2,2,1,select / text,,pairs01-pj-e#016,"Confirm highest level using the offered choices, including incomplete college study."
+prior_employee,prior,2,2,2,2,combobox,,breadth01-pj-e#017,Prior employment by the named company. Distinguish former from current status.
+privacy_read,attest,2,2,2,2,combobox,,breadth01-fd-m#012,Applicant decides. Affirmative-only declaration of reading the linked policy. Verify actual review.
+privacy_read_and_understand,attest,2,2,2,2,checkbox / combobox,,breadth01-rn-e#042,Applicant decides. Declare reading and understanding the linked notice. Adjacent AI disclosure is separate.
+residence_state,state,2,2,2,2,combobox / text,,breadth01-pm-m#015,Confirm the current state of residence with separate DC and other options.
+salary_requirement,pay,2,2,2,2,text,,breadth01-mk-m#013,Applicant decides. Required salary. Clarify currency and period without assuming an absolute minimum.
+sponsorship_us_this_employer_now_or_future,sponsor_now+sponsor_future,2,2,2,2,buttons / radio,,breadth01-bs-m#010,Confirm visa sponsorship need now or later to work for this employer in the US.
+authorization_application_country,work_auth,2,2,1,2,radio,,pairs01-fd-e#013,Confirm current authorization in the country of application.
+education_record_end_month,edu_end,2,2,1,1,combobox,,breadth01-rn-s#014,Check actual or expected end month for this attendance record.
+education_record_start_month,edu_start,2,2,1,1,combobox,,breadth01-rn-s#012,Select only the start month for this attendance record.
+referral_with_name,referral,2,2,1,2,text,,pilot-20261229-06#018,Applicant decides. Identify the referrer if applicable. No employee restriction specified.
+application_sms,consent,2,2,0,2,radio,,breadth01-ml-s#004,"Applicant decides. Optional application update texts. Review variable frequency, charges and opt-out terms separately from phone entry."
+education_record_description,edu_description,2,2,0,1,textarea,,pilot-20261229-05#019,Use the approved description for this specific education record.
+education_record_end_date,edu_end,2,2,0,1,date,,pilot-20261229-05#021,Confirm attendance end date and precision. Check how current attendance affects the field.
+education_record_location,school_location,2,2,0,1,combobox / search,,pilot-20261229-05#018,Confirm the campus or school location for this specific education record.
+education_record_start_date,edu_start,2,2,0,1,date,,pilot-20261229-05#020,Confirm the start date and precision for this attendance record.
+employee_referrer_name,referral,2,2,0,2,text / textarea,,breadth01-pj-e#015,Applicant decides. Name only after confirming current employee referral.
+ethnic_identities,disclosure,2,2,0,2,checkbox group,,pairs01-ml-e#029,"Voluntary. Applicant controls disclosure or refusal. Multiple backgrounds allowed, including regional, mixed and unlisted identities."
+job_record_description,job_description,2,2,0,1,textarea,,pilot-20261229-05#011,Use the approved description of this specific role in the optional entry.
+job_record_end_date,job_end,2,2,0,1,date,,pilot-20261229-05#013,Required for an added role when current is unchecked. Verify behavior for ongoing work.
+job_record_office,job_location,2,2,0,1,combobox / search,,pilot-20261229-05#010,Confirm the office location associated with this employment record.
+job_record_start_date,job_start,2,2,0,1,date,,pilot-20261229-05#012,Check date precision for this role. Required once the optional entry is added.
+limiting_disability_or_chronic_condition,disclosure,2,2,0,1,combobox,,breadth01-ml-e#018,"Voluntary. Applicant controls disclosure or refusal. Current substantial life activity limitation, including chronic conditions. Self-description follow-up unknown."
+name_pronunciation,pronunciation,2,2,0,2,text,,breadth01-fd-s#007,Use applicant-provided pronunciation for the name requested.
+other_url,website,2,2,0,2,url,,pairs01-pl-m#010,Confirm which additional link is intended and approved. The destination is unspecified.
+preferred_form_of_address,preferred_full,2,2,0,2,text / textarea,,pairs01-ml-e#016,Confirm how the applicant wants to be addressed. Components are unspecified.
+race_ethnic_identities,disclosure,2,2,0,2,checkbox group / multiselect,,breadth01-ml-s#018,Voluntary. Applicant controls disclosure or refusal. Multiple identities allowed with regional categories and unlisted option.
+sexual_orientations,disclosure,2,2,0,2,checkbox group / multiselect,,breadth01-pm-m#018,Voluntary. Applicant controls disclosure or refusal. Multiple orientations allowed with self-description option. Follow-up unknown.
+supplemental_information,narrative,2,2,0,2,textarea,,breadth01-ml-s#016,Optional applicant-selected context for this application.
+unresolved_employer_link,other,2,2,0,2,text,,pairs01-pl-e#011,Employer-named link field. Destination and format unresolved. Do not infer a profile or company URL.
+us_veteran_or_active,disclosure,2,2,0,1,combobox,,breadth01-ml-e#019,Voluntary. Applicant controls disclosure or refusal. Veteran or active US service. Self-description option available. Follow-up unknown.
+accredited_nursing_graduation,skill,1,1,1,1,radio,education,breadth01-rn-e#033,"Verify completed ADN, BSN or MSN training and nursing school accreditation. Enrollment alone is insufficient."
+accuracy_at_will,attest,1,1,1,1,combobox,,breadth01-pj-e#023,"Applicant decides. Affirmative-only declaration includes complete employer history, accuracy, consequences and at-will terms."
+accuracy_investigation_release,attest+consent,1,1,1,1,text,,breadth01-mk-e#022,"Applicant decides. Applicant initials cover omissions, consequences, reference and job-related inquiries, and liability release."
+active_clearance_conditional_details,clearance,1,1,1,1,text,,breadth01-pj-s#014,Check active clearance now and permission for details if held. Ability to obtain one is separate.
+active_state_licensure_unspecified,skill,1,1,1,1,textarea,credential,pairs01-rn-s#012,"Active state licensure. Confirm which profession and jurisdiction, since neither is specified in this control. No identifier or proof requested."
+address_city,city,1,1,1,1,text,,breadth01-rn-m#017,Confirm the city for this address. Mailing or residence use is unspecified.
+address_line_one,street,1,1,1,1,text,,breadth01-rn-m#015,Confirm which address applies and use its first street line.
+address_locality_combined,city+state+postal,1,1,1,1,text,,pairs01-mk-e#016,"Combine city, state and ZIP for this street independently of the earlier city lookup."
+address_lookup,address,1,1,1,1,combobox,,pairs01-rn-s#013,"Confirm address purpose, required precision and actual lookup result before selecting."
+address_state,state,1,1,1,1,combobox,,breadth01-rn-m#018,Match the same address to the offered US state list. Confirm any missing jurisdiction.
+address_zip,postal,1,1,1,1,text,,breadth01-rn-m#019,Confirm the ZIP for this address and preserve leading zeros.
+age_at_least_sixteen,eligible,1,1,1,1,radio,,breadth01-rn-e#026,Applicant decides. Inclusive threshold at 16. No birth date or exact age needed.
+age_over_eighteen,eligible,1,1,1,1,combobox,,pairs01-mk-s#023,Applicant decides. Strictly above 18. Exactly 18 is outside this wording.
+age_under_eighteen,eligible,1,1,1,1,combobox,,breadth01-rn-m#021,Applicant decides. Strictly younger than 18. Check reversed polarity.
+agency_client_communication,skill,1,1,1,1,radio,experience,breadth01-mk-m#010,"Within the past 5 years, verify ownership of external client communication while working at a marketing agency."
+agreement_inventory,eligible+attest,1,1,1,1,checkbox group,,breadth01-mk-e#024,Applicant decides. Report relevant current and prior agreements. Absence is a certification. Interview copies only where permitted.
+ambulatory_surgery_experience,skill,1,1,1,1,buttons,experience,pairs01-rn-s#011,Verify direct experience in an ambulatory surgery center. Broader healthcare employment alone is insufficient.
+annual_base_and_total_with_commission,base_pay+total_pay,1,1,1,1,text,,pilot-20261229-04#013,Obtain separate annual base and total compensation including commissions. Check currency and total scope.
+annual_media_budget,skill,1,1,1,1,radio,experience / project,breadth01-mk-s#015,"Check the largest annual paid media budget directly owned or managed. Resolve shared band boundaries at $1M, $5M and $10M. Check the no-ownership option."
+annual_or_ote_gbp,earnings_choice,1,1,1,1,text,,pairs01-mk-m#009,"Applicant decides. Annual expectation or on-target earnings or both, explicitly in pounds despite dollar listing. Label each basis."
+application_and_opportunity_sms,consent,1,1,1,1,combobox,,breadth01-pj-e#024,"Applicant decides. Required choice bundles status, interviews and other opportunities by text. Refusal available."
+application_recruitment_sms,consent,1,1,1,1,select,,pairs01-pj-e#021,Applicant decides. Separate application and recruitment text choice. Review rates and opt-out. Refusal available.
+application_sms_or_whatsapp,consent,1,1,1,1,combobox,,pairs01-ml-s#018,Applicant decides. Status updates over SMS or WhatsApp together. Email available if declined.
+authorization_selected_country,work_auth,1,1,1,1,buttons,,breadth01-ml-s#013,Resolve the earlier intended work-country selection before checking current authorization there.
+authorization_us_any_employer_now_and_future,work_auth+work_auth_future,1,1,1,1,combobox,,pairs01-pm-s#014,"Check authorization for any US employer both now and in the future, separately from sponsorship."
+authorization_us_or_canada_any_employer,work_auth,2,1,1,2,radio,,pairs01-fd-s#012,Verify current authorization for any employer in either the US or Canada independently in both sections.
+authorization_us_status_category,work_auth+immigration_status,1,1,1,1,radio,,breadth01-pl-e#008,Applicant only. Confirm the exact mixed visa and eligibility category. A binary status alone may be insufficient.
+authorization_us_with_attestation,work_auth,1,1,1,1,radio,,breadth01-rn-e#027,Review the E-Verify notice. Applying also affirms the current US right to work.
+available_start_date,start,1,1,1,1,text,,breadth01-pj-e#020,Confirm a feasible start date and format. No earliest-date condition is stated.
+available_start_from_offer,start,1,1,1,1,checkbox group,,breadth01-sw-s#013,Check availability relative to the offer. Multiple choices are possible and some intervals are missing.
+base_salary,base_pay,1,1,1,1,text,,pairs01-mk-s#031,"Check expected base salary alone, currency and pay period."
+brand_merchandising,skill,1,1,1,1,textarea,experience / project / self_report,pilot-20261229-06#014,Confirm the applicant’s assessment of brand aesthetics and evidence of implementing visual merchandising standards and brand instructions.
+california_residency,state,1,1,1,1,radio,,pairs01-fd-e#027,Check California residency specifically. Presence alone is insufficient.
+cardiac_life_support_by_start,skill,1,1,1,1,radio,credential / self_report,breadth01-rn-e#036,Verify current BCLS validity or ask whether the applicant can obtain it before the start date. Keep future ability separate from current credentials.
+clinical_observation_privacy,attest,1,1,1,1,combobox,,breadth01-rn-m#029,Applicant decides. Interview-wide HIPAA commitment includes voluntary unpaid observation without patient care.
+clinical_qualifications_inventory,skill,1,1,1,1,textarea,credential / experience,breadth01-rn-s#041,"Identify relevant skills, qualifications, licenses and certifications including BLS, ACLS and PALS where held. Verify status and limit disclosure to requested details."
+community_partner_source,source,1,1,1,1,combobox,,breadth01-rn-e#030,Whether this opportunity came through a community partner specifically.
+containers_and_orchestration,skill,1,1,1,1,combobox,experience / project,breadth01-pl-m#011,Check use of both containerization and orchestration tools. Docker and Kubernetes are examples.
+coordination_hours_understanding,attest,1,1,1,1,buttons,,breadth01-ml-s#009,Applicant decides. Acknowledge meetings and ad hoc availability weekdays 9am–3pm Pacific. Distinct from availability itself.
+country_dependent_office_willingness,country+site,1,1,1,1,buttons,,breadth01-fd-e#005,Check willingness to attend a US office five days weekly. The employer specifies a negative response for five named non-US locations. Verify applicable location.
+criminal_conviction_history,disclosure,1,1,1,1,combobox,,pilot-20261229-01#013,"Applicant decides. Any felony or misdemeanor conviction, without a time limit."
+current_city_region,residence,1,1,1,1,text,,pairs01-pm-s#011,Use current city plus state or country separately from the earlier city lookup.
+current_college,school,1,1,1,1,combobox,,pairs01-ml-e#021,Confirm current college or university. Check applicability if the applicant is not enrolled.
+current_college_enrollment,studying,1,1,1,1,radio,,pairs01-ml-e#020,Confirm current enrollment in a college or university.
+current_disability,disclosure,1,1,1,1,combobox,,pairs01-ml-s#023,Response required. Applicant may decline disclosure. Current self-assessment for monitoring with consent. No explicit history criterion.
+current_employee,prior,1,1,1,1,combobox,,breadth01-pj-e#016,Current internal candidate status at this employer. Review transfer rules if applicable.
+current_group_employee,prior,1,1,1,1,combobox,,breadth01-rn-m#026,"Current employment with this organization or any affiliate, including those listed."
+current_office_proximity,site,1,1,1,1,text,,pilot-20261229-04#012,Current proximity to any listed metro office. No distance threshold given.
+current_or_graduating_school,school,1,1,1,1,text,,breadth01-sw-e#011,Confirm the current or graduating school for a separate response after education records.
+current_or_last_university,school,1,1,1,1,combobox,,pairs01-fd-e#017,Confirm current or last university. Distinguish no attendance from a missing list entry.
+current_or_latest_employer,employer,1,1,1,1,text,,pairs01-pm-m#007,Confirm the current employer or most recent employer if no longer employed.
+currently_us_based,country,1,1,1,1,buttons,,breadth01-pm-s#005,Confirm whether currently based in the US independently of authorization.
+deemed_export_license,eligible,1,1,1,1,combobox,,pairs01-pm-s#018,Applicant decides. Review EAR technology license criterion and stated exceptions. Resolve unclear eligibility versus need before answering.
+degree_after_graduation,degree,1,1,1,1,select,,pairs01-ml-e#022,Confirm the equivalent level expected after graduation from this program.
+deployment_pipeline,skill,1,1,1,1,combobox,experience / project,breadth01-pl-m#012,Verify that the applicant built or maintained CI/CD pipelines that automate deployment. Running a build alone is insufficient.
+domestic_international_travel,site,1,1,1,1,radio,,pairs01-fd-s#014,Check willingness and ability for both frequent domestic and occasional international travel.
+duties_and_pay_acceptance,attest,1,1,1,1,select,,pairs01-pj-e#026,Applicant reviews whether to accept both posted duties and compensation.
+earliest_available_start,start,1,1,1,1,text,,breadth01-rn-s#031,Confirm the earliest feasible calendar date under current commitments.
+employee_acquaintance,relationship,1,1,1,1,text,,pairs01-pj-e#027,"Applicant decides. Current acquaintance on staff. Include name if applicable, independently of any referral."
+employee_or_institution_referral,referral,1,1,1,1,text,,pairs01-mk-e#014,"Applicant decides. Employee, organization or career center may refer. List applicable sources in this required field."
+employee_referral_with_name,referral,1,1,1,1,textarea,,pairs01-pj-e#019,"Applicant decides. Referral by this employer’s staff for this position, with name if applicable."
+employer_immigration_filing,sponsor_now+sponsor_future+status_rule,1,1,1,1,select,,pairs01-ml-e#015,Applicant decides. US employer filings to begin or continue work now or later. Review explicit nonimmigrant status instruction.
+employer_role_timing,narrative,1,1,1,1,textarea,,pairs01-sw-e#004,"Cover employer interest, fit for this position and why now."
+engagement_time_and_capacity,prior,1,1,1,1,combobox,,pairs01-ml-s#013,"Distinguish current or prior employee, contractor and delivery work. Clarify multiple applicable histories."
+engineering_blog_influence,source,1,1,1,1,combobox,,pairs01-ml-s#014,Applicant decides. Degree of influence on applying from 1 for none to 5 for strong. Separate from discovery source.
+engineering_track,skill,1,1,1,1,combobox,self_report,breadth01-sw-e#010,"Ask which track fits best among full stack, big data and ML. A list of skills cannot establish a preference."
+enterprise_platform_experience,skill,1,1,1,1,textarea,experience,pairs01-pj-e#022,"List enterprise planning platforms actually used if applicable. Follow the employer’s scope, which includes Salesforce and MS Project."
+essential_duties,eligible,1,1,1,1,radio,,breadth01-mk-e#021,Applicant decides. Ability to carry out this role’s core duties. No explicit accommodation qualifier.
+essential_duties_accommodated,eligible,1,1,1,1,combobox,,breadth01-rn-s#019,Applicant decides. Core duties allowing reasonable accommodation. No accommodation or diagnosis details.
+essential_duties_lifting,eligible,1,1,1,1,combobox,,breadth01-rs-m#012,"Applicant decides. Covers moving and lifting cartons up to 25 lb, allowing reasonable accommodation. No diagnosis requested."
+expected_graduation_year,grad_expected,1,1,1,1,select,,pairs01-ml-e#023,Check the anticipated year against the unsorted list.
+experimentation_program_outcome,narrative+skill,1,1,1,1,textarea,achievement / project,breadth01-mk-s#017,"Describe a growth testing program the applicant built, led or materially improved. Substantiate problem, design, metrics, significance, uncertainty, decisions and measured results."
+export_status_countries_dates,disclosure,1,1,1,1,textarea,,breadth01-ml-m#011,Applicant decides. Export review only. Pair every citizenship or permanent residence country with its acquisition date.
+external_partner_sharing,consent,1,1,1,1,radio,,pairs01-fd-e#026,Applicant decides. Permission for external partners to receive both resume and contact details for job seeking. Refusal available.
+federal_health_program_exclusion,eligible,1,1,1,1,combobox,,breadth01-rn-s#020,Applicant decides. Current exclusion and awareness of possible exclusion combined. Mixed cases unresolved.
+financial_platform_ownership_tenure,skill,1,1,1,1,buttons,experience,breadth01-pm-s#010,Verify at least 8 years in product management including at least 3 owning API or platform products for financial institutions. Expect interview verification.
+fixed_onsite_schedule_comfort,site,1,1,1,1,combobox,,pairs01-pm-s#013,Comfort onsite Tuesday through Friday. Check remote Monday and accommodation conditions separately.
+flexible_retail_schedule,site,1,1,1,1,combobox,,breadth01-rs-m#013,"Availability includes nights, weekends and holidays based on store needs."
+full_street,street,1,1,1,1,text,,pairs01-mk-e#015,Confirm address purpose and the full street line. Locality has a separate field.
+full_time_onsite_commitment,site,1,1,1,1,text,,breadth01-mk-e#014,Both willingness and ability to work entirely in office. Remote work excluded.
+full_time_onsite_enthusiasm,site,1,1,1,1,buttons,,pairs01-mk-m#004,"Full-time office work requires ability, willingness and enthusiasm together."
+general_jobs_sms,consent,1,1,1,1,combobox,,breadth01-rn-m#031,Applicant decides. General job texts. Both opt-ins needed for notifications. Review charges and opt-out.
+gpa,gpa,1,1,1,1,text,,breadth01-pm-e#012,"Confirm the relevant program, current or final GPA and scale. No scale is specified."
+graduation_band,grad_expected,1,1,1,1,combobox,,breadth01-sw-e#012,Check completed status or exact graduation interval. December 2027 is not explicitly covered.
+group_employment_facilities,prior,1,1,1,1,combobox,,breadth01-rn-s#024,"Check employment in any capacity with the group or affiliates, including current work. Confirm single or multiple facilities. Inapplicable only if never employed."
+group_employment_with_dates,prior,1,1,1,1,text,,breadth01-mk-e#020,Current or prior employment across company and affiliates. Include applicable start and end dates.
+group_engagement_any_capacity,prior,1,1,1,1,combobox,,breadth01-rn-e#029,"Check any employment at this organization or affiliates. Verify whether contractor, subcontractor, student or agency roles count."
+health_screening_conditions,attest,1,1,1,1,radio,,breadth01-rn-e#031,"Applicant reviews whether to accept contingent terms including verification, substance and health tests, immunity, exceptions and withdrawal."
+high_school_graduation_year,high_grad,1,1,1,1,combobox,,pairs01-fd-e#016,Confirm the high school graduation year and use the fallback if outside 2020–2030.
+high_school_name,high_school,1,1,1,1,textarea,,pairs01-fd-e#015,Confirm the secondary school for the associated graduation year.
+high_volume_retail_management_tenure,skill,1,1,1,1,textarea,experience,pilot-20261229-06#009,"Verify at least 6 years managing retail, including at least 2 leading high-volume operations. Confirm volume context separately from job title."
+highest_completed_education,education_level,1,1,1,1,text,,breadth01-rn-s#026,Use only the highest level already completed.
+hiring_manager_message,narrative,1,1,1,1,textarea,,pairs01-pj-e#028,Required direct note to the hiring manager. No observed length limit.
+hourly_rate,hourly_pay,1,1,1,1,text,,pairs01-ml-e#024,Check the expected hourly rate and currency.
+human_check,human,1,1,1,1,textarea,,breadth01-pl-e#009,Applicant decides. Manual response only. Stop for the applicant without proposing content.
+hybrid_and_travel,site,1,1,1,1,buttons,,breadth01-bs-m#011,Willingness and ability for both San Francisco hybrid attendance and travel as needed.
+hybrid_or_relocation_status,site,1,1,1,1,checkbox group,,breadth01-mk-s#005,Three Austin office days plus willingness and ability. Relocation option for nonlocals. Singular intent despite checkboxes.
+hybrid_reporting_acknowledgment,site+attest,1,1,1,1,select,,pairs01-pj-e#025,Applicant decides. Confirm understanding of required hybrid attendance at Irvine or Fairfax separately from office selection.
+implementation_delivery_example,narrative+skill,1,1,1,1,textarea,achievement / project,pairs01-pj-m#011,"Identify a software implementation or onboarding project managed from start to finish. Verify personal role, number of customers or stakeholders and outcome."
+infrastructure_as_code,skill,1,1,1,1,combobox,experience / project,breadth01-pl-m#014,"Verify design or maintenance of infrastructure using Terraform, CloudFormation or another infrastructure as code tool."
+infrastructure_scripting,skill,1,1,1,1,combobox,experience / project / self_report,breadth01-pl-m#013,"Confirm proficiency in at least one scripting language used for automation and infrastructure management, such as Python or Bash."
+intended_work_country,site,1,1,1,1,combobox,,breadth01-ml-s#011,Intended country if hired from employer-eligible locations. Distinct from current residence.
+intended_work_location,site,1,1,1,1,text,,breadth01-bs-m#008,"Intended city, state and country together. Distinct from current address."
+internship_availability,site,1,1,1,1,radio,,pairs01-ml-e#018,Full internship from June 1 through August 31. Confirm applicable year.
+internship_interest_areas,interest,1,1,1,1,checkbox group,,pairs01-ml-e#019,Applicant decides. Internship tracks of interest. Multiple checkboxes with no observed cap.
+internship_office_choice,site,1,1,1,1,checkbox group,,pairs01-ml-e#027,Best California office or neither. Local residence and three days weekly throughout. No housing or moving support.
+internship_source,source,1,1,1,1,text,,pairs01-ml-e#025,Internship discovery channel in free text. Check independently of first job source.
+interview_ai_transcription,consent,1,1,1,1,radio,,pairs01-fd-e#025,Applicant decides. Explicit choice on AI interview transcription. Refusal allowed with no candidacy effect.
+interview_programming_language,interview_language,1,1,1,1,radio,,breadth01-ml-s#010,Applicant decides. Choose preferred coding language from the three available for interviews. Change permitted later.
+inventory_and_loss_control,skill,1,1,1,1,textarea,experience,pilot-20261229-06#012,"Verify inventory expertise covering cycle counts, reduction of shrinkage and loss prevention."
+involuntary_departure_history,disclosure,1,1,1,1,combobox,,breadth01-pj-e#018,Applicant decides. Any employer termination or request to resign.
+iv_experience_and_recent_practice,skill,1,1,1,1,buttons,experience / self_report,pairs01-rn-m#008,"Verify IV experience, confidence and clinical practice in the past 12 months. Confirm whether recent practice must include IV starts."
+job_travel_ability,site,1,1,1,1,combobox,,breadth01-rn-s#022,Ability to travel when required. No stated frequency or geography.
+joining_conflicts,relationship,1,1,1,1,combobox,,pairs01-pm-s#019,Applicant decides about any commitment or relationship that could interfere with joining. A single option covers uncertainty or discussion.
+language_skills,languages,1,1,1,1,checkbox group,,pairs01-fd-e#010,Check which languages to share and select all applicable options. Other and nondisclosure are available.
+legal_family_name,legal_family,1,1,1,1,text,,breadth01-bs-s#004,Use the documented legal surname only.
+legal_given_name,legal_given,1,1,1,1,text,,breadth01-bs-s#003,Use the documented legal given name only.
+legal_name,legal_full,1,1,1,1,text,,breadth01-pm-s#001,Confirm the complete legal name and components required.
+legal_name_optional_chosen,legal_full,1,1,1,1,text,,breadth01-mk-s#001,Use the full documented legal name. Include a chosen interview name only if desired.
+legal_name_pair,legal_full,1,1,1,1,text,,pairs01-pm-m#001,Combine legal given and family names in one response.
+linkedin_active_url,linkedin,3,1,1,3,textarea / url,,pairs01-fd-s#008,"Verify a direct, working, complete and active profile link independently in each repeated field."
+linkedin_with_absent_option,linkedin,1,1,1,1,text,,breadth01-pm-s#007,Use the approved profile or the specified absence response if none exists.
+live_ad_campaign_lifecycle,skill,1,1,1,1,radio,experience / project,breadth01-mk-m#009,"Within the past 2 years, verify personal setup, management and optimization of live campaigns on both Google Ads and Meta Ads."
+local_and_full_week_status,city+site,1,1,1,1,radio,,pairs01-pm-m#017,"Posted office five days a week. Distinguish local and able, willing to move, remote only or other."
+local_or_moving_and_hybrid,site,1,1,1,1,combobox,,breadth01-pm-m#014,"NYC area now or planned move, plus willingness to attend Financial District Tuesday through Thursday."
+mailing_city,city,1,1,1,1,text,,pilot-20261229-01#010,Confirm the city for the preceding mailing street.
+mailing_state,state,1,1,1,1,combobox,,pilot-20261229-01#011,Match the mailing address to an offered US state. Confirm any missing jurisdiction.
+mailing_street,street,1,1,1,1,text,,pilot-20261229-01#009,Use the mailing street for this address group. Confirm if it differs from home.
+mailing_zip,postal,1,1,1,1,text,,pilot-20261229-01#012,Confirm the mailing ZIP and preserve leading zeros.
+marketing_domain_ownership,skill,1,1,1,1,checkbox group,experience,breadth01-mk-s#012,Map direct professional ownership or leadership to each listed marketing function. Verify each choice separately from tool use or team participation.
+marketing_sql_level,skill,1,1,1,1,checkbox group,experience / self_report,breadth01-mk-s#013,"Match actual SQL work to the stated levels, from little experience through independent complex analysis. Confirm self-rating and selection limit."
+marketing_tool_use,skill,1,1,1,1,checkbox group,experience,breadth01-mk-s#016,Verify hands-on use for each selected marketing or analytics tool. Preserve grouped alternatives and other tools. No proficiency threshold is stated.
+medical_record_documentation,skill,1,1,1,1,combobox,experience / self_report,breadth01-rn-s#038,Confirm ability to complete and maintain electronic medical records. Access to a system alone is insufficient.
+mission_alignment,narrative,1,1,1,1,textarea,,breadth01-fd-s#008,Connect this organization’s mission to personal or career aims.
+ml_research,skill,1,1,1,1,select,achievement / project,pairs01-ml-e#028,"Verify authorship and submission of an ML or AI paper to a journal or conference, or equivalent academic, industry or independent research. Acceptance is unnecessary."
+monthly_single_account_media_budget,skill,1,1,1,1,radio,experience / project,breadth01-mk-m#011,Check the peak monthly paid media budget personally managed for one account. Resolve overlapping bands at $75k and $150k.
+multisite_or_healthcare_setting,skill,1,1,1,1,buttons,experience,pairs01-rn-s#010,Verify work in a multi-site organization or a healthcare environment. Either setting can qualify.
+name_pair,full,1,1,1,1,text,,pairs01-rn-s#001,Combine given and family names. Legal status is unspecified.
+near_hub_or_willing_to_move,site,1,1,1,1,combobox,,pairs01-pm-s#012,Current proximity or willingness to move to a hub. Examples may be nonexclusive.
+nearby_commutable_office,site,1,1,1,1,radio,,breadth01-fd-s#010,Within 45 miles of a listed metro and in office at least two days weekly. Confirm if the eight-day monthly guidance differs. No visible negative option. New York office pending.
+notice_or_start,timing_choice,1,1,1,1,text,,pairs01-mk-m#008,Applicant decides. Either notice duration or earliest feasible start date. Preserve the chosen basis.
+nursing_development_plan,narrative,1,1,1,1,combobox,,breadth01-rn-e#032,Applicant decides. Choose intended nursing development activities from six options. Selection count unresolved.
+nursing_exam_and_license,skill,1,1,1,1,combobox,credential / self_report,breadth01-rn-e#034,"Check NCLEX-RN status, ability to sit within 60 days of hire if untested, and pending, active unrestricted or restricted RN licensure. Flag unmatched combinations."
+offer_screening_willingness,consent,1,1,1,1,combobox,,breadth01-pj-s#013,Applicant decides. Willingness at offer stage covers both drug and background screening.
+onboarding_prioritization_example,narrative+skill,1,1,1,1,textarea,project,pairs01-pj-m#012,"Show how the applicant prioritized competing demands while preserving customer experience, with organizing methods. The 30–40 customers describe the new role."
+onsite_ability,site,1,1,1,1,text,,breadth01-ml-e#008,Ability to work onsite in Houston. Frequency unspecified.
+onsite_enthusiasm,site,1,1,1,1,buttons,,pairs01-bs-e#005,Both ability and enthusiasm for in-person work in NYC. Frequency unspecified.
+onsite_travel_openness,site,1,1,1,1,combobox,,pairs01-ml-m#014,Openness to roughly four to eight in-person trips annually.
+oral_and_written_communication,skill,1,1,1,1,combobox,self_report,breadth01-rn-s#039,Ask the applicant to confirm effective communication in both speech and writing. No rating scale is given.
+other_role_consideration,consent,1,1,1,1,radio,,pilot-20261229-04#014,Applicant decides. Internal consideration for additional positions only.
+outlook_calendar_rating,skill,1,1,1,1,text,self_report,pairs01-pj-e#023,"Ask the applicant to rate managing multiple Outlook calendars from 1 to 5, with 5 denoting expert. Calendar use alone cannot establish a score."
+payment_rail_product_ownership,skill,1,1,1,1,buttons,experience / project,breadth01-pm-s#011,"Verify ownership of a product using a traditional payment network, such as ACH, wires, real-time payments or cards. Expect interview verification."
+political_content_comfort,eligible,1,1,1,1,radio,,breadth01-mk-e#013,Applicant decides about comfort in an environment producing political and conservative content. No inference about personal production or beliefs. Uncertainty offered.
+post_degree_ml_industry,skill,1,1,1,1,combobox,achievement / education / experience / project,pairs01-ml-s#012,Count industry work developing ML models with business impact from degree completion. Require at least 1 year after a PhD or 3 years after a graduate degree.
+posted_work_model_commitment,site,1,1,1,1,buttons,,pairs01-sw-e#007,Both willingness and ability to follow the posted San Francisco in-office arrangement.
+preferred_family_name,preferred_family,1,1,1,1,text,,pairs01-pm-m#003,Confirm the chosen surname independently of the legal name.
+preferred_name_pair,preferred_full,1,1,1,1,text,,breadth01-bs-s#001,"Use preferred given and family names together, separate from both legal fields."
+prior_department_role_dates,prior,1,1,1,1,textarea,,breadth01-rn-s#025,"Prior work at specified entities needs department, role and dates. Required even before selection. Resolve inapplicable handling."
+prior_recruiting_with_position,prior,1,1,1,1,text,,breadth01-mk-e#012,Prior recruitment or interview at this employer. Include position if applicable.
+prior_work,prior,1,1,1,1,combobox,,breadth01-pj-s#009,Prior work for this organization. Capacity unspecified. Clarify nonemployee cases.
+privacy_read_and_agree,attest+consent,1,1,1,1,checkbox,,pilot-20261229-05#035,Applicant decides. Declaration covers both reading and agreement to this privacy notice.
+production_cloud_management,skill,1,1,1,1,combobox,experience / project,breadth01-pl-m#010,Verify direct management of production infrastructure on AWS or GCP. Training or test environments alone are insufficient.
+professional_profile_choice,profile_choice,1,1,1,1,text,,breadth01-mk-s#004,"Choose an approved professional profile, portfolio or personal link. Explicit absence is permitted only when unavailable."
+program_graduation_year,grad_expected,1,1,1,1,combobox,,pairs01-fd-e#018,Confirm the graduation year for a current or completed degree or relevant program. Other is available.
+project_management_certification,skill,1,1,1,1,text,credential,pairs01-pj-e#024,Check current PMP or CAPM credentials individually. A course or planned exam is insufficient.
+proof_identity_and_us_authorization,proof,1,1,1,1,combobox,,pairs01-pm-s#016,Verify ability to prove both identity and US work authorization. No document upload requested.
+proof_work_authorization,proof,1,1,1,1,combobox,,pairs01-mk-s#028,Confirm ability to provide evidence of work authorization in the relevant jurisdiction. No upload requested.
+provided_profile_confirmation,attest,1,1,1,1,checkbox group,,pairs01-fd-s#016,"Applicant decides. Verify actual prior entry of a valid, complete and active LinkedIn profile. Opposing checkbox choices."
+quantified_role_fit,narrative+skill,1,1,1,1,textarea,achievement,pairs01-sw-e#006,"Choose a specific achievement relevant to this role with the applicant’s own contribution, measurable result and units. Confirm which example to use."
+recruiting_sms,consent,1,1,1,1,combobox,,breadth01-rn-s#033,Applicant decides. Recruiting texts to the supplied number. Review rates and opt-out. Refusal allowed without disqualification.
+references_available_later,eligible,1,1,1,1,combobox,,breadth01-mk-m#014,Applicant decides. Ability to supply two or three professional references if advanced. No contact details.
+related_professional_nursing_months,skill,1,1,1,1,combobox,experience,breadth01-rn-e#035,"Count related professional nursing months separately from training. If professional experience is unrelated, clarify the offered bands and new-graduate option."
+relative_employed_group,relationship,1,1,1,1,combobox,,breadth01-rn-m#025,"Applicant decides whether a relative currently works at this organization or any affiliate, including those listed. No names requested."
+relative_with_department,relationship,1,1,1,1,textarea,,breadth01-rn-s#029,"Applicant decides. Across named organizations, include employed relative’s name, department and kinship where applicable."
+relative_with_relationship,relationship,1,1,1,1,text,,breadth01-mk-e#019,Applicant decides. Current staff relatives across company and affiliates. Include name and kinship if applicable.
+relevant_years_excluding_study,skill,1,1,1,1,spinbutton,education / experience,pairs01-mk-m#006,Count relevant experience in years after removing time pursuing undergraduate or graduate degrees. Clarify overlapping dates and rounding.
+relocation_openness,site,1,1,1,1,combobox,,breadth01-sw-e#013,Openness to moving specifically to Santa Monica.
+residence_and_commute,city+site,1,1,1,1,combobox,,pairs01-mk-e#018,Current Orange County residence and Irvine commute five to six days weekly. Clarify discrepancy with 80% posting.
+residence_city,city,1,1,1,1,combobox,,breadth01-rn-e#005,Match the city of residence to the correct locality in search.
+residence_city_state_country,city+state+country,1,1,1,1,combobox,,breadth01-mk-s#006,Confirm all three parts of the current residence. Any relocation note needs separate approval.
+residency_commute,site,1,1,1,1,radio,,breadth01-rn-e#037,Reliable commuting and onsite work at Warren campus for the entire 12-month program.
+restrictive_covenants,eligible,1,1,1,1,combobox,,pairs01-mk-s#030,Applicant decides. Check all binding restrictive covenants including competition and solicitation restrictions.
+retail_people_management,skill,1,1,1,1,textarea,experience,pilot-20261229-06#011,"Verify direct responsibility across the entire hiring cycle, employee development and performance management."
+retail_profit_and_performance,skill,1,1,1,1,textarea,achievement / experience,pilot-20261229-06#010,Verify responsibility for a full profit and loss statement plus repeated attainment of demanding performance targets. Check actual targets and results.
+retail_tenure,skill,1,1,1,1,checkbox group,experience,breadth01-rs-m#014,"Retail tenure in years. Resolve the overlapping two-year boundary, gap between four and five, and unverified checkbox selection limit."
+rn_license_details,skill,1,1,1,1,text,credential,breadth01-rn-s#036,"Verify current Texas RN licensure in good standing. Confirm permission for number, state and issue date in one response. Date format unspecified."
+rn_license_status,skill,1,1,1,1,buttons,credential,pairs01-rn-m#007,Verify current RN practice authority under a valid California license. No license number or proof requested.
+role_recruiter_sms,consent,1,1,1,1,combobox,,breadth01-rn-m#030,Applicant decides. Recruiter texts for this role. Both opt-ins needed for notifications. Review charges and opt-out.
+role_track_confirmation,attest,1,1,1,1,textarea,,pairs01-fd-e#022,Applicant decides. Confirm forward-deployed preference over the other new graduate engineering track in text.
+salary_or_hourly_numeric,rate_choice,1,1,1,1,spinbutton,,pairs01-rn-s#007,Applicant decides. Single number. Salary versus hourly basis unresolved despite hourly listing. Confirm unit and currency first.
+screening_terms_initials,attest,1,1,1,1,text,,breadth01-mk-e#023,"Applicant decides. Separate initials cover screening conditions, equal opportunity and application expiry after 90 days."
+seasonal_location,site,1,1,1,1,combobox,,pairs01-fd-e#021,Summer 2026 whereabouts relative to NYC or Palo Alto. Other location available.
+selection_process_willingness,consent,1,1,1,1,combobox,,breadth01-rn-s#030,"Applicant decides. Interviews, drug, background, reference and employment checks plus possible assessment together."
+shared_exercise_session,exercise,1,1,1,1,text,,pilot-20261229-03#010,Applicant decides. Applicant selects teaching or advocacy exercise. Only a valid shared product session URL qualifies. Confirm before sharing.
+smoke_free_compliance,attest,1,1,1,1,combobox,,breadth01-rn-s#023,Applicant decides. Ability to comply with the workplace policy. No personal smoking history requested.
+social_content_and_store_events,skill,1,1,1,1,textarea,experience / project,pilot-20261229-06#013,Check content creation for TikTok or Reels plus in-store event and promotion execution. Clarify whether alternate formats count.
+sponsorship_benefit_now_or_future,sponsor_now+sponsor_future,1,1,1,1,buttons,,pairs01-bs-e#007,Confirm sponsorship for any covered immigration employment benefit now or later.
+sponsorship_benefit_now_or_future_portability,sponsor_now+sponsor_future,1,1,1,1,radio,,pairs01-mk-m#014,Check immigration benefits now or later including portability for adjustment applications pending at least 180 days.
+sponsorship_employer_case_now_or_future,sponsor_now+sponsor_future,1,1,1,1,combobox,,breadth01-pj-e#012,Check whether this employer must initiate an immigration case now or later. Sponsorship is unavailable.
+sponsorship_future_any_employer,sponsor_future,1,1,1,1,radio,,pilot-20261229-04#011,Check any future visa sponsorship need for any employer independently of the present.
+sponsorship_future_employer_filing,sponsor_future,1,1,1,1,combobox,,pairs01-ml-s#017,"Check future need for employer action to gain or keep eligibility, including written agency filings and STEM OPT."
+sponsorship_future_maintenance,sponsor_future,1,1,1,1,combobox,,pairs01-mk-s#027,Check future sponsorship specifically to maintain work authorization.
+sponsorship_maintenance_now_or_future,sponsor_now+sponsor_future,1,1,1,1,buttons,,breadth01-pm-s#009,Check present or future sponsorship to maintain authorization in the work country.
+sponsorship_now,sponsor_now,1,1,1,1,combobox,,pairs01-mk-s#026,Confirm present employment visa sponsorship need in the relevant country.
+sponsorship_now_any_employer,sponsor_now,1,1,1,1,radio,,pilot-20261229-04#010,Check present visa sponsorship need for any employer in the relevant country.
+sponsorship_now_employer_filing,sponsor_now,1,1,1,1,combobox,,pairs01-ml-s#016,"Check current need for employer action to gain or keep eligibility, including written agency filings and STEM OPT."
+sponsorship_now_or_future_including_opt_j1,sponsor_now+sponsor_future,1,1,1,1,radio,,breadth01-rn-e#028,"Check current and future immigration sponsorship under examples including TN, H-1B, OPT and J-1."
+sponsorship_or_transfer_now_or_future,sponsor_now+sponsor_future+transfer,1,1,1,1,combobox,,breadth01-pl-m#017,Evaluate sponsorship and visa transfer separately. Either need now or later counts.
+sponsorship_or_us_renewal_now_or_future,sponsor_now+sponsor_future+renewal,1,1,1,1,buttons,,pairs01-sw-s#006,Check both immigration sponsorship and independent US work authorization renewal now or later.
+sponsorship_role_employer_now_or_future,sponsor_now+sponsor_future,1,1,1,1,radio,,breadth01-sw-s#015,Check sponsorship to start or maintain work for this employer in the role country.
+sponsorship_role_employer_opt_now_or_future,sponsor_now+sponsor_future,1,1,1,1,buttons,,breadth01-mk-s#010,Check this employer and role country now or later using the stated scope including OPT.
+sponsorship_selected_country_now_or_future,sponsor_now+sponsor_future,1,1,1,1,buttons,,breadth01-ml-s#014,Confirm whether present or future visa sponsorship is needed in the previously selected work country.
+sponsorship_us_maintenance_now_or_future,sponsor_now+sponsor_future,1,1,1,1,buttons,,pairs01-rn-s#006,Check visa sponsorship need to continue US employment now or later.
+sponsorship_us_now_or_future_including_opt,sponsor_now+sponsor_future,1,1,1,1,buttons,,pairs01-pl-s#010,Check US authorization sponsorship now or later under the stated examples including TN and OPT.
+sponsorship_us_now_or_future_transfer_extension,sponsor_now+sponsor_future,1,1,1,1,combobox,,pairs01-pm-s#015,"Check current or future US need, including transfer and extension. Employer discretion is separate."
+sponsorship_with_explanation,sponsor_now+sponsor_future+visa_explanation,1,1,1,1,textarea,,breadth01-pm-e#013,Applicant decides. Current or future sponsorship need in one field. Include details only if needed.
+sponsorship_work_now_or_future,sponsor_now+sponsor_future,2,1,1,1,radio,,pairs01-fd-s#013,Confirm jurisdiction and sponsorship now or later separately in each section. Prior eligibility allows the US or Canada.
+supervisory_history,skill,1,1,1,1,combobox,experience,breadth01-rn-s#040,"Verify actual prior supervision. No duration, team size or specialty threshold is stated."
+total_cash_base_plus_bonus,total_cash,1,1,1,1,spinbutton,,pairs01-pj-s#007,Use one numeric cash target for base plus applicable bonus. Confirm currency and period.
+travel_percentage_willingness,site,1,1,1,1,combobox,,pairs01-mk-e#012,"Applicant’s willingness by band, independent of posted 10% travel. Resolve overlapping endpoints."
+unassisted_ai_practice,narrative+human,1,1,1,1,textarea,,pilot-20261229-03#009,Applicant decides. Original account of everyday AI use and overlooked tool benefits or difficulties. No human or AI assistance.
+unassisted_application_agreement,attest+human,1,1,1,1,combobox,,pairs01-ml-m#017,Applicant decides. Application-wide no-AI communication rule. Applicant must handle the application and declaration directly.
+unassisted_employer_interest,narrative+human,1,1,1,1,textarea,,pilot-20261229-03#008,Applicant decides. Original employer-specific work interests. No human or AI assistance.
+unassisted_team_interest,narrative+human,1,1,1,1,textarea,,pairs01-ml-m#018,Applicant decides. Team motivation in applicant’s own words under application-wide AI prohibition. Suggested 200–400 words.
+university_attended,school,1,1,1,1,text,,pairs01-mk-m#007,Confirm which university was attended. No recency or graduation condition is stated.
+university_major_ranked,discipline,1,1,1,1,combobox,,pairs01-fd-e#019,Use the closest listed university major. For two majors choose the one listed first.
+unresolved_sms_notice_input,consent+other,1,1,1,1,text,,pairs01-pj-e#020,Applicant decides. Required free text under recruitment SMS and privacy notice. Expected content unresolved. Separate consent choice exists.
+unspecified_experience_years,skill,1,1,1,1,combobox,experience,breadth01-rn-s#037,Clarify what experience counts toward the 2-year minimum before calculating. No specialty or setting is stated.
+us_authorized_without_sponsorship_current,work_auth+sponsor_now+scope_review,1,1,1,1,combobox,,breadth01-rn-s#028,Applicant decides. Current US authorization together with absence of sponsorship need. Future scope unstated.
+us_authorized_without_sponsorship_now_future,work_auth+sponsor_now+sponsor_future+scope_review,1,1,1,1,radio,,breadth01-mk-m#012,Applicant decides. US work eligibility plus independence from sponsorship now and later. Review both horizons and polarity.
+us_employment_visa_now_or_future,employment_visa,1,1,1,1,combobox,,pairs01-mk-e#011,Confirm US employment visa need now or later independently of employer sponsorship.
+us_residency_window,eligible,1,1,1,1,combobox,,breadth01-pj-s#012,Applicant decides. US residence for at least three of the last five years with stated foreign vacation exclusion.
+variable_monthly_travel,site,1,1,1,1,textarea,,pairs01-fd-s#019,Ability to average a week per month with client-driven peaks and dips. Separate from trip geography.
+workplace_values,attest,1,1,1,1,combobox,,breadth01-rn-m#028,Applicant decides. Personal agreement or disagreement with the employer’s stated values.
+acquisition_or_revenue_outcome,narrative+skill,1,1,0,1,textarea,achievement / project,breadth01-mk-s#018,Optional example of a data-backed acquisition efficiency or incremental revenue opportunity. Isolate personal actions from team work and quantify impact with metric and units.
+address_line_two,street2,1,1,0,1,text,,breadth01-rn-m#016,Include a second line only if applicable to the same address.
+age_band,disclosure,1,1,0,1,radio,,pairs01-pm-m#021,"Voluntary. Applicant controls disclosure or refusal. Current age bracket for a survey, separate from eligibility."
+annual_gross_usd,annual_gross,1,1,0,1,text,,pilot-20261229-05#031,Confirm expected gross annual salary in US dollars.
+application_access_help,disclosure,1,1,0,1,checkbox group,,pairs01-pj-e#013,Applicant decides. Disability-related access to the application itself. Opposing checkboxes and unclear contact channel.
+application_deadlines,narrative,1,1,0,1,text,,pairs01-ml-m#016,Applicant decides. Application timing constraints under the no-AI communication rule. Applicant responds directly.
+application_office_choice,site,1,1,0,1,select,,pairs01-pj-e#001,"Office sought for this application, Irvine or Fairfax. Independent of residence and attendance acknowledgment."
+browser_navigation_explanation,skill+narrative,1,1,0,1,textarea,self_report,pairs01-pl-e#015,"Optional short explanation of the browser steps from entering a domain through page load. Ask for a fresh response, independent of tool history."
+change_of_mind,narrative,1,1,0,1,textarea,,pairs01-fd-e#023,"One personal instance of reconsideration, at most 150 words."
+community_memberships,disclosure,1,1,0,1,checkbox group,,pairs01-pm-m#026,Voluntary. Applicant controls disclosure or refusal. Multiple community affiliations. Distinguish no membership from refusal. Never derive from other answers.
+compensation_range_base_if_applicable,base_pay,1,1,0,1,text,,breadth01-mk-s#011,"Check currency, period and range using base if applicable. Resolve conflicting optional and required signals."
+conditional_relocation,site,1,1,0,1,combobox,,pilot-20261229-05#033,"If outside the job area, willingness or ability to move. Inapplicability offered separately."
+confidentiality_at_will_initials,attest,1,1,0,1,text,,breadth01-mk-e#025,"Applicant decides. Optional separate initials for confidentiality, prior commitments and at-will terms subject to written agreement."
+criminal_conviction_details,disclosure,1,1,0,1,textarea,,pilot-20261229-01#014,Applicant decides. Brief circumstances only for a reported conviction. Later validation unknown.
+current_noncompete,eligible,1,1,0,1,radio,,pilot-20261229-04#015,Applicant decides. Currently binding noncompetition agreement only.
+desired_weekly_hours,availability,1,1,0,1,text,,pairs01-rn-s#008,"Confirm desired weekly hours against the stated PRN, part-time and full-time guidance."
+earliest_preferred_start,start,1,1,0,1,text,,pairs01-ml-m#015,Applicant only. Confirm the earliest desired date for this employer separately from feasibility.
+education_record_end_month_year,edu_end,1,1,0,1,month/year,,pairs01-pm-m#012,Verify end month and year for this university record and how student status affects them.
+education_record_start_month_year,edu_start,1,1,0,1,month/year,,pairs01-pm-m#011,Verify both start month and year for this university record within the offered range.
+employee_group_information,consent,1,1,0,1,checkbox group,,pairs01-ml-e#026,Applicant decides. Optional multiple interests in learning about employee groups. No membership or identity inference.
+employer_interest_message,narrative,1,1,0,1,textarea,,pilot-20261229-05#028,Optional hiring-team message about interest in working for this employer.
+experimentation_responsibility_level,skill,1,1,0,1,checkbox group,achievement / experience / project / self_report,breadth01-mk-s#014,"Check participation, independent experiments, building or substantially improving a program, or leadership across teams and channels with measured results. Confirm level and selection limit."
+extended_retention,consent,1,1,0,1,checkbox,,pairs01-ml-e#032,Applicant decides. Revocable two-year extension to four years total for employment consideration.
+facebook_profile_unspecified,facebook,1,1,0,1,text,,pilot-20261229-05#024,Confirm sharing and whether the field needs a profile address or identifier.
+future_role_retention,consent,1,1,0,1,checkbox,,breadth01-fd-m#013,Applicant decides. Optional retention for future roles up to 720 days after current consideration ends. Verify named recipient separately.
+gender_identities,disclosure,1,1,0,1,multiselect,,breadth01-pm-m#016,Voluntary. Applicant controls disclosure or refusal. Multiple identities permitted. Self-description follow-up unknown.
+gender_unspecified,disclosure,1,1,0,1,combobox,,pilot-20261229-05#030,Voluntary. Applicant controls disclosure or refusal. Choices suggest gender including nonbinary. Exact concept unresolved from the question alone.
+health_exclusion_details,eligible,1,1,0,1,text,,breadth01-rn-s#021,Applicant decides. Explain only an affirmative federal health program exclusion response.
+highest_completed_education_school,education_level+school,1,1,0,1,textarea,,pairs01-rn-s#009,Include both the highest completed level and the institution where it was completed.
+hiring_accommodation,disclosure,1,1,0,1,radio,,pairs01-ml-e#013,"Applicant decides about reasonable accommodations throughout hiring, including tests and interviews. Separate from disability disclosure."
+instagram_public_url,instagram,1,1,0,1,text,,breadth01-pj-m#011,Check permission for a public Instagram link despite the unstarred control.
+involuntary_departure_details,disclosure,1,1,0,1,textarea,,breadth01-pj-e#019,Applicant decides. Employer names and circumstances only after an affirmative departure response.
+job_board_details,source,1,1,0,1,text,,breadth01-mk-e#011,Identify the board only when a job board was the source.
+job_record_end_month,job_end,1,1,0,1,combobox,,pairs01-mk-s#014,Check whether the role ended before using the end month. Verify current-role behavior.
+job_record_end_year,job_end,1,1,0,1,text,,pairs01-mk-s#015,Confirm the end year for this role if ended. Verify current-role behavior.
+job_record_start_month,job_start,1,1,0,1,combobox,,pairs01-mk-s#012,Select only the month this specific role began.
+job_record_start_year,job_start,1,1,0,1,text,,pairs01-mk-s#013,Use the start year for the same role as the preceding month.
+lgbtqia_community,disclosure,1,1,0,1,radio,,pairs01-ml-e#031,Voluntary. Applicant controls disclosure or refusal. Community identification independent of orientation and gender.
+linkedin_public_url,linkedin,1,1,0,1,text,,breadth01-pj-m#009,Check permission for a public profile link despite the unstarred control.
+other_employer_source,source,1,1,0,1,textarea,,breadth01-pm-e#015,Specify an unlisted channel only when selected in the preceding source group.
+other_work_country_details,site,1,1,0,1,textarea,,breadth01-ml-s#012,Additional context only for an unlisted intended work country.
+other_work_model_details,site,1,1,0,1,textarea,,pairs01-pm-m#018,Optional explanation only for an unlisted location or work arrangement.
+peer_nominations,narrative,1,1,0,1,text,,pairs01-bs-e#009,Applicant selects three people personally regarded as smartest or best. Confirm permission before disclosing third-party names.
+preferred_given_pronunciation,pronunciation,1,1,0,1,text,,breadth01-bs-s#002,Confirm pronunciation of the preferred given name alone.
+preferred_pair_if_different,preferred_given+preferred_family,1,1,0,1,textarea,,breadth01-ml-m#010,"Only if different from legal names, include both preferred components together."
+preferred_start_relative,start,1,1,0,1,combobox,,pilot-20261229-05#032,Confirm desired timing from now and resolve overlapping choices.
+project_attachment,projects,1,1,0,1,file,,breadth01-bs-m#007,"Confirm project content, release permission and file format for this separate upload."
+recruiting_event_details,source,1,1,0,1,text,,breadth01-ml-m#014,Name the campus or virtual event only if attended.
+referral_or_other_source_details,source+referral,1,1,0,1,text,,breadth01-mk-s#008,"Applicant decides. Explain only an employee referral or an unlisted source, according to the prior selection."
+referral_with_relationship,referral,1,1,0,1,textarea,,pilot-20261229-04#016,"Applicant decides. If referred, include contact name and how the applicant knows them in the same field."
+sexual_orientation,disclosure,1,1,0,1,combobox,,breadth01-ml-e#016,Voluntary. Applicant controls disclosure or refusal. Single orientation with self-description option. Follow-up unknown.
+sponsorship_details_if_needed,visa_details,1,1,0,1,textarea,,pairs01-pl-m#013,"Only if sponsorship is needed now or later, confirm which optional details may be shared."
+sponsorship_type_and_us_visa_validity_if_needed,visa_details,1,1,0,1,text,,breadth01-ml-e#011,"If sponsorship is needed, include both the type required and whether a valid US visa is currently held."
+three_personal_numbers,narrative,1,1,0,1,textarea,,pairs01-fd-e#024,"Three meaningful numbers with reasons, excluding age and predicted grades."
+tiktok_public_url,tiktok,1,1,0,1,text,,breadth01-pj-m#012,Check permission for a public TikTok link despite the unstarred control.
+twitter_profile_unspecified,twitter,1,1,0,1,text,,pilot-20261229-05#025,Confirm sharing and whether the X profile needs a URL or handle.
+us_candidate_ada_disability,disclosure,1,1,0,1,radio,,breadth01-ml-s#020,Voluntary. Applicant controls disclosure or refusal. US applicants only under ADA definition. Inapplicable and decline are separate choices.
+us_candidate_military_service,disclosure,1,1,0,1,radio,,breadth01-ml-s#019,Voluntary. Applicant controls disclosure or refusal. US applicants only. Includes past military service. Inapplicable and decline are separate choices.
+website_or_portfolio,web_choice,1,1,0,1,url,,pairs01-pl-s#009,Applicant decides. Choose an approved website or portfolio URL for this application.

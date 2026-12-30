@@ -1,6 +1,6 @@
 # Which questions do real job applications ask?
 
-**60 of 210 targets reviewed through Submit. 30 of 30 role and stage combinations have two systems.** [Analysis results](analysis-01.md) · [Checklist](analysis-plan.md) · [Second systems](pairs-01.md) · [Breadth wave](breadth-01.md) · [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
+**60 of 210 targets reviewed through Submit. 30 of 30 role and stage combinations have two systems.** [Matching schema and checklist](schema-01/README.md) · [Analysis results](analysis-01.md) · [Analysis checklist](analysis-plan.md) · [Second systems](pairs-01.md) · [Breadth wave](breadth-01.md) · [Pilot findings](pilot-01.md) · [Initial discovery](phase-zero.md) · [Coverage tracker](coverage.csv) · [Screen capture procedure](#follow-a-multi-step-form) · [Parked résumé pilot](../synthetic-v1/profile-v1/README.md)
 
 Seek **one real application per occupation, career stage and platform**. Ten occupations × three stages × seven named systems gives 210 targets. Start with six forms to check collection mechanics. Use the broader sample to decide which candidate information is worth extracting or asking for. This study measures variation across selected examples and cannot establish market prevalence.
 
@@ -134,6 +134,7 @@ These are topics to look for. Leave room for new categories and preserve unusual
 - [x] Reach all 30 occupation and stage combinations. Report partial paths separately.
 - [x] Verify a [second system](pairs-01.md) for each of the 27 new combinations. Keep Adobe’s five-step partial separate from the 60 completed paths.
 - [x] Pause collection and [analyze all 30 pairs](analysis-01.md) against the synthetic profiles. Preserve partial paths separately.
+- [x] Define [matching v0.1](schema-01/README.md), review occupation evidence and record variations on the 60 development forms. Hold out the reserved targets.
 - [ ] Search the remaining development targets, update the tracker and publish any shortfalls. Freeze the proposed categories.
 - [ ] Evaluate the six reserved targets independently and record misses before revising the categories.
 - [ ] Publish the observed requirements and remaining uncertainties. Use them to design the application schema and revisit the candidate profile. Address job search separately.

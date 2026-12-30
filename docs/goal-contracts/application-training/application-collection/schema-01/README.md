@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**In progress · Development data only · 29 December 2026**
+**Phases 1–3 complete · Development data only · 29 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -8,13 +8,41 @@ The question for this pass is which facts an agent needs, how real questions var
 
 [Profile guide](profile.md) · [Candidate JSON Schema](candidate.schema.json) · [Field definitions](fields.csv) · [Context and decisions](contexts.csv) · [Demand per occupation](demand.csv)
 
+[Variation guide](variations.md) · [Variation catalog](variations.csv) · [Per-employer estimates](paths.csv)
+
+## What the schema can explain
+
+All 60 forms asked for a name and an email. Four required the legal name. All 60 offered a résumé field and 56 required it. The wider nine-family core adds phone, locality, LinkedIn, current work authorization and both sponsorship horizons. The mix differs by discipline. All six software and all six machine learning employers required sponsorship answers. None of the six retail employers did. Five of six B2B sales employers required a LinkedIn field, compared with zero in nursing. Keep each required fact conditional on its own evidence and permissions.
+
+The [occupation comparison](occupations.md) gives the strongest case for a reusable credential record in nursing. Four of six employers asked about licensing. In marketing and retail the recurring needs were paid media budgets and retail tenure, with materially different units and thresholds. The catalog distinguishes 50 variations across 50 occupation-related controls, including different licensing requirements. Store the relevant experience or credential once and assess it against each question.
+
+| Profile scope | Required controls with a profile mapping | Forms with every required control mapped | Required controls after screening | Forms after screening |
+|---|---:|---:|---:|---:|
+| Nine core families | 399 / 679 | 10 / 60 | 382 / 679 | 10 / 60 |
+| Core plus four targeted additions | 411 / 679 | 14 / 60 | 394 / 679 | 13 / 60 |
+| All 59 families | 462 / 679 | 14 / 60 | 441 / 679 | 13 / 60 |
+
+These are **information coverage estimates**. They assume complete, current evidence for the requested facts. The first two columns reproduce the [earlier analysis](../analysis-01.md). Screening excludes profile controls at the two employers that prohibit assistance and six required controls labeled simply Location with no explicit purpose. Other place and formatting questions can still need clarification. The two exclusions remove 11 and six controls respectively for the first two rows, and 15 and six for the last. SOVRA #004 accounts for the one-form difference. Success still depends on choices, job-specific instructions, actual candidate evidence, permitted use and verified browser entry. For example, Strala and Fin leave the components of a name field unspecified. Daylight Security does not specify the LinkedIn format. These count as concept matches while the representation still needs checking. No agent fill rate has been measured.
+
+Among the 13 forms in the middle row after screening, four are in B2B sales, three in platform and reliability, three in retail and one each in product, project management and forward-deployed engineering. No nursing, software, machine learning or marketing form is fully covered by profile fields alone in this sample. Both employers and systems change within pairs. These counts are descriptive.
+
+**Implication for setup.** Current employer and the two additional name types account for all three extra forms after screening. Total cash adds one control and no further whole form under that assumption. Start by confirming existing evidence. Keep the pay question for the job that calls for it.
+
 ## Living checklist
 
 - [x] Pin the 60 paths at [94c66a83](https://github.com/neonwatty/job-apply-plugin/commit/94c66a835ea3f04645998b21e75224639db8c7fa). Preserve the 1,068 ordered observations, original evidence references and independent readings.
 - [x] **1 · [Shared profile](fields.csv).** Define each recurring field, its value, scope, evidence and permission. Separate the nine core families from four targeted additions. Report frequency and required coverage.
 - [x] **2 · [Occupations](occupations.md).** Assess six examples for every occupation. Define additional evidence types and identify one-offs, shared concepts and unsupported assumptions.
-- [ ] **3 · Variations.** Account for each occurrence with its intended meaning or an explicit unresolved state. Preserve choices, section, controls, conditions and boundaries. Distinguish equivalent wording from changed meaning.
-- [ ] **Independent check.** Reconcile the field catalog and totals with the inventories. Check decision boundaries and package the inputs separately from the reference.
+- [x] **3 · [Variations](variations.md).** Account for each occurrence with its intended meaning or an explicit unresolved state. Preserve choices, section, controls, conditions and boundaries. Distinguish equivalent wording from changed meaning.
+- [x] **Independent check.** Reconcile the field catalog and totals with the inventories. Check decision boundaries and package the inputs separately from the reference.
+
+**Reference status.** The catalog accounts for 679 required, 380 optional, eight required inside optional entries and one uncertain control. Three unclear prompts remain explicitly unresolved. We retained 624 screenshots and 299 text snapshots locally. All 60 form packets are separate from their reference decisions. The private captures and per-applicant data stay out of the repository.
+
+## Next decision
+
+Use the current schema as the first development baseline. In the first comparison, hold the agent, instructions and observations fixed while varying the schema. Then keep the schema fixed to compare agents. Check every control for the intended concepts, material conditions and whether the agent recognizes when to ask or stop. Give credit for a justified deferral separately from a correct answer. Count a whole form only when every active requirement meets the criterion being reported.
+
+Report performance on variations seen at multiple employers separately from one-employer cases. Include assignment mistakes on consent, disclosure, authorization and unassisted work. A high average cannot compensate for an unauthorized action. No changes to live behavior are part of this study.
 
 ## Deferred experiments
 
