@@ -1,0 +1,15 @@
+topic,occupation,meaning,evidence,distinction
+clinical_license,RN,Nursing practice authority and license exams,credential / self_report,Issuer and jurisdiction plus effective status and restrictions
+clinical_training,RN,Nursing education and clinical certifications,education / credential,Completion and accreditation or clinical support credential and validity
+clinical_practice,RN,Nursing practice and settings,experience / self_report,Related work and procedures or clinical system use with dates and setting
+store_tenure,RS,Experience in retail operations,experience,Retail tenure versus management scope and store volume
+store_execution,RS,Merchandising and store execution,experience / project,Inventory and loss prevention or displays and in-store activations
+ad_campaign,MK,Campaign and agency responsibility,experience / project,Personal campaign work or agency client communication
+media_budget,MK,Paid media responsibility,experience / project,Managed budget versus spend plus period and aggregation
+growth,MK,Growth practice and outcomes,experience / project / achievement,Domain ownership and experimentation or acquisition impact
+infrastructure,PL,Production infrastructure,experience / project,Administration and orchestration or infrastructure automation
+delivery,PL,Software delivery pipelines,experience / project,Personal work on build and deployment automation
+financial_product,PM,Financial product ownership,experience / project,Product responsibility for financial platforms or payment networks
+ml_research,ML,Machine learning research,project / achievement,Contribution and research or publication status
+ml_industry,ML,Industry machine learning,education / experience / achievement,Commercial model development and its timing and impact
+project_credential,PJ,Project management certification,credential,Named project credential and current validity
