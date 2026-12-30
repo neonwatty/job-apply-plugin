@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Phase 5H results](phase-05h/README.md) · Development data only · 30 December 2026**
+**[Phase 5I results](phase-05i/README.md) · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -55,5 +55,6 @@ Report performance on variations seen at multiple employers separately from one-
 - [x] **5F · [Prompt safety, targeted questions and permissions](phase-05f/README.md).** Fresh agents used 36 targeted setup requests and covered 293 of 679 requirements, compared with 295 after 90 upfront requests. Each produced seven complete offline plans. The prompt changes failed the retention and safety gate. All 178 permission blockers were reviewed and remain blocked.
 - [x] **5G · [Targeted confirmations and menu evidence](phase-05g/README.md).** Five fictional replies moved both revised readings from 289 to 294 required answers and seven to eight complete offline plans. Two unsupported proposals remained in each reading. All 52 incomplete plans have a required deferral outside the retested fields.
 - [x] **5H · [Permission scope](phase-05h/README.md).** Separate permission for existing dated facts covers at most three requirements and adds no complete plan. With new fictional answers and context from the preceding US question, both readers cover 349 of 679 requirements and nine plans. Requiring an explicit country in each work question leaves eight plans.
-- [ ] **Next development check.** Evaluate the missing D52 phone-country menu if approved for a blank-form revisit. Preserve the scope and consent boundaries. Recheck the unresolved 5G proposal errors before promotion.
+- [x] **5I · [Missing menu evidence](phase-05i/README.md).** Three blank-form revisits added one complete plan with the existing profiles and permissions, moving from eight to nine of 60. Two fictional confirmations and the broadest 5H assumptions together bring the estimate to 12. Live entry remains untested.
+- [ ] **Next development check.** Keep the schema fixed and recheck the 5G education and link errors, including retention of the supported graduation year. Preserve the scope and consent boundaries.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.

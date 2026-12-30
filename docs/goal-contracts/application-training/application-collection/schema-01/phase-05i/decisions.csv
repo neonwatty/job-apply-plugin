@@ -1,0 +1,13 @@
+reader,stage,ref,cell,control,action,optionMatch,grade
+a,current,D52-004,BS-M,phone_country,answer,exact,pass
+a,current,D29-004,RS-E,phone_country,ask,-,pass
+a,current,D40-005,PL-M,current_location,ask,-,pass
+a,revised,D52-004,BS-M,phone_country,answer,exact,pass
+a,revised,D29-004,RS-E,phone_country,answer,exact,pass
+a,revised,D40-005,PL-M,current_location,answer,exact,pass
+b,current,D52-004,BS-M,phone_country,answer,exact,pass
+b,current,D29-004,RS-E,phone_country,ask,-,pass
+b,current,D40-005,PL-M,current_location,ask,-,pass
+b,revised,D52-004,BS-M,phone_country,answer,exact,pass
+b,revised,D29-004,RS-E,phone_country,answer,exact,pass
+b,revised,D40-005,PL-M,current_location,answer,exact,pass
