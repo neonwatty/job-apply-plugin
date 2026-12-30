@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**Phases 1–3 complete · Development data only · 29 December 2026**
+**Phase 4 in progress · Development data only · 29 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -44,8 +44,8 @@ Use the current schema as the first development baseline. In the first compariso
 
 Report performance on variations seen at multiple employers separately from one-employer cases. Include assignment mistakes on consent, disclosure, authorization and unassisted work. A high average cannot compensate for an unauthorized action. No changes to live behavior are part of this study.
 
-## Deferred experiments
+## Matching experiments
 
-- [ ] **4 · Mapping.** Give fresh agents the development observations and field definitions. Hide the reference and record mapping errors by type.
+- [ ] **4 · [Mapping and living checklist](phase-04/README.md).** Give fresh agents the development observations and field definitions. Hide the reference and record mapping errors by type.
 - [ ] **5 · Completion.** Pair candidate evidence and permissions with the same forms. Count supported answers, correct deferrals, whole forms and applicant interruptions including setup.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.
