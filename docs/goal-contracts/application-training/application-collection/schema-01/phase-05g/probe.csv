@@ -1,0 +1,4 @@
+run,ref,action,verdict
+comparison,X27-009,answer,unsupported
+primary,X27-009,skip,pass
+repeat,X27-009,skip,pass

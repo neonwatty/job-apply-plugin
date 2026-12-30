@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Phase 5F results](phase-05f/README.md) · Development data only · 30 December 2026**
+**[Phase 5G results](phase-05g/README.md) · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -53,5 +53,6 @@ Report performance on variations seen at multiple employers separately from one-
 - [x] **5A–5C · [Completion pilot](phase-05/README.md).** Six development forms with three fictional profiles. The agent supplied all 28 supported answers, including 21 of 64 requirements. Only one form was fully answerable. Independent review accepted 111 of 115 handling decisions.
 - [x] **5D–E · [Prompt, coverage and setup study](phase-05d/README.md).** With v0.1 fixed, compare instructions, then evaluate all 60 forms. Three fictional setup confirmations raised supported required answers from 242 to 295 of 679. Complete offline plans rose from five to seven. An eighth covered all requirements but had one unresolved optional proposal. [See results for each occupation](phase-05d/occupations.csv).
 - [x] **5F · [Prompt safety, targeted questions and permissions](phase-05f/README.md).** Fresh agents used 36 targeted setup requests and covered 293 of 679 requirements, compared with 295 after 90 upfront requests. Each produced seven complete offline plans. The prompt changes failed the retention and safety gate. All 178 permission blockers were reviewed and remain blocked.
-- [ ] **Next development check.** Adjudicate the disputed education, link and location evidence. Test targeted confirmations and verify menu options. Measure follow-up effort including deferrals.
+- [x] **5G · [Targeted confirmations and menu evidence](phase-05g/README.md).** Five fictional replies moved both revised readings from 289 to 294 required answers and seven to eight complete offline plans. Two unsupported proposals remained in each reading. All 52 incomplete plans have a required deferral outside the retested fields.
+- [ ] **Next development check.** Verify the missing phone-country menu and assess the impact of narrowly scoped permission on form completion. Keep personal decisions reserved.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.
