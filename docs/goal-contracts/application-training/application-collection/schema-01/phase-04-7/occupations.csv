@@ -1,0 +1,81 @@
+role,occupation,group,all,historical45,historical46,screened,employers,compatible45,compatible46,reviewed45,reviewed46,direct,conditional,other
+SW,Software engineering,core,42,42,42,8,5,8,8,8,8,0,0,0
+SW,Software engineering,mixed,2,1,2,2,1,2,2,2,2,0,1,0
+SW,Software engineering,shared,13,13,13,1,1,1,1,1,1,0,0,0
+SW,Software engineering,specialist,0,0,0,0,0,0,0,0,0,0,0,0
+SW,Software engineering,transferable,1,1,1,1,1,1,1,1,1,0,0,0
+SW,Software engineering,personal,1,0,0,1,1,0,0,0,0,0,0,0
+SW,Software engineering,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+SW,Software engineering,application,27,19,19,6,4,4,6,4,6,1,0,0
+ML,Machine learning engineering,core,50,49,48,8,6,7,7,7,6,0,0,0
+ML,Machine learning engineering,mixed,1,1,0,1,1,1,1,1,1,0,0,1
+ML,Machine learning engineering,shared,23,21,20,1,1,1,1,1,1,0,0,1
+ML,Machine learning engineering,specialist,2,2,1,2,2,2,2,2,2,0,0,1
+ML,Machine learning engineering,transferable,0,0,0,0,0,0,0,0,0,0,0,0
+ML,Machine learning engineering,personal,0,0,0,0,0,0,0,0,0,0,0,0
+ML,Machine learning engineering,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+ML,Machine learning engineering,application,59,49,48,8,4,6,6,6,6,0,0,0
+PL,Platform and reliability,core,45,45,45,9,5,9,9,9,9,0,0,0
+PL,Platform and reliability,mixed,3,2,2,3,2,3,3,3,3,1,0,1
+PL,Platform and reliability,shared,15,14,14,0,0,0,0,0,0,0,0,0
+PL,Platform and reliability,specialist,5,5,5,5,1,5,5,5,5,0,0,0
+PL,Platform and reliability,transferable,0,0,0,0,0,0,0,0,0,0,0,0
+PL,Platform and reliability,personal,1,0,0,1,1,0,0,0,0,0,0,0
+PL,Platform and reliability,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+PL,Platform and reliability,application,15,14,14,1,1,1,1,1,1,0,0,0
+FD,Forward-deployed engineering,core,44,44,44,9,5,9,9,9,9,0,0,0
+FD,Forward-deployed engineering,mixed,1,0,0,1,1,1,1,1,1,1,0,0
+FD,Forward-deployed engineering,shared,18,18,17,0,0,0,0,0,0,0,0,0
+FD,Forward-deployed engineering,specialist,0,0,0,0,0,0,0,0,0,0,0,0
+FD,Forward-deployed engineering,transferable,0,0,0,0,0,0,0,0,0,0,0,0
+FD,Forward-deployed engineering,personal,0,0,0,0,0,0,0,0,0,0,0,0
+FD,Forward-deployed engineering,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+FD,Forward-deployed engineering,application,23,20,17,4,3,4,3,4,3,1,0,0
+PM,Digital product management,core,45,44,44,12,5,11,12,11,11,0,0,0
+PM,Digital product management,mixed,3,2,3,3,3,3,3,3,3,0,1,0
+PM,Digital product management,shared,20,19,19,0,0,0,0,0,0,0,0,0
+PM,Digital product management,specialist,2,2,2,2,1,2,2,2,2,0,0,0
+PM,Digital product management,transferable,0,0,0,0,0,0,0,0,0,0,0,0
+PM,Digital product management,personal,0,0,0,0,0,0,0,0,0,0,0,0
+PM,Digital product management,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+PM,Digital product management,application,33,30,28,4,3,3,3,3,3,0,2,0
+MK,Marketing,core,44,42,42,10,6,8,8,8,8,0,0,0
+MK,Marketing,mixed,4,2,3,4,3,4,3,4,3,2,0,0
+MK,Marketing,shared,26,24,24,0,0,0,0,0,0,0,0,0
+MK,Marketing,specialist,8,8,8,8,2,8,8,8,8,0,0,0
+MK,Marketing,transferable,3,3,3,3,2,3,3,3,3,0,0,1
+MK,Marketing,personal,0,0,0,0,0,0,0,0,0,0,0,0
+MK,Marketing,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+MK,Marketing,application,47,37,37,8,5,7,6,7,6,0,1,0
+BS,B2B sales,core,40,40,40,5,4,5,5,5,5,0,0,0
+BS,B2B sales,mixed,0,0,0,0,0,0,0,0,0,0,0,0
+BS,B2B sales,shared,12,12,12,0,0,0,0,0,0,0,0,0
+BS,B2B sales,specialist,0,0,0,0,0,0,0,0,0,0,0,0
+BS,B2B sales,transferable,0,0,0,0,0,0,0,0,0,0,0,0
+BS,B2B sales,personal,0,0,0,0,0,0,0,0,0,0,0,0
+BS,B2B sales,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+BS,B2B sales,application,12,10,8,3,2,2,1,2,1,0,0,0
+PJ,Project management,core,48,48,47,9,5,9,9,9,8,0,0,0
+PJ,Project management,mixed,0,0,0,0,0,0,0,0,0,0,0,0
+PJ,Project management,shared,19,19,19,0,0,0,0,0,0,0,0,0
+PJ,Project management,specialist,1,1,1,1,1,1,1,1,1,0,0,0
+PJ,Project management,transferable,3,3,3,3,2,3,3,3,3,0,0,0
+PJ,Project management,personal,1,0,0,1,1,1,1,0,0,0,0,0
+PJ,Project management,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+PJ,Project management,application,39,31,32,3,1,2,2,2,2,0,0,0
+RS,Retail sales,core,45,45,45,3,3,3,3,3,3,0,0,0
+RS,Retail sales,mixed,0,0,0,0,0,0,0,0,0,0,0,0
+RS,Retail sales,shared,31,31,31,0,0,0,0,0,0,0,0,0
+RS,Retail sales,specialist,5,5,4,5,2,5,5,5,4,0,0,0
+RS,Retail sales,transferable,2,2,2,2,1,2,2,2,2,0,0,0
+RS,Retail sales,personal,0,0,0,0,0,0,0,0,0,0,0,0
+RS,Retail sales,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0
+RS,Retail sales,application,27,23,22,3,2,2,2,2,2,1,0,0
+RN,Registered nursing,core,52,52,52,11,6,11,11,11,11,0,0,0
+RN,Registered nursing,mixed,1,0,1,1,1,1,1,0,1,0,0,0
+RN,Registered nursing,shared,42,41,41,1,1,1,1,1,1,0,0,0
+RN,Registered nursing,specialist,10,8,8,10,4,10,10,8,10,0,0,3
+RN,Registered nursing,transferable,2,2,2,2,1,2,2,2,2,0,0,0
+RN,Registered nursing,personal,1,1,1,1,1,1,1,1,1,0,0,0
+RN,Registered nursing,ambiguous,2,2,2,2,1,2,2,2,2,0,0,0
+RN,Registered nursing,application,47,37,34,2,2,2,2,2,2,0,0,0

@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**Phase 4.6 complete · Development data only · 30 December 2026**
+**Phase 4.7 complete · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -49,5 +49,6 @@ Report performance on variations seen at multiple employers separately from one-
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. Candidate answers remain untested.
 - [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue was how a lookup separates present residence from willingness to move or commute.
 - [x] **4.6 · [Focused prompt comparison](phase-04-6/README.md).** Repeat all 60 readings and reviews with the schema fixed. Mixed location questions improved from 1 / 7 to 6 / 7 strict matches. Strict core-only matches fell from 451 / 455 to 449 / 455. Keep the earlier prompt as the baseline.
+- [x] **4.7 · [Separate requested fields from supporting evidence](phase-04-7/README.md).** Freeze revised annotations for 194 questions and rescore both archived runs. On seven direct location checks, codes improved from 3 / 7 to 7 / 7 while written guidance stayed at 7 / 7. Keep 4.5 as the baseline and retain only the [specific prompt lessons](phase-04-7/decision.md).
 - [ ] **5 · Completion.** Pair candidate evidence and permissions with the same forms. Count supported answers, correct deferrals, whole forms and applicant interruptions including setup.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.
