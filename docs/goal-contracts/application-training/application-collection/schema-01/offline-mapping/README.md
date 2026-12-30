@@ -6,6 +6,8 @@
 
 These are new counts from the [archived Phase 4.5 mappings](../phase-04-5/README.md) on 60 development forms. The original readers mapped every field before receiving candidate answers or grants. We rescored their predictions without considering routing, permission, available candidate data or ability to fill a form. No new agent predictions or live entries were made. The [later answer study](../phase-05k-extension/README.md) measured a different task. Its 291 supported answers are not a mapping score.
 
+[Diagnostic audit of the 39 required code differences](audit-39/README.md) · [Case ledger](audit-39/cases.csv)
+
 ## Where does the schema fit?
 
 | Target in the original reference | Exact required concept sets | Forms matching every required set in the group |

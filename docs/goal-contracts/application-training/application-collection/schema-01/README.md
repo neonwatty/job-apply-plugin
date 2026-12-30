@@ -50,6 +50,7 @@ Use the same schema and observations when comparing agents. When comparing schem
 
 - [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
 
+- [x] **[Diagnose the 39 required concept differences](offline-mapping/audit-39/README.md).** Compare both interpretations with the forms, separate code-only lookup risks and keep the original grades.
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. That phase stopped before candidate answers.
 - [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue was how a lookup separates present residence from willingness to move or commute.
 - [x] **4.6 · [Focused prompt comparison](phase-04-6/README.md).** Repeat all 60 readings and reviews with the schema fixed. Mixed location questions improved from 1 / 7 to 6 / 7 strict matches. Strict core-only matches fell from 451 / 455 to 449 / 455. Keep the earlier prompt as the baseline.
