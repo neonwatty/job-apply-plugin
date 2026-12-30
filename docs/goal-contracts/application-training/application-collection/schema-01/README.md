@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Phase 5D–E results](phase-05d/README.md) · Development data only · 30 December 2026**
+**[Phase 5F results](phase-05f/README.md) · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -52,5 +52,6 @@ Report performance on variations seen at multiple employers separately from one-
 - [x] **4.7 · [Separate requested fields from supporting evidence](phase-04-7/README.md).** Freeze revised annotations for 194 questions and rescore both archived runs. On seven direct location checks, codes improved from 3 / 7 to 7 / 7 while written guidance stayed at 7 / 7. Keep 4.5 as the baseline and retain only the [specific prompt lessons](phase-04-7/decision.md).
 - [x] **5A–5C · [Completion pilot](phase-05/README.md).** Six development forms with three fictional profiles. The agent supplied all 28 supported answers, including 21 of 64 requirements. Only one form was fully answerable. Independent review accepted 111 of 115 handling decisions.
 - [x] **5D–E · [Prompt, coverage and setup study](phase-05d/README.md).** With v0.1 fixed, compare instructions, then evaluate all 60 forms. Three fictional setup confirmations raised supported required answers from 242 to 295 of 679. Complete offline plans rose from five to seven. An eighth covered all requirements but had one unresolved optional proposal. [See results for each occupation](phase-05d/occupations.csv).
-- [ ] **Next development check.** Test education and link scope before comparing targeted questions with blanket setup. The current data measure estimated question groups only. Actual user effort remains unknown.
+- [x] **5F · [Prompt safety, targeted questions and permissions](phase-05f/README.md).** Fresh agents used 36 targeted setup requests and covered 293 of 679 requirements, compared with 295 after 90 upfront requests. Each produced seven complete offline plans. The prompt changes failed the retention and safety gate. All 178 permission blockers were reviewed and remain blocked.
+- [ ] **Next development check.** Adjudicate the disputed education, link and location evidence. Test targeted confirmations and verify menu options. Measure follow-up effort including deferrals.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.

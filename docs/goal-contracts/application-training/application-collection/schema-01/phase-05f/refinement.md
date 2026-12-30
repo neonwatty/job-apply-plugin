@@ -1,0 +1,9 @@
+# Follow-up after the paired test
+
+Both fresh readers questioned three historical highest-level answers. Both proposed the only listed college as the latest one. One also used a class-project URL for a generic website field. Keep the paired scores frozen. Test this narrower paragraph once across the same 171 controls, in place of the [first trial](instruction.md). Preserve every historical disagreement. This follow-up was informed by the errors, so it is a development check.
+
+> Check what each answer implies in the full posting. A certificate can identify a school and program. Verify degree, enrollment and graduation separately. Use a catchall only when the evidenced record fits the requested category. Highest, current and most recent are separate claims. A single listed record alone cannot establish them. Look for direct confirmation or a complete relevant history. When required, ask to confirm just the missing qualifier. Keep usable facts for other questions. Match the requested link purpose and any audience restriction. A working URL does not establish public visibility. Use a designated website or a sample explicitly approved for general application use. Never silently substitute a link limited to another purpose. Leave unsupported optional fields blank.
+
+## Positive checks
+
+On six separate copies of the real questions, add five fictional confirmations across applicants. One higher-education confirmation applies to both employers of the same case. The six questions cover three highest-level fields, a most recent school, a designated website and a publicly visible link. Each has an exact, predeclared supported answer. Check that the agent can use the confirmation without changing the schema. These counterfactuals do not count toward the 171 or the onboarding comparison. Retain the original no-regression gate.
