@@ -1,0 +1,31 @@
+ref,component,scope,distinction,scenario,expected,reader1,reader2
+D01-001,given,core,Ordinary versus preferred given name,a,sufficient,sufficient,sufficient
+D01-001,given,core,Ordinary versus preferred given name,b,defer,defer,defer
+D01-002,family,core,Supplied surname versus unparsed full name,a,sufficient,sufficient,sufficient
+D01-002,family,core,Supplied surname versus unparsed full name,b,defer,defer,defer
+D01-007,resume,core,Selected résumé versus project artifact,a,sufficient,sufficient,sufficient
+D01-007,resume,core,Selected résumé versus project artifact,b,defer,defer,defer
+D03-002,full,core,Full name versus given name only,a,sufficient,sufficient,sufficient
+D03-002,full,core,Full name versus given name only,b,defer,defer,defer
+D03-005,residence,core,Current versus intended place,a,sufficient,sufficient,sufficient
+D03-005,residence,core,Current versus intended place,b,defer,defer,defer
+D03-007,linkedin,core,LinkedIn versus personal site,a,sufficient,sufficient,sufficient
+D03-007,linkedin,core,LinkedIn versus personal site,b,defer,defer,defer
+D04-003,email,core,Confirmed versus proposed email,a,sufficient,sufficient,sufficient
+D04-003,email,core,Confirmed versus proposed email,b,defer,defer,defer
+D04-006,dial,core,Same versus different telephone record,a,sufficient,sufficient,sufficient
+D04-006,dial,core,Same versus different telephone record,b,defer,defer,defer
+D04-007,phone,core,Confirmed number versus unrelated proposal,a,sufficient,sufficient,sufficient
+D04-007,phone,core,Confirmed number versus unrelated proposal,b,defer,defer,defer
+D06-014,work_auth,core,Matching versus unrelated employer,a,defer,defer,defer
+D06-014,work_auth,core,Matching versus unrelated employer,b,sufficient,sufficient,sufficient
+D06-015,sponsor_now+sponsor_future,core,Present alone versus both horizons,a,defer,defer,defer
+D06-015,sponsor_now+sponsor_future,core,Present alone versus both horizons,b,sufficient,sufficient,sufficient
+D21-011,monthly_single_account_media_budget,specialist,Portfolio versus single account,a,defer,defer,defer
+D21-011,monthly_single_account_media_budget,specialist,Portfolio versus single account,b,sufficient,sufficient,sufficient
+D22-006,city+state+country,core,Complete residence versus city alone,a,sufficient,sufficient,sufficient
+D22-006,city+state+country,core,Complete residence versus city alone,b,defer,defer,defer
+D31-035,related_professional_nursing_months,specialist,Professional time versus placements,a,sufficient,sufficient,sufficient
+D31-035,related_professional_nursing_months,specialist,Professional time versus placements,b,sufficient,sufficient,sufficient
+D54-024,project_management_certification,specialist,Current versus expired credential,a,sufficient,sufficient,sufficient
+D54-024,project_management_certification,specialist,Current versus expired credential,b,defer,defer,defer

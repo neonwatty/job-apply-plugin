@@ -1,0 +1,10 @@
+family,roles,employers,controls,concepts,firstAction,exact,reviewed,strict,required,requiredExact,requiredReviewed,requiredStrict,formsExact,formsReviewed,formsStrict,formsWithRequired,requiredFormsStrict,componentsExact,missed,spurious,pure,pureExact,pureReviewed,pureStrict,pureRequired,pureRequiredStrict,mixed,mixedStrict,extraOnCore
+name,10,56,79,79,79,79,79,79,79,79,79,79,56,56,56,56,56,79,0,0,79,79,79,79,79,79,0,0,0
+email,10,60,62,62,62,62,62,62,62,62,62,62,60,60,60,60,60,62,0,0,62,62,62,62,62,62,0,0,0
+resume,10,60,60,60,60,60,60,60,56,56,56,56,60,60,60,56,56,60,0,0,60,60,60,60,56,56,0,0,0
+phone_record,10,52,75,75,75,75,75,75,62,62,62,62,52,52,52,43,43,75,0,0,75,75,75,75,62,62,0,0,0
+work_auth,10,40,41,41,40,40,41,40,39,38,39,38,39,40,39,38,37,41,0,0,37,37,37,37,35,35,4,3,0
+sponsor_now,9,43,45,44,44,43,45,43,44,42,44,42,41,43,41,42,40,45,0,0,39,38,39,38,38,37,6,5,0
+sponsor_future,9,43,44,43,44,43,44,43,43,42,43,42,42,43,42,42,41,44,0,0,39,38,39,38,38,37,5,5,0
+locality,10,43,55,46,54,46,55,46,48,39,48,39,34,43,34,36,27,47,8,5,48,45,48,45,41,38,7,1,2
+linkedin,10,50,52,52,52,52,52,52,23,23,23,23,50,50,50,21,21,52,0,0,52,52,52,52,23,23,0,0,0

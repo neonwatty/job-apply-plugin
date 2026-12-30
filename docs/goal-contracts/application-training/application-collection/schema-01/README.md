@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**Phase 4 complete · Development data only · 29 December 2026**
+**Phase 4.5 complete · Development data only · 30 December 2026**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -47,5 +47,6 @@ Report performance on variations seen at multiple employers separately from one-
 ## Matching experiments
 
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. Candidate answers remain untested.
+- [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue is how a lookup separates present residence from willingness to move or commute.
 - [ ] **5 · Completion.** Pair candidate evidence and permissions with the same forms. Count supported answers, correct deferrals, whole forms and applicant interruptions including setup.
 - [ ] **6 · Generalization.** Freeze the chosen schema, instructions and agent configuration before independent evaluation on the six reserved targets. Record first-pass results before reviewing misses.
