@@ -2,7 +2,7 @@
 
 **60 of 210 targets reviewed through Submit. 30 of 30 role and stage combinations have two systems.** [Application analysis](application-collection/analysis-01.md) · [Analysis checklist](application-collection/analysis-plan.md) · [Second systems](application-collection/pairs-01.md) · [Breadth wave](application-collection/breadth-01.md) · [Original pilot](application-collection/pilot-01.md) · [Collection plan](application-collection/README.md) · [Tracker](application-collection/coverage.csv)
 
-[Job Apply system map](job-apply-system.md) · The proposed architecture, an example application and where to begin testing. This is a discussion draft. Implementation choices remain open.
+[Job Apply system map](job-apply-system.md) · Living Mermaid diagrams for the proposed interfaces, feedback, recovery and delivery, with [parallel checks](job-apply-system.md#parallel-checks) for each handoff.
 
 Start with the [shared agent task catalog](agent-tasks.md). The first two tasks cover identifying missing information for a decision and assessing interest in a job. These tasks guide what an agent needs to discover, verify and use across different job seekers.
 
