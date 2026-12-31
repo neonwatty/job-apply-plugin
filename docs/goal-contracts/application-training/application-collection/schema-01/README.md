@@ -48,6 +48,8 @@ Use the same schema and observations when comparing agents. When comparing schem
 
 ## Matching experiments
 
+- [x] **[Reusable facts across employers](offline-mapping/reuse-01/README.md).** Supported required answers rose from 316 to 386 of 679. Complete required sets rose from eight to 11 of 60. Eleven unsupported proposals remain. Six holdouts stayed sealed.
+
 - [x] **[Answer evaluation](offline-mapping/answer-00/README.md)** · [Living checklist](offline-mapping/answer-loop.md). All 21 original fields had the same decision across code choices. One had a supported answer, 19 needed candidate input and one needed clarification of the form. Stop at baseline.
 
 - [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
