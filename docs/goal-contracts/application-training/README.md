@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Extractor refinements and proactive onboarding](implementation-contracts/pilot-02.md) · Compare revised instructions against the frozen pilot, then measure how much candidate setup can prevent repeated questions.
+
 [Offline TypeScript pilot](implementation-contracts/pilot-01.md) · Six forms, three fictional résumés and four combinations of reviewed and extracted inputs.
 
 [Implementation plans and living checklist](implementation-contracts/implementation-plan.md) · Parallel work on the two extractors and deterministic matcher, followed by an offline comparison of four input combinations.
