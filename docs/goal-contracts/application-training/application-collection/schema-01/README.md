@@ -1,6 +1,6 @@
 # Application matching v0.1
 
-**[Current development repeat](offline-mapping/repeat-01/README.md) · [Current evaluation instructions](offline-mapping/repeat-01/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
+**[Latest development repeat](offline-mapping/repeat-02/README.md) · [Benchmark instructions](offline-mapping/repeat-01/prompt.md) · [Revised instructions under test](offline-mapping/repeat-02/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
 
 [Previous analysis](../analysis-01.md) · [Study checklist](../analysis-plan.md) · [System map](../../job-apply-system.md)
 
@@ -51,6 +51,7 @@ Use the same schema and observations when comparing agents. When comparing schem
 - [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
 
 - [x] **[Diagnose the 39 required concept differences](offline-mapping/audit-39/README.md).** Compare both interpretations with the forms, separate code-only lookup risks and keep the original grades.
+- [x] **[Scope and supporting evidence](offline-mapping/repeat-02/README.md).** Test both prompts on 25 targeted fields and rerun 60 development forms. With the schema and key fixed, 59 forms preserved every required meaning, 36 matched all required codes and 35 passed codes, topics and meaning together.
 - [x] **[Development repeat](offline-mapping/repeat-01/README.md).** Compare eight lookup cases and rescore all 60 forms on both keys. On the corrected key 42 forms matched all required concepts, 56 preserved meaning and 39 passed concepts, topics and meaning together. Six reserved targets remain sealed.
 - [x] **4 · [Mapping and living checklist](phase-04/README.md).** Independent reviewers accepted every required mapping on 52 of 60 development forms. All 13 forms identified for a profile-only test passed the required mapping checks. That phase stopped before candidate answers.
 - [x] **4.5 · [Core and occupation audit](phase-04-5/README.md).** Keep the nine core families. Score the 455 core-only controls separately from 15 mixed controls. Report [each component](phase-04-5/core.md) and [each occupation](phase-04-5/occupations.md). The main open issue was how a lookup separates present residence from willingness to move or commute.
