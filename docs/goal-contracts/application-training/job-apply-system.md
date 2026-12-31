@@ -69,8 +69,11 @@ All 11 rejected proposals in the [development audit](application-collection/sche
 
 ```mermaid
 flowchart TD
-    Reply[Candidate reply or correction] -->|Default| Local[Current application only]
+    Ask[Ask for missing details] --> Reply[Candidate reply or correction]
+    Reply -->|Explicitly unsure| Open[Keep open]
+    Reply -->|Default| Local[Current application only]
     Local --> Check(Reassess affected answers)
+    Check -. Key fact missing .-> Probe[Ask once and reassess]
     Reply -. Opt in .-> Scope(Confirm scope and duration)
     Scope --> Rev{Revision current?}
     Rev -->|Yes| Save[Update candidate profile]
@@ -81,6 +84,8 @@ flowchart TD
 ```
 
 “Use GitHub here” resolves one Website field. “Use GitHub wherever a portfolio is accepted” can become a scoped preference. Keep [pending questions](../../../skills/answer-memory/references/answers.md) separate. Save only the change the candidate approves, with its source and expected revision. Check sensitive retention and later use separately.
+
+If a reply covers only part of a question, ask for the specific missing fact. If the candidate is unsure, leave it open and identify what could resolve it. Preserve who did the work, the candidate’s own assessment and the limits of any result. The [role comparison](application-collection/schema-01/interfaces-03/README.md) tested one follow-up each on three selected replies.
 
 An application-only reply stays out of the next employer’s inputs. A reusable reply must cover the new question, purpose, employer and date. An ordinary given name leaves a preferred name unknown.
 
@@ -128,6 +133,8 @@ Filling workers stop at Review. Agent submission requires the [submission guard]
 Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
 
 ## Parallel checks
+
+[Interface evaluation 03](application-collection/schema-01/interfaces-03/README.md) tests targeted questions on four nursing and six retail requirements. It separates supported answers, partial replies, explicit uncertainty and the cost of a follow-up.
 
 [Interface evaluation 02](application-collection/schema-01/interfaces-02/README.md) follows the same development cases through instruction, reuse and onboarding comparisons.
 

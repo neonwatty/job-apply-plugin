@@ -1,0 +1,10 @@
+condition,group,required,proposals_one,proposals_two,key_both,strict_both,strict_gains,strict_losses,action_differences
+before,targets,10,0,0,0,0,0,0,0
+initial,targets,10,7,6,5,5,5,0,2
+follow,targets,10,9,9,8,7,7,0,0
+full,targets,10,9,9,7,6,6,0,1
+full,others,63,36,37,36,35,0,1,1
+full,all,73,45,46,43,41,6,1,2
+repeat,targets,10,0,0,0,0,0,0,0
+repeat,others,63,37,37,37,36,0,0,1
+repeat,all,73,37,37,37,36,0,0,1
