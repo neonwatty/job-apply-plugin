@@ -70,10 +70,11 @@ All 11 rejected proposals in the [development audit](application-collection/sche
 ```mermaid
 flowchart TD
     Ask[Ask for missing details] --> Reply[Candidate reply or correction]
-    Reply -->|Explicitly unsure| Open[Keep open]
+    Reply -->|Explicitly unsure| Open[Record uncertainty and source to check]
     Reply -->|Default| Local[Current application only]
-    Local --> Check(Reassess affected answers)
-    Check -. Key fact missing .-> Probe[Ask once and reassess]
+    Local --> Check(Check scope and who did what)
+    Check -. Key fact missing .-> Probe[Clarify the missing fact]
+    Check -->|Citations sufficient| Propose[Propose with qualifications]
     Reply -. Opt in .-> Scope(Confirm scope and duration)
     Scope --> Rev{Revision current?}
     Rev -->|Yes| Save[Update candidate profile]
@@ -133,6 +134,8 @@ Filling workers stop at Review. Agent submission requires the [submission guard]
 Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
 
 ## Parallel checks
+
+[Interface evaluation 04](application-collection/schema-01/interfaces-04/README.md) separates restating existing evidence from asking the candidate for new information. It also tracks whether uncertainty survives the handoff.
 
 [Interface evaluation 03](application-collection/schema-01/interfaces-03/README.md) tests targeted questions on four nursing and six retail requirements. It separates supported answers, partial replies, explicit uncertainty and the cost of a follow-up.
 

@@ -1,5 +1,7 @@
 # Application matching v0.1
 
+[Interface evaluation 04](interfaces-04/README.md) · Four unresolved role questions, clearer evidence descriptions and two candidate replies.
+
 [Interface evaluation 03](interfaces-03/README.md) · Ten role questions, three focused follow-ups and a repeat of all six development forms.
 
 [Interface evaluation 02](interfaces-02/README.md) · Repeated tests of employer instructions, scoped name reuse and cumulative onboarding.

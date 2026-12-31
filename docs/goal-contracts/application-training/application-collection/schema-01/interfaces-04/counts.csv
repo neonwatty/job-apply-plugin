@@ -1,0 +1,16 @@
+condition,group,fields,proposals,supported_proposals,all_four,gains_vs_original,losses_vs_original
+original,four,4,12,3,0,0,0
+original,other_role,6,24,22,5,0,0
+original,all_role,10,36,25,5,0,0
+original,other_69,69,171,165,40,0,0
+original,all,73,183,168,40,0,0
+scope,four,4,12,1,0,0,0
+scope,other_role,6,24,24,6,1,0
+scope,all_role,10,36,25,6,1,0
+scope,other_69,69,172,168,42,2,0
+scope,all,73,184,169,42,2,0
+replies,four,4,12,8,2,2,0
+replies,other_role,6,24,24,6,1,0
+replies,all_role,10,36,32,8,3,0
+replies,other_69,69,172,168,42,2,0
+replies,all,73,184,176,44,4,0

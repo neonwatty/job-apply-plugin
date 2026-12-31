@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Interface evaluation 04](application-collection/schema-01/interfaces-04/README.md) · Four fresh readers supported 44 of 73 required fields with two new replies. Only one question gained decisive new evidence. All four marked an unresolved rating as an answer.
+
 [Interface evaluation 03](application-collection/schema-01/interfaces-03/README.md) · Thirteen targeted requests yielded six supported role answers in the full-form replay. Overall coverage rose from 36 to 41 of 73, including one separate file-selection loss.
 
 [Interface evaluation 02](application-collection/schema-01/interfaces-02/README.md) · The same six development forms with repeated blind readings. Tests of section instructions, scoped reuse of confirmed names and the value of each onboarding step.

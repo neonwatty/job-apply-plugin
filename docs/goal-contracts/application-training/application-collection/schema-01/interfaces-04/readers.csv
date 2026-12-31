@@ -1,0 +1,13 @@
+condition,reader,answer,ask,defer,inspect,supported,target_supported
+original,1,46,15,10,2,43,1
+original,2,46,15,10,2,42,1
+original,3,46,16,9,2,42,0
+original,4,45,16,10,2,41,1
+scope,1,46,16,9,2,42,0
+scope,2,46,17,8,2,42,0
+scope,3,46,16,9,2,42,0
+scope,4,46,16,9,2,43,1
+replies,1,46,16,9,2,44,2
+replies,2,46,16,9,2,44,2
+replies,3,46,16,9,2,44,2
+replies,4,46,16,9,2,44,2
