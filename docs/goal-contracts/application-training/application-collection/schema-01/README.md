@@ -48,6 +48,8 @@ Use the same schema and observations when comparing agents. When comparing schem
 
 ## Matching experiments
 
+- [ ] **[Answer evaluation and living checklist](offline-mapping/answer-loop.md).** Start with the eight mixed fields and check all 21 persistent differences against supported answers. Planning only.
+
 - [x] **[Mapping without permission checks](offline-mapping/README.md).** Recount the development baseline independently of answer availability. All 178 previously permission-blocked requirements are included.
 
 - [x] **[Diagnose the 39 required concept differences](offline-mapping/audit-39/README.md).** Compare both interpretations with the forms, separate code-only lookup risks and keep the original grades.
