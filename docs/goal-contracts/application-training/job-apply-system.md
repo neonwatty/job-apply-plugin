@@ -47,16 +47,16 @@ sequenceDiagram
     participant P as Profile
     participant M as Matcher
     participant A as Attempt
-    F->>M: Field, instructions and evidence
-    M->>P: Find relevant facts
-    P-->>M: Cite sources or gaps
+    F->>M: Field, section rules and validation
+    M->>P: Request in-scope facts
+    P-->>M: Cited facts or gaps
     alt Form gap
         M->>A: Inspect the control
     else Candidate gap
         M->>A: Flag one question
     else Supported
         M->>A: Propose and cite
-    else Owner decision
+    else Owner action
         M->>A: Defer with reason
     end
 ```
@@ -69,18 +69,20 @@ All 11 rejected proposals in the [development audit](application-collection/sche
 
 ```mermaid
 flowchart TD
-    Reply[Candidate reply or correction] -->|Default| Local[Use for this application]
+    Reply[Candidate reply or correction] -->|Default| Local[Current application only]
     Local --> Check(Reassess affected answers)
     Reply -. Opt in .-> Scope(Confirm scope and duration)
     Scope --> Rev{Revision current?}
     Rev -->|Yes| Save[Update candidate profile]
     Rev -->|No| Hold[Keep reply and reconcile]
-    Save --> Check
+    Save -->|Check scope again| Check
     Save -. If relevant .-> Edit(Propose a résumé edit)
     Edit -->|Separate approval| Version[New document revision]
 ```
 
 “Use GitHub here” resolves one Website field. “Use GitHub wherever a portfolio is accepted” can become a scoped preference. Keep [pending questions](../../../skills/answer-memory/references/answers.md) separate. Save only the change the candidate approves, with its source and expected revision. Check sensitive retention and later use separately.
+
+An application-only reply stays out of the next employer’s inputs. A reusable reply must cover the new question, purpose, employer and date. An ordinary given name leaves a preferred name unknown.
 
 A confirmed project detail can support a proposed résumé bullet. The candidate reviews the edit and separately chooses whether to use the new file in a future run. Past submissions stay unchanged.
 
@@ -96,6 +98,8 @@ flowchart TD
     Plan -->|Blocked| Park
     Park -->|Released and authorized| Next([Next eligible job])
 ```
+
+**Selected file.** The matcher can identify a selected résumé revision before the agent knows whether its size and format meet this employer’s rules. Check those constraints before upload, then verify acceptance separately. A file selection alone cannot clear Review.
 
 **Known answer, failed entry.** If an upload clears LinkedIn, restore the approved link at most once and verify again. The [browser rules](../../../skills/job-apply/references/browser.md) allow one safe alternate entry when a write fails. If the value stays masked and cannot be verified, or a repair fails, report a browser blocker. Keep the known answer.
 
@@ -124,6 +128,8 @@ Filling workers stop at Review. Agent submission requires the [submission guard]
 Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
 
 ## Parallel checks
+
+[Interface evaluation 02](application-collection/schema-01/interfaces-02/README.md) follows the same development cases through instruction, reuse and onboarding comparisons.
 
 [Interface evaluation 01](application-collection/schema-01/interfaces-01/README.md) records the five workstreams. The same 13 of 73 answers survived all four input combinations. The next action varied on 11 controls. Keep answer accuracy and the decision to ask, inspect or defer separate.
 

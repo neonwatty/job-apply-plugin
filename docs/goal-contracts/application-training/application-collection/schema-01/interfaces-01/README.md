@@ -17,7 +17,7 @@
 - [x] Reconcile disagreements and independently recount results. Report required answers, core and occupation breakdowns, complete forms, and remaining uncertainties.
 - [x] Verify diagrams, links, public outputs and branch checkpoint.
 
-**Next proposed comparison.** Keep the schema fixed. First, supply or withhold only the cited help on D02-008, D02-009 and D31-005 with repeated blind readers. Judge the next action against the original views. Include employer AI-processing notices to detect unnecessary deferral. Separately rerun with the two confirmed name splits from D. Check for eight additional supported controls across four applications when scoped reuse is allowed, and no carryover when it is declined. Neither follow-up has run.
+**Follow-up design.** Keep the schema fixed. First, supply or withhold only the cited help on D02-008, D02-009 and D31-005 with repeated blind readers. Judge the next action against the original views. Include employer AI-processing notices to detect unnecessary deferral. Separately rerun with the two confirmed name splits from D. Check for eight additional supported controls across four applications when scoped reuse is allowed, and no carryover when it is declined. [Interface evaluation 02](../interfaces-02/README.md) records the follow-up results.
 
 ## Comparison design
 

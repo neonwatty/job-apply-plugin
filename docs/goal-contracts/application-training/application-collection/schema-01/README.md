@@ -1,5 +1,7 @@
 # Application matching v0.1
 
+[Interface evaluation 02](interfaces-02/README.md) · Repeated tests of employer instructions, scoped name reuse and cumulative onboarding.
+
 [Interface evaluation 01](interfaces-01/README.md) · Five parallel checks of form reading, candidate extraction, matching, feedback and recovery.
 
 **[Latest development repeat](offline-mapping/repeat-03/README.md) · [Benchmark instructions](offline-mapping/repeat-01/prompt.md) · [Revised instructions under test](offline-mapping/repeat-03/prompt.md) · [Historical answer study](phase-05k-extension/README.md) · Development data only**
