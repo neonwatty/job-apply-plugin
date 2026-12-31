@@ -1,30 +1,38 @@
 # Job Apply system map
 
+[Workflow state machine](job-apply-state-machine.md) · Follow the transition rules, repair loops and independent architecture review.
+
 [Evaluation](README.md) · [Interfaces](#interfaces) · [Matching](#matching) · [Feedback](#feedback) · [Recovery](#recovery) · [Delivery](#delivery) · [Parallel checks](#parallel-checks)
 
 **Three records connect the proposed system.** The application form records what the employer asks. The candidate profile holds reusable knowledge. The attempt links each question to a decision and records whether the browser retained the answer.
 
 ```mermaid
 flowchart TD
-    Views[Browser views] -->|Extract| Form[Application form]
-    Materials[Candidate materials] -->|Extract and confirm| Profile[Candidate profile]
-    Form -->|Question and instructions| Match(Match and check evidence)
-    Profile -->|Facts and sources| Match
-    Match --> Attempt[Application attempt]
-    Attempt -->|Form gap| Inspect(Inspect control)
-    Attempt -->|Authorized| Fill(Fill and verify)
-    Attempt -->|Needs input| Park(Park draft and ask)
-    Inspect -->|New evidence| Match
-    Fill -->|Ready| Review([Review])
+    Material[Candidate material] --> C[Extract, validate and confirm]
+    Views[Browser views] --> A[Extract and validate form]
+    C --> P[Candidate facts]
+    A --> F[Active questions]
+    P --> M{Deterministic match}
+    F --> M
+    M -->|Missing fact| Ask[Park and clarify]
+    Ask --> Reply[Validate reply and reauthorize]
+    Reply --> M
+    M -->|Supported| Act[Authorize, fill and verify]
+    M -->|Form gap| Recheck[Inspect and re-extract]
+    Act -->|Changed form| Recheck
+    Recheck --> M
+    Act -->|Blocked| Hold[Preserve draft and release]
+    Act -->|Ready| Review([Stop at Review])
+    Review -.->|Separate owner decision| Delivery[Verify delivery or hold]
     classDef record fill:#def3ef,color:#063e3d,stroke:#248179
-    class Form,Profile,Attempt record
+    class P,F,Review record
 ```
 
 The user selects the job, managed résumé and permitted actions. One agent in Codex or Claude Code can perform several roles. ChatGPT support is proposed. The profile also serves [job search and gap assessment](agent-tasks.md).
 
 ## Interfaces
 
-Agents interpret language and assess evidence. The product enforces revisions, permissions and readiness. The proposed handoffs use the [study vocabulary](application-collection/schema-01/shared-vocabulary-audit.md) of [71 candidate fields](application-collection/schema-01/fields.csv) and [26 context codes](application-collection/schema-01/contexts.csv). [Occupation topics](application-collection/schema-01/phase-04-5/topics.csv) guide evidence lookup.
+Agents extract evidence and interpret requests. TypeScript validates both records, resolves supported operations over shared keys and identifies gaps. The product enforces revisions, permissions and readiness. The proposed handoffs use the [study vocabulary](application-collection/schema-01/shared-vocabulary-audit.md) of [71 candidate fields](application-collection/schema-01/fields.csv) and [26 context codes](application-collection/schema-01/contexts.csv). [Occupation topics](application-collection/schema-01/phase-04-5/topics.csv) guide evidence lookup.
 
 | Producer → consumer | Minimum information handed over | What stays separate |
 |---|---|---|
@@ -45,7 +53,7 @@ Agents interpret language and assess evidence. The product enforces revisions, p
 sequenceDiagram
     participant F as Form
     participant P as Profile
-    participant M as Matcher
+    participant M as TypeScript matcher
     participant A as Attempt
     F->>M: Field, section rules and validation
     M->>P: Request in-scope facts
@@ -72,17 +80,18 @@ All 11 rejected proposals in the [development audit](application-collection/sche
 ```mermaid
 flowchart TD
     Ask[Ask for missing details] --> Reply[Candidate reply or correction]
-    Reply -->|Explicitly unsure| Open[Record uncertainty and source to check]
-    Reply -->|Default| Local[Current application only]
-    Local --> Check(Check scope and who did what)
-    Check -. Key fact missing .-> Probe[Clarify the missing fact]
-    Check -->|Citations sufficient| Propose[Propose with qualifications]
-    Reply -. Opt in .-> Scope(Confirm scope and duration)
-    Scope --> Rev{Revision current?}
-    Rev -->|Yes| Save[Update candidate profile]
-    Rev -->|No| Hold[Keep reply and reconcile]
-    Save -->|Check scope again| Check
-    Save -. If relevant .-> Edit(Propose a résumé edit)
+    Reply -->|Unsure or declined| Open[Keep the gap open]
+    Reply -->|Specific response| Check{Grounded and in scope?}
+    Check -->|Partial, once| Probe[Ask about the missing fact]
+    Probe --> Reply
+    Check -->|Still unresolved| Open
+    Check -->|Yes| Local[Use only as authorized]
+    Local -.->|Separate permission to save| Rev{Revision current?}
+    Rev -->|Yes| Save[Update approved facts]
+    Rev -->|No| Hold[Reconcile with owner]
+    Local --> Match[Recheck affected decisions]
+    Save --> Match
+    Save -.->|If relevant| Edit[Propose a résumé edit]
     Edit -->|Separate approval| Version[New document revision]
 ```
 
@@ -99,7 +108,7 @@ A confirmed project detail can support a proposed résumé bullet. The candidate
 ```mermaid
 flowchart TD
     Plan(Check permission) -->|Allowed| Write(Fill and read back)
-    Write -->|Cleared or changed| Refresh(Reassess affected fields)
+    Write -->|Proven entry failure| Refresh(Reassess affected fields)
     Refresh -->|One repair| Plan
     Write -->|All checks pass| Review([Stop at Review])
     Write -->|Cannot verify| Park[Keep draft and report gap]
@@ -111,7 +120,7 @@ flowchart TD
 
 **Known answer, failed entry.** If an upload clears LinkedIn, restore the approved link at most once and verify again. The [browser rules](../../../skills/job-apply/references/browser.md) allow one safe alternate entry when a write fails. If the value stays masked and cannot be verified, or a repair fails, report a browser blocker. Keep the known answer.
 
-**Missing required answer.** Preserve the draft and hand off as `needs_info` before waiting. Resume only after resolution, explicit reselection and a fresh authorized attempt. A reply alone grants no authority to restart. Continue to the next eligible job only within an [active approved campaign](../../../skills/job-apply/references/application-automation.md).
+**Missing required answer.** Preserve the draft and hand off as `needs_info` before waiting. Resume only after resolution, explicit reselection and a fresh authorized attempt. A reply alone grants no authority to restart. Continue only with the next independently approved Guided batch job or the next eligible job in an [active approved campaign](../../../skills/job-apply/references/application-automation.md).
 
 **Ready for review.** The [Store checks](../../../skills/job-apply/references/readiness.md) fresh observations across steps. Verify active requirements, confirm uploads, explain optional blanks and clear outstanding actions and validation errors. Stop if any requirement is unclear. Confirm the final button is available and untouched. For either [handoff](../../../skills/job-apply/references/application.md), check Store acceptance and claim release.
 
@@ -122,7 +131,8 @@ flowchart TD
     Review([Review]) -->|Owner sends| Owner[Owner reports outcome]
     Review -->|Agent approved| Guard(Check exact draft)
     Guard -->|Matching claim| Send(Recheck before click)
-    Guard -->|Mismatch| Stop[Return to owner]
+    Guard -->|Denied before claim| Stop[Return to owner]
+    Guard -->|Claim status unclear| Hold
     Send -->|Still matches| Click[One final click]
     Send -->|Cannot confirm| Hold[Hold for reconciliation]
     Click --> Result{Delivered?}
@@ -131,9 +141,9 @@ flowchart TD
     Result -->|Uncertain| Hold
 ```
 
-Filling workers stop at Review. Agent submission requires the [submission guard](../../../skills/job-apply/references/submit-after-approval.md), the owner setting, exact approval, matching job and document revisions and a fresh draft fingerprint. Record the portal receipt when the agent submits or explicit owner confirmation when the owner submits. A stale job revision requires reconciliation even with a receipt.
+Filling workers stop at Review. Agent submission requires the [submission guard](../../../skills/job-apply/references/submit-after-approval.md), the owner setting, exact approval, matching job and document revisions and a fresh draft fingerprint. Record the portal receipt when the agent submits or explicit owner confirmation when the owner submits. A stale job revision requires reconciliation even with a receipt. A lost claim response requires guard inspection before any further action.
 
-Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
+Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection or a qualifying interrupted post-click CAPTCHA can permit [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application). Follow the [delivery branches](job-apply-state-machine.md#7-delivery) for the separate interruption conditions, full recheck and fresh approval.
 
 ## Parallel checks
 

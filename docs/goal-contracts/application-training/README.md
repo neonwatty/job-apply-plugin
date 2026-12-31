@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Workflow state machine](job-apply-state-machine.md) · How the agent and TypeScript tools handle extraction, matching, corrections, verification, queue recovery and delivery.
+
 [Interface evaluation 05](application-collection/schema-01/interfaces-05/README.md) · One instruction change halved premature answers, but readers selected the intended résumé in only 2 of 12 readings, down from 10. The revision remains experimental.
 
 [Interface evaluation 04](application-collection/schema-01/interfaces-04/README.md) · Four fresh readers supported 44 of 73 required fields with two new replies. Only one question gained decisive new evidence. All four marked an unresolved rating as an answer.
