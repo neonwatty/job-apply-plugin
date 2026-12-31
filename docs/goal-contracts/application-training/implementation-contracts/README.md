@@ -1,6 +1,6 @@
 # Extractor and matcher contracts
 
-[Workflow](../job-apply-state-machine.md) · [System map](../job-apply-system.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
+[Implementation plans](implementation-plan.md) · [Workflow](../job-apply-state-machine.md) · [System map](../job-apply-system.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
 
 **Proposed v0.1 interfaces for plain TypeScript.** Two agent skills turn evidence into structured records. One pure function determines what can be answered. The controller handles validation, repairs, questions, permissions and browser actions. One host session can run both skills.
 
@@ -112,4 +112,4 @@ Run `node docs/goal-contracts/application-training/implementation-contracts/chec
 - [x] Define deterministic decisions, their precedence and the reason for each action.
 - [x] Cross-check all three contracts, including invalid handoffs, and verify the Mermaid views.
 - [x] Close independent review findings on shared scope, related records, one-use replies, supported widgets and isolated evaluation inputs.
-- [ ] Later, implement the TypeScript functions and measure them on development data.
+- [ ] Follow the [implementation checklist](implementation-plan.md#living-checklist) to build and measure the three components on development data.

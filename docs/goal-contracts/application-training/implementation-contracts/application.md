@@ -1,6 +1,6 @@
 # Application extractor · v0.1
 
-[Shared handoff](README.md#shared-handoff) · [Output schema](application.schema.json) · [Synthetic output](application.example.json) · [Matcher](matcher.md)
+[Implementation plan](application-plan.md) · [Shared handoff](README.md#shared-handoff) · [Output schema](application.schema.json) · [Synthetic output](application.example.json) · [Matcher](matcher.md)
 
 **Proposed skill contract.** Read the employer's form and describe what each control asks. Return one JSON object for the assigned `form_id` and `revision`. The skill has no candidate profile, expected answers, permission to enter data or authority to submit.
 

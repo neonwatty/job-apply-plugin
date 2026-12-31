@@ -154,6 +154,8 @@ Never resend automatically. After an uncertain send, [check for prior delivery](
 
 ## Parallel checks
 
+See the [implementation plans](implementation-contracts/implementation-plan.md) for worker responsibilities, the four input combinations, required checks and the decision to expand the study.
+
 [Interface evaluation 05](application-collection/schema-01/interfaces-05/README.md) found fewer premature answers but more withheld file selections. Keep the revision experimental. Test whether the matcher can identify a selected file while leaving size validation to the upload step.
 
 [Interface evaluation 04](application-collection/schema-01/interfaces-04/README.md) separates restating existing evidence from asking the candidate for new information. It also tracks whether uncertainty survives the handoff.

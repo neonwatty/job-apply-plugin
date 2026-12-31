@@ -1,6 +1,6 @@
 # Candidate knowledge extraction
 
-[Contracts](README.md) · [Workflow](../job-apply-state-machine.md#2-extract-and-validate) · [Knowledge model](../application-collection/schema-01/profile.md) · [JSON Schema v0.1](../application-collection/schema-01/candidate.schema.json)
+[Implementation plan](candidate-plan.md) · [Contracts](README.md) · [Workflow](../job-apply-state-machine.md#2-extract-and-validate) · [Knowledge model](../application-collection/schema-01/profile.md) · [JSON Schema v0.1](../application-collection/schema-01/candidate.schema.json)
 
 **Proposed interface.** The agent identifies claims in authorized material. TypeScript checks the result and prepares a private review. Only reviewed knowledge reaches the matcher. The existing Store owns durable updates. This research format gives no permission to retain, disclose, fill or submit anything.
 

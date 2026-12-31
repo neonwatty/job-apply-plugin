@@ -1,6 +1,6 @@
 # Deterministic matching
 
-[Contracts](README.md) · [Workflow](../job-apply-state-machine.md#3-match-one-control) · [Decision schema](decisions.schema.json) · [Worked output](decisions.example.json)
+[Implementation plan](matcher-plan.md) · [Contracts](README.md) · [Workflow](../job-apply-state-machine.md#3-match-one-control) · [Decision schema](decisions.schema.json) · [Worked output](decisions.example.json)
 
 **Proposed TypeScript function** `match(form, profile, context) → Decisions`. The same inputs give the same ordered results. No model calls, text interpretation, system clock, Store access, browser work or mutations. An action describes the next step for the controller. Even `answer` grants no execution authority and proves nothing about entry.
 
