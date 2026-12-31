@@ -2,17 +2,17 @@
 
 [Study index](../README.md) · [Three-run history](repeat-03/history.csv) · [Last mapping experiment](repeat-03/README.md)
 
-**Plan reviewed. No trials started.** Measure whether the codes help an agent find the right evidence and give a supported answer. Leave differences alone when both readings work equally well.
+**[Round 0 complete](answer-00/README.md). Stopped with no actionable errors.** [Scoring protocol](answer-00/protocol.md) · [Reader instructions](answer-00/reader.md) Measure whether the codes help an agent find the right evidence and give a supported answer. Leave differences alone when both readings work equally well.
 
 ## Living checklist
 
 - [x] Verify the 21 recurring differences, 28 distinct alternatives, 15 archived forms and matching fictional profiles for 13 candidates across eight occupations.
 - [x] Resolve both independent design reviews. Separate initial retrieval from recovery, replicate material differences and keep mapping frozen.
-- [ ] Freeze inputs, reader instructions, assignments, scoring and a source-backed answer key.
-- [ ] Test the eight mixed fields. Verify isolation, evidence access and scoring before continuing.
-- [ ] Finish the other 13 fields without tuning. Report the baseline and confirmed failures.
-- [ ] Run up to five independently reviewed changes if warranted. Record each decision below.
-- [ ] Independently recount, record the stopping reason and save the final evaluation checkpoint.
+- [x] Freeze inputs, reader instructions, assignments, scoring and a source-backed answer key.
+- [x] Test the eight mixed fields. All 42 readings passed blinded review and all 34 with available evidence retrieved it initially.
+- [x] Finish the other 13 fields without tuning. All 50 readings passed. Neither batch had a material difference or shared failure requiring replication.
+- [x] Apply the stopping rule. No change qualified for a trial or a wider regression check.
+- [x] Independently recount, record the stopping reason and save the final evaluation checkpoint. All 512 numeric score entries reconciled.
 
 All work is offline with full automatic permission for every field. No permission-based exclusions. A grant cannot supply a missing fact or personal choice. Keep the schema, mapping prompts, references and six holdouts frozen. No live activity, production changes or real candidate data.
 
@@ -53,7 +53,7 @@ Count unique fields first. Show paired results separately for both correct, refe
 
 | Round | Change and predicted effect | Confirmed gains / losses | Independent review | Decision and remaining issues |
 |---|---|---|---|---|
-| 0 | Baseline | Pending | Pending | Not started |
+| 0 | Baseline | 0 gains, 0 losses across 28 original and 24 added comparisons | Keys, decisions, isolation and counts checked | Stop. No actionable error. Rounds 1–5 unused. |
 | 1 | — | — | — | — |
 | 2 | — | — | — | — |
 | 3 | — | — | — | — |
