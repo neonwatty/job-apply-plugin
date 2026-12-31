@@ -1,0 +1,212 @@
+{
+  "version": "0.1",
+  "form_id": "demo-form",
+  "revision": 1,
+  "controls": [
+    {
+      "id": "email",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "Email",
+        "instructions": [{ "kind": "heading", "text": "Application contact", "evidence": 1 }],
+        "kind": "email",
+        "required": "required",
+        "choices": { "coverage": "none", "options": [] },
+        "sources": [
+          { "source": "demo-view", "revision": 1, "locator": "text/1" },
+          { "source": "demo-view", "revision": 1, "locator": "image/contact" }
+        ]
+      },
+      "request": {
+        "op": "direct",
+        "fields": ["email"],
+        "contexts": [],
+        "topics": [],
+        "scope": { "purpose": "Application contact" },
+        "horizons": {},
+        "qualifiers": { "purpose": { "basis": "inherited", "evidence": 1 } },
+        "polarity": "positive",
+        "transform": "identity",
+        "option_values": [],
+        "restrictions": [],
+        "gaps": []
+      }
+    },
+    {
+      "id": "email-repeat",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "Email",
+        "instructions": [
+          { "kind": "heading", "text": "Application contact", "evidence": 1 },
+          { "kind": "instruction", "text": "Repeat your email address.", "evidence": 0 }
+        ],
+        "kind": "email",
+        "required": "required",
+        "choices": { "coverage": "none", "options": [] },
+        "sources": [
+          { "source": "demo-view", "revision": 1, "locator": "text/2" },
+          { "source": "demo-view", "revision": 1, "locator": "image/contact" }
+        ]
+      },
+      "request": {
+        "op": "direct",
+        "fields": ["email"],
+        "contexts": [],
+        "topics": [],
+        "scope": { "purpose": "Application contact" },
+        "horizons": {},
+        "qualifiers": { "purpose": { "basis": "inherited", "evidence": 1 } },
+        "polarity": "positive",
+        "transform": "identity",
+        "option_values": [],
+        "restrictions": [],
+        "gaps": []
+      }
+    },
+    {
+      "id": "sponsorship",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "Do you need employment sponsorship from Demo in the US now or will you need it in the future?",
+        "instructions": [],
+        "kind": "radio",
+        "required": "required",
+        "choices": {
+          "coverage": "complete",
+          "evidence": 1,
+          "options": [{ "id": "yes", "label": "Yes" }, { "id": "no", "label": "No" }]
+        },
+        "sources": [
+          { "source": "demo-view", "revision": 1, "locator": "text/3" },
+          { "source": "demo-view", "revision": 1, "locator": "image/3" }
+        ]
+      },
+      "request": {
+        "op": "any",
+        "fields": ["sponsor_now", "sponsor_future"],
+        "contexts": [],
+        "topics": [],
+        "scope": { "purpose": "Employment sponsorship", "jurisdiction": "US", "employer": "Demo" },
+        "horizons": { "sponsor_now": "now", "sponsor_future": "future" },
+        "qualifiers": {
+          "purpose": { "basis": "explicit", "evidence": 0 },
+          "jurisdiction": { "basis": "explicit", "evidence": 0 },
+          "employer": { "basis": "explicit", "evidence": 0 },
+          "horizons": {
+            "sponsor_now": { "basis": "explicit", "evidence": 0 },
+            "sponsor_future": { "basis": "explicit", "evidence": 0 }
+          }
+        },
+        "polarity": "positive",
+        "transform": "boolean_choice",
+        "option_values": [{ "id": "yes", "value": true }, { "id": "no", "value": false }],
+        "restrictions": [],
+        "gaps": []
+      }
+    },
+    {
+      "id": "country",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "Country of current residence",
+        "instructions": [],
+        "kind": "combobox",
+        "required": "required",
+        "choices": {
+          "coverage": "sampled",
+          "evidence": 1,
+          "options": [{ "id": "ca", "label": "Canada" }]
+        },
+        "sources": [
+          { "source": "demo-view", "revision": 1, "locator": "text/4" },
+          { "source": "demo-view", "revision": 1, "locator": "image/4-menu" }
+        ]
+      },
+      "request": {
+        "op": "direct",
+        "fields": ["country"],
+        "contexts": [],
+        "topics": [],
+        "scope": { "purpose": "Current residence" },
+        "horizons": {},
+        "qualifiers": { "purpose": { "basis": "explicit", "evidence": 0 } },
+        "polarity": "positive",
+        "transform": "choice",
+        "option_values": [{ "id": "ca", "value": "CA" }],
+        "restrictions": [],
+        "gaps": []
+      }
+    },
+    {
+      "id": "attest",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "I certify that my application is accurate.",
+        "instructions": [],
+        "kind": "checkbox",
+        "required": "required",
+        "choices": { "coverage": "none", "options": [] },
+        "sources": [{ "source": "demo-view", "revision": 1, "locator": "text/5" }]
+      },
+      "request": {
+        "op": "context",
+        "fields": [],
+        "contexts": ["attest"],
+        "topics": [],
+        "scope": { "purpose": "Application certification" },
+        "horizons": {},
+        "qualifiers": { "purpose": { "basis": "explicit", "evidence": 0 } },
+        "polarity": "positive",
+        "transform": "none",
+        "option_values": [],
+        "restrictions": ["attest"],
+        "gaps": []
+      }
+    },
+    {
+      "id": "optional-link",
+      "observation": {
+        "step": "apply",
+        "group": null,
+        "condition": null,
+        "applicability": "active",
+        "wording": "Portfolio (optional)",
+        "instructions": [],
+        "kind": "url",
+        "required": "optional",
+        "choices": { "coverage": "none", "options": [] },
+        "sources": [{ "source": "demo-view", "revision": 1, "locator": "text/6" }]
+      },
+      "request": {
+        "op": "direct",
+        "fields": ["portfolio"],
+        "contexts": [],
+        "topics": [],
+        "scope": { "purpose": "Portfolio" },
+        "horizons": {},
+        "qualifiers": { "purpose": { "basis": "explicit", "evidence": 0 } },
+        "polarity": "positive",
+        "transform": "identity",
+        "option_values": [],
+        "restrictions": [],
+        "gaps": []
+      }
+    }
+  ]
+}

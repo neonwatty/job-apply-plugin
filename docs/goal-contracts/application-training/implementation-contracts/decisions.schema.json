@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed per-control decisions v0.1",
+  "description": "Private proposals. Check references, order and semantics against the pinned inputs before use.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "form_id", "form_revision", "profile_id", "profile_revision", "decisions"],
+  "properties": {
+    "version": { "const": "0.1" },
+    "form_id": { "$ref": "#/$defs/id" },
+    "form_revision": { "$ref": "#/$defs/revision" },
+    "profile_id": { "$ref": "#/$defs/id" },
+    "profile_revision": { "$ref": "#/$defs/revision" },
+    "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/answer" },
+          { "$ref": "#/$defs/ask" },
+          { "$ref": "#/$defs/inspect" },
+          { "$ref": "#/$defs/defer" },
+          { "$ref": "#/$defs/skip" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "\\S" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "factIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "revision"],
+      "properties": {
+        "artifact_id": { "$ref": "#/$defs/id" },
+        "revision": { "$ref": "#/$defs/revision" }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["control_id", "action", "reason", "fact_ids"],
+      "properties": {
+        "control_id": { "$ref": "#/$defs/id" },
+        "action": { "const": "answer" },
+        "reason": { "const": "matched" },
+        "fact_ids": { "$ref": "#/$defs/factIds", "minItems": 1, "type": "array" }
+      },
+      "oneOf": [
+        {
+          "required": ["value"],
+          "properties": { "value": { "type": "string", "pattern": "\\S" } }
+        },
+        {
+          "required": ["option_id"],
+          "properties": { "option_id": { "$ref": "#/$defs/id" } }
+        },
+        {
+          "required": ["artifact"],
+          "properties": { "artifact": { "$ref": "#/$defs/artifact" } }
+        }
+      ]
+    },
+    "ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "action", "reason", "fact_ids", "fields"],
+      "properties": {
+        "control_id": { "$ref": "#/$defs/id" },
+        "action": { "const": "ask" },
+        "reason": { "const": "missing_fact" },
+        "fact_ids": { "$ref": "#/$defs/factIds" },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "given", "family", "full", "email", "resume", "phone", "dial",
+              "work_auth", "sponsor_now", "sponsor_future", "city", "state", "country",
+              "residence", "linkedin", "current_company", "legal_given", "legal_family",
+              "legal_full", "preferred_given", "preferred_family", "preferred_full",
+              "total_cash", "street", "street2", "address", "postal", "pronunciation",
+              "school", "degree", "discipline", "education_level", "school_location",
+              "edu_description", "edu_start", "edu_end", "studying", "grad_expected",
+              "gpa", "high_school", "high_grad", "employer", "job_title", "job_location",
+              "job_description", "job_start", "job_end", "current_job", "start",
+              "availability", "base_pay", "annual_gross", "hourly_pay", "total_pay",
+              "work_auth_future", "proof", "immigration_status", "transfer", "renewal",
+              "employment_visa", "visa_details", "clearance", "languages", "website",
+              "portfolio", "github", "instagram", "facebook", "twitter", "tiktok", "projects"
+            ]
+          }
+        }
+      }
+    },
+    "inspect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "action", "reason", "fact_ids"],
+      "properties": {
+        "control_id": { "$ref": "#/$defs/id" },
+        "action": { "const": "inspect" },
+        "reason": { "enum": ["form_gap", "option_unseen", "option_ambiguous"] },
+        "fact_ids": { "$ref": "#/$defs/factIds" }
+      },
+      "if": { "properties": { "reason": { "const": "form_gap" } } },
+      "then": { "properties": { "fact_ids": { "type": "array", "maxItems": 0 } } },
+      "else": { "properties": { "fact_ids": { "type": "array", "minItems": 1 } } }
+    },
+    "defer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "action", "reason", "fact_ids"],
+      "properties": {
+        "control_id": { "$ref": "#/$defs/id" },
+        "action": { "const": "defer" },
+        "reason": {
+          "enum": [
+            "owner_decision", "unsupported_request", "candidate_undecided",
+            "review_evidence", "permission_required", "unsupported_value", "no_matching_option"
+          ]
+        },
+        "fact_ids": { "$ref": "#/$defs/factIds" }
+      }
+    },
+    "skip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "action", "reason", "fact_ids"],
+      "properties": {
+        "control_id": { "$ref": "#/$defs/id" },
+        "action": { "const": "skip" },
+        "reason": { "enum": ["inactive", "optional_gap"] },
+        "fact_ids": { "$ref": "#/$defs/factIds" }
+      },
+      "if": { "properties": { "reason": { "const": "inactive" } } },
+      "then": { "properties": { "fact_ids": { "type": "array", "maxItems": 0 } } }
+    }
+  }
+}

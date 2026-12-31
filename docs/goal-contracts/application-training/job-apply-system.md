@@ -11,14 +11,16 @@ flowchart TD
     Material[Candidate material] --> C[Extract, validate and confirm]
     Views[Browser views] --> A[Extract and validate form]
     C --> P[Candidate facts]
-    A --> F[Active questions]
+    A --> F[Ordered controls and requests]
     P --> M{Deterministic match}
     F --> M
-    M -->|Missing fact| Ask[Park and clarify]
+    M -->|Ask| Ask[Park and clarify]
     Ask --> Reply[Validate reply and reauthorize]
     Reply --> M
-    M -->|Supported| Act[Authorize, fill and verify]
-    M -->|Form gap| Recheck[Inspect and re-extract]
+    M -->|Answer| Act[Authorize, fill and verify]
+    M -->|Inspect| Recheck[Inspect and re-extract]
+    M -->|Defer| Hold
+    M -->|Skip| Skip[Record reason]
     Act -->|Changed form| Recheck
     Recheck --> M
     Act -->|Blocked| Hold[Preserve draft and release]
@@ -31,6 +33,8 @@ flowchart TD
 The user selects the job, managed résumé and permitted actions. One agent in Codex or Claude Code can perform several roles. ChatGPT support is proposed. The profile also serves [job search and gap assessment](agent-tasks.md).
 
 ## Interfaces
+
+The [implementation contracts](implementation-contracts/README.md) define the two JSON inputs and one decision per observed control, including inactive controls. The form reader returns observation and interpretation in one response.
 
 Agents extract evidence and interpret requests. TypeScript validates both records, resolves supported operations over shared keys and identifies gaps. The product enforces revisions, permissions and readiness. The proposed handoffs use the [study vocabulary](application-collection/schema-01/shared-vocabulary-audit.md) of [71 candidate fields](application-collection/schema-01/fields.csv) and [26 context codes](application-collection/schema-01/contexts.csv). [Occupation topics](application-collection/schema-01/phase-04-5/topics.csv) guide evidence lookup.
 
@@ -55,10 +59,12 @@ sequenceDiagram
     participant P as Profile
     participant M as TypeScript matcher
     participant A as Attempt
-    F->>M: Field, section rules and validation
-    M->>P: Request in-scope facts
-    P-->>M: Cited facts or gaps
-    alt Known fact but option unseen
+    F->>M: Validated controls and requests
+    P->>M: Reviewed profile and cited gaps
+    A->>M: Fixed context and revisions
+    alt Inactive control or allowed optional gap
+        M->>A: Skip with reason
+    else Known fact but option unseen
         M->>A: Inspect the control
     else Evidence settles the request
         M->>A: Answer with citations and limits
@@ -69,7 +75,7 @@ sequenceDiagram
     end
 ```
 
-**Proposed handoff.** Keep partial evidence with the unresolved field. A supported negative can settle a question. A description that leaves the requested judgment open still needs a decision. The [instruction comparison](application-collection/schema-01/interfaces-05/README.md) tests whether the matcher chooses the right action with the same evidence.
+**Proposed handoff.** The controller supplies the inputs together. The pure matcher performs no lookup outside those inputs. Keep partial evidence with the unresolved field. A supported negative can settle a question. A description that leaves the requested judgment open still needs a decision. The [instruction comparison](application-collection/schema-01/interfaces-05/README.md) measured decisions from agents. Its scores cannot establish how well the proposed function performs.
 
 All 11 rejected proposals in the [development audit](application-collection/schema-01/shared-vocabulary-audit.md) had the expected codes. For example, a “no” about sponsorship today leaves future sponsorship open. The [phone menus](application-collection/schema-01/phase-05i/README.md) looked identical. D52 needed the agent to inspect the options. D29 needed the candidate to confirm the calling country.
 
@@ -85,11 +91,12 @@ flowchart TD
     Check -->|Partial, once| Probe[Ask about the missing fact]
     Probe --> Reply
     Check -->|Still unresolved| Open
-    Check -->|Yes| Local[Use only as authorized]
+    Check -->|Yes| Local[Confirm for this use]
     Local -.->|Separate permission to save| Rev{Revision current?}
     Rev -->|Yes| Save[Update approved facts]
     Rev -->|No| Hold[Reconcile with owner]
-    Local --> Match[Recheck affected decisions]
+    Local --> Temp[Temporary profile]
+    Temp --> Match[Recheck affected decisions]
     Save --> Match
     Save -.->|If relevant| Edit[Propose a résumé edit]
     Edit -->|Separate approval| Version[New document revision]

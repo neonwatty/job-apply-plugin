@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Application extraction result v0.1",
+  "description": "Private evidence and requested meanings. Validate references, scope and coverage before matching.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "form_id", "revision", "controls"],
+  "properties": {
+    "version": { "const": "0.1" },
+    "form_id": { "$ref": "#/$defs/text" },
+    "revision": { "$ref": "#/$defs/revision" },
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/control" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "evidence": {
+      "description": "Zero-based index in this occurrence's observation.sources.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "revision", "locator"],
+      "properties": {
+        "source": { "$ref": "#/$defs/text" },
+        "revision": { "$ref": "#/$defs/revision" },
+        "locator": { "$ref": "#/$defs/text" }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "observation", "request"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "observation": { "$ref": "#/$defs/observation" },
+        "request": { "$ref": "#/$defs/request" }
+      }
+    },
+    "requirement": { "enum": ["required", "optional", "unknown"] },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "row_id", "entry_required", "row_state"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "row_id": { "$ref": "#/$defs/text" },
+        "entry_required": { "$ref": "#/$defs/requirement" },
+        "row_state": { "enum": ["present", "absent", "unknown"] }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent_id", "wording", "option_ids"],
+      "properties": {
+        "parent_id": { "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "wording": { "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "option_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text", "evidence"],
+      "properties": {
+        "kind": { "enum": ["heading", "instruction", "constraint", "notice", "validation"] },
+        "text": { "$ref": "#/$defs/text" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "choices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coverage", "options"],
+      "properties": {
+        "coverage": { "enum": ["complete", "sampled", "unknown", "none"] },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "$ref": "#/$defs/text" },
+              "label": { "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "coverage": { "enum": ["complete", "sampled"] } } },
+      "then": {
+        "required": ["evidence"],
+        "properties": { "evidence": true, "options": { "type": "array", "minItems": 1 } }
+      },
+      "else": { "properties": { "options": { "type": "array", "maxItems": 0 } } }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step", "group", "condition", "applicability", "wording",
+        "instructions", "kind", "required", "choices", "sources"
+      ],
+      "properties": {
+        "step": { "$ref": "#/$defs/text" },
+        "group": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/group" }] },
+        "condition": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/condition" }] },
+        "applicability": { "enum": ["active", "inactive", "unknown"] },
+        "wording": { "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "instructions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/instruction" }
+        },
+        "kind": {
+          "enum": [
+            "text", "textarea", "email", "url", "tel", "number", "date",
+            "select", "combobox", "radio", "checkbox", "multiselect", "file", "unknown"
+          ]
+        },
+        "required": { "$ref": "#/$defs/requirement" },
+        "choices": { "$ref": "#/$defs/choices" },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/source" }
+        }
+      }
+    },
+    "field": {
+      "enum": [
+        "given", "family", "full", "email", "resume",
+        "phone", "dial", "work_auth", "sponsor_now", "sponsor_future",
+        "city", "state", "country", "residence", "linkedin",
+        "current_company", "legal_given", "legal_family", "legal_full", "preferred_given",
+        "preferred_family", "preferred_full", "total_cash", "street", "street2",
+        "address", "postal", "pronunciation", "school", "degree",
+        "discipline", "education_level", "school_location", "edu_description", "edu_start",
+        "edu_end", "studying", "grad_expected", "gpa", "high_school",
+        "high_grad", "employer", "job_title", "job_location", "job_description",
+        "job_start", "job_end", "current_job", "start", "availability",
+        "base_pay", "annual_gross", "hourly_pay", "total_pay", "work_auth_future",
+        "proof", "immigration_status", "transfer", "renewal", "employment_visa",
+        "visa_details", "clearance", "languages", "website", "portfolio",
+        "github", "instagram", "facebook", "twitter", "tiktok", "projects"
+      ]
+    },
+    "booleanField": {
+      "enum": [
+        "work_auth", "sponsor_now", "sponsor_future", "studying", "current_job",
+        "work_auth_future", "proof", "transfer", "renewal", "employment_visa"
+      ]
+    },
+    "context": {
+      "enum": [
+        "attest", "consent", "disclosure", "human", "site",
+        "eligible", "interest", "interview_language", "source", "referral",
+        "prior", "relationship", "skill", "narrative", "exercise",
+        "cover", "pay", "rate_choice", "earnings_choice", "timing_choice",
+        "profile_choice", "web_choice", "visa_explanation", "scope_review", "status_rule", "other"
+      ]
+    },
+    "topic": {
+      "enum": [
+        "clinical_license", "clinical_training", "clinical_practice", "store_tenure",
+        "store_execution", "ad_campaign", "media_budget", "growth", "infrastructure",
+        "delivery", "financial_product", "ml_research", "ml_industry", "project_credential"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": { "$ref": "#/$defs/text" },
+        "jurisdiction": { "$ref": "#/$defs/text" },
+        "employer": { "$ref": "#/$defs/text" },
+        "role": { "$ref": "#/$defs/text" },
+        "conditions": { "$ref": "#/$defs/text" }
+      }
+    },
+    "qualifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basis", "evidence"],
+      "properties": {
+        "basis": { "enum": ["explicit", "inherited", "unresolved"] },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "qualifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose"],
+      "properties": {
+        "purpose": { "$ref": "#/$defs/qualifier" },
+        "jurisdiction": { "$ref": "#/$defs/qualifier" },
+        "employer": { "$ref": "#/$defs/qualifier" },
+        "role": { "$ref": "#/$defs/qualifier" },
+        "conditions": { "$ref": "#/$defs/qualifier" },
+        "horizons": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/field" },
+          "additionalProperties": { "$ref": "#/$defs/qualifier" }
+        }
+      }
+    },
+    "optionValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "value"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "value": { "anyOf": [{ "type": "string", "pattern": "\\S" }, { "type": "number" }, { "type": "boolean" }] }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "op", "fields", "contexts", "topics", "scope", "horizons", "qualifiers",
+        "polarity", "transform", "option_values", "restrictions", "gaps"
+      ],
+      "properties": {
+        "op": { "enum": ["direct", "any", "all", "context", "mixed", "unresolved"] },
+        "fields": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "contexts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/context" }
+        },
+        "topics": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/topic" }
+        },
+        "scope": { "$ref": "#/$defs/scope" },
+        "horizons": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/field" },
+          "additionalProperties": { "$ref": "#/$defs/text" }
+        },
+        "qualifiers": { "$ref": "#/$defs/qualifiers" },
+        "polarity": { "enum": ["positive", "negative", "unknown"] },
+        "transform": {
+          "enum": ["identity", "boolean_choice", "choice", "year", "month", "artifact", "none", "unsupported"]
+        },
+        "option_values": { "type": "array", "items": { "$ref": "#/$defs/optionValue" } },
+        "restrictions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["human", "consent", "attest", "disclosure", "unknown"] }
+        },
+        "gaps": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "wording", "kind", "required", "group", "condition", "choices", "scope",
+              "polarity", "transform", "restriction", "meaning", "conflict", "unseen"
+            ]
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "op": { "const": "direct" },
+            "fields": { "type": "array", "minItems": 1, "maxItems": 1 },
+            "contexts": { "type": "array", "maxItems": 0 }
+          }
+        },
+        {
+          "properties": {
+            "op": { "enum": ["any", "all"] },
+            "fields": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/$defs/booleanField" }
+            },
+            "contexts": { "type": "array", "maxItems": 0 }
+          }
+        },
+        {
+          "properties": {
+            "op": { "const": "context" },
+            "fields": { "type": "array", "maxItems": 0 },
+            "contexts": { "type": "array", "minItems": 1 },
+            "transform": { "const": "none" }
+          }
+        },
+        {
+          "properties": {
+            "op": { "const": "mixed" },
+            "fields": { "type": "array", "minItems": 1 },
+            "contexts": { "type": "array", "minItems": 1 },
+            "transform": { "const": "none" }
+          }
+        },
+        {
+          "properties": {
+            "op": { "const": "unresolved" },
+            "gaps": { "type": "array", "minItems": 1 },
+            "transform": { "enum": ["unsupported", "none"] }
+          }
+        }
+      ]
+    }
+  }
+}

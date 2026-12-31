@@ -1,0 +1,48 @@
+{
+  "version": "0.1",
+  "form_id": "demo-form",
+  "form_revision": 1,
+  "profile_id": "demo-profile",
+  "profile_revision": 1,
+  "decisions": [
+    {
+      "control_id": "email",
+      "action": "answer",
+      "reason": "matched",
+      "fact_ids": ["f-email"],
+      "value": "case@example.invalid"
+    },
+    {
+      "control_id": "email-repeat",
+      "action": "answer",
+      "reason": "matched",
+      "fact_ids": ["f-email"],
+      "value": "case@example.invalid"
+    },
+    {
+      "control_id": "sponsorship",
+      "action": "ask",
+      "reason": "missing_fact",
+      "fact_ids": ["f-now"],
+      "fields": ["sponsor_future"]
+    },
+    {
+      "control_id": "country",
+      "action": "inspect",
+      "reason": "option_unseen",
+      "fact_ids": ["f-country"]
+    },
+    {
+      "control_id": "attest",
+      "action": "defer",
+      "reason": "owner_decision",
+      "fact_ids": []
+    },
+    {
+      "control_id": "optional-link",
+      "action": "skip",
+      "reason": "optional_gap",
+      "fact_ids": []
+    }
+  ]
+}

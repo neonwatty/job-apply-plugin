@@ -4,7 +4,7 @@
 
 **Proposed TypeScript design.** One host agent reads evidence, talks to the applicant and operates the browser. Job Apply checks each result and returns the next allowed action. A new turn can continue from saved progress. The host must be active to perform work and must recheck live state before any external action.
 
-The diagrams are views of one workflow. Phase names describe control flow. The saved job statuses stay unchanged. The existing Store, attempt broker and submission guard remain authoritative. The shared extraction protocol, deterministic matcher and clarification routing are proposals. The [evaluation](application-collection/schema-01/interfaces-05/README.md) ran offline with agent matchers.
+The [implementation contracts](implementation-contracts/README.md) specify the handoffs in steps 2 and 3. The diagrams are views of one workflow. Phase names describe control flow. The saved job statuses stay unchanged. The existing Store, attempt broker and submission guard remain authoritative. The shared extraction protocol, deterministic matcher and clarification routing are proposals. The [evaluation](application-collection/schema-01/interfaces-05/README.md) ran offline with agent matchers.
 
 ## 1. Run and attempt
 
@@ -43,20 +43,25 @@ Use this loop independently for form evidence and candidate material. Run it aga
 
 ```mermaid
 flowchart TD
-    Read[Extract from pinned input] --> Test{Check output}
+    Read[Extract from pinned input] --> Test{Check JSON and references}
     Test -->|Stale| Reload[Discard and reconcile]
     Test -->|Invalid| Limit{Repair allowed?}
     Limit -->|Yes| Fix[Return error and evidence]
     Fix --> Read
     Limit -->|No| Block[Stop and record blocker]
     Test -->|Valid| Evidence{Supported?}
-    Evidence -->|No| Gap[Mark gap or conflict]
-    Evidence -->|Yes| Ready[Accept scoped result]
+    Evidence -->|No| Gap[Keep uncertainty explicit]
+    Evidence -->|Yes| Kind{Result}
+    Gap --> Kind
+    Kind -->|Form| Form[Validated controls and requests]
+    Kind -->|Profile| Draft[Review proposed changes]
+    Draft -->|Approved and current| Profile[Reviewed profile]
+    Draft -->|Rejected| Prior[Preserve previous facts]
 ```
 
 | Extractor | Agent returns | After validation |
 |---|---|---|
-| Application | Ordered controls with source views, literal wording, instructions, options, conditions and separate requested keys, scope and logic | Keep unresolved interpretations explicit. Send active controls to step 3. An unseen control or option calls for inspection. |
+| Application | Ordered controls with source views, literal wording, instructions, options, conditions and separate requested keys, scope and logic | Keep unresolved interpretations explicit. Send all observed controls to step 3 so inactive ones have an explicit disposition. An unseen control or option calls for inspection. |
 | Candidate | Typed facts and role evidence with source pointers, dates, status and scope | Stage proposed facts for owner review. Commit only the approved changes against the revisions originally read. An unknown fact stays unknown. |
 
 **One repair protocol.** Code checks JSON syntax, the versioned schema, unique references, valid links, types and cross-record consistency. Give the same skill its prior output, error path, expected rule, schema version and relevant source excerpt or view. For example, an invalid required-state value goes back to the form reader. A genuinely unreadable required marker calls for inspection. Never invent a value to make a validator pass.
@@ -67,27 +72,27 @@ flowchart TD
 
 **Protect user edits.** [Scoped completion](../../../src/workspace-core/resume-facts.ts) currently reads the latest fact revision when saving. The proposal also checks the base fact revision seen before extraction, including explicit absence, inside the write transaction. On drift, discard the delayed result and reconcile with the owner.
 
-Schema checks cannot prove all visible controls were captured or a claim is true. Retain evidence pointers for independent comparison. The [candidate schema](application-collection/schema-01/candidate.schema.json) is experimental. The application schema must distinguish a required control inside an optional record from a required record.
+Schema checks cannot prove all visible controls were captured or a claim is true. Retain evidence pointers for independent comparison. The [candidate schema](application-collection/schema-01/candidate.schema.json) is experimental. The [form contract](implementation-contracts/application.md) distinguishes a required control inside an optional record from a required record.
 
 ## 3. Match one control
 
-The two validated inputs meet here. Code evaluates a small set of supported operations over [shared fields](application-collection/schema-01/fields.csv) and [context codes](application-collection/schema-01/contexts.csv). The matcher receives validated records. Its output describes a decision for each control without changing the browser or the profile.
+The two validated inputs and a fixed context meet in the [deterministic matcher](implementation-contracts/matcher.md). Code evaluates a small set of supported operations over [shared fields](application-collection/schema-01/fields.csv) and [context codes](application-collection/schema-01/contexts.csv). The matcher receives validated records. Its output describes a decision for each control without changing the browser or the profile.
 
 ```mermaid
 flowchart LR
     Field{Match one control} -->|Inactive or optional gap| Skip[Explain skip]
     Field -->|Form detail missing| Inspect[Inspect and re-extract]
     Field -->|Candidate fact missing| Ask[Clarify in step 4]
-    Field -->|Owner decision| Defer[Defer to owner]
-    Field -->|Judgment needed| Interpret[One cited interpretation]
+    Field -->|Personal decision or unsupported| Defer[Defer with reason]
+    Defer -.->|Eligible unsupported request only| Interpret[One cited interpretation]
     Interpret -->|New evidence validated| Field
-    Interpret -->|Unresolved| Defer
+    Interpret -->|Unresolved| Hold[Stay deferred]
     Field -->|Settled| Proposal[Propose value or file]
 ```
 
 1. Resolve applicability and restrictions first. A conditional field with an unknown trigger remains open. Check jurisdiction, employer, time, record identity, source revision and fact state. A known `false` is usable. Missing, stale, conflicting and explicitly uncertain facts cannot silently become `false`.
-2. Use exact keys, scoped format conversions or an explicit supported combination. For “now or in the future,” either applicable yes settles an OR. No requires two applicable negatives. With only a current no, request the future fact. Preserve the employer’s polarity and exact option. A selected file can be identified before its size is checked.
-3. Give each occurrence one disposition. Propose an answer, inspect, ask or defer. Record an allowed skip separately. A known answer with missing use authority needs permission to use it. Never infer consent. A narrative or unsupported operation may receive one evidence-based interpretation if allowed. Revalidate its output before matching. It cannot approve its own answer or manufacture a candidate fact.
+2. Use exact keys, [supported format conversions](implementation-contracts/matcher.md#format-a-settled-result) or an explicit supported combination. For “now or in the future,” either applicable yes settles an OR. No requires two applicable negatives. With only a current no, request the future fact. Preserve the employer’s polarity and exact option. A selected file can be identified before its size is checked.
+3. Give each occurrence one disposition. Propose an answer, inspect, ask or defer. Record an allowed skip separately. A known answer with missing use authority needs permission to use it. Never infer consent. The controller can route a deferred narrative or unsupported operation to the agent for one evidence-based interpretation if allowed. The matcher never calls the agent. Revalidate its output before matching. It cannot approve its own answer or manufacture a candidate fact.
 
 Allow one targeted inspection per unresolved detail. When inspection or interpretation adds no evidence, stop that loop. Park unresolved required work, explain permitted optional blanks and verify the rest. A missing key alone never causes an automatic question to the applicant.
 
@@ -113,7 +118,7 @@ flowchart TD
     Once --> Resume
 ```
 
-Guided and single-job Autofill report a blocker after a confirmed handoff. A reply never grants browser authority. One-use information stays out of the general profile. Retain information only with the applicant’s approval and stated scope, duration and source. Check permission for every later use separately. Never overwrite a correction with a delayed extraction. A material change to a résumé or résumé facts requires a separately reviewed draft and new run. A suggested résumé amendment is never an automatic file edit.
+Guided and single-job Autofill report a blocker after a confirmed handoff. A reply never grants browser authority. A [temporary profile](implementation-contracts/candidate.md#feedback-and-privacy) carries one-use information only for its authorized application. Retain information only with the applicant’s approval and stated scope, duration and source. Check permission for every later use separately. Never overwrite a correction with a delayed extraction. A material change to a résumé or résumé facts requires a separately reviewed draft and new run. A suggested résumé amendment is never an automatic file edit.
 
 A partial answer can justify one narrower follow-up per unresolved request. Explicit uncertainty stops questioning until there is new evidence. Distinguish personal decisions, sensitive disclosure and permission to retain information. Sensitive pending answers return to the actual control for live reconfirmation. Optional gaps can wait for Review. During Campaign, queue the gap and finish the authorized pass before presenting one grouped list. Never wait for the owner while holding a claim.
 

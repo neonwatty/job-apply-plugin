@@ -1,0 +1,63 @@
+{
+  "version": "0.1",
+  "profile_id": "demo-profile",
+  "revision": 1,
+  "facts": [
+    {
+      "id": "f-email",
+      "field": "email",
+      "value": "case@example.invalid",
+      "state": "proposed",
+      "scope": {
+        "purpose": "Application contact"
+      },
+      "as_of": "2026-12-29",
+      "sources": [
+        {
+          "source": "demo-intake",
+          "revision": 1,
+          "locator": "answer-A"
+        }
+      ]
+    },
+    {
+      "id": "f-now",
+      "field": "sponsor_now",
+      "value": false,
+      "state": "proposed",
+      "scope": {
+        "purpose": "Employment sponsorship",
+        "jurisdiction": "US",
+        "employer": "Demo",
+        "horizon": "now"
+      },
+      "as_of": "2026-12-29",
+      "sources": [
+        {
+          "source": "demo-intake",
+          "revision": 1,
+          "locator": "answer-B"
+        }
+      ]
+    },
+    {
+      "id": "f-country",
+      "field": "country",
+      "value": "US",
+      "state": "proposed",
+      "scope": {
+        "purpose": "Current residence"
+      },
+      "as_of": "2026-12-29",
+      "sources": [
+        {
+          "source": "demo-intake",
+          "revision": 1,
+          "locator": "answer-C"
+        }
+      ],
+      "record": "r-home"
+    }
+  ],
+  "role_evidence": []
+}

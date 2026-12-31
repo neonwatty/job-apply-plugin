@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Implementation contracts](implementation-contracts/README.md) · The two extractor handoffs and the deterministic matcher share a six-control example. Includes JSON Schemas, a [living checklist](implementation-contracts/README.md#living-checklist) and offline checks.
+
 [Workflow state machine](job-apply-state-machine.md) · How the agent and TypeScript tools handle extraction, matching, corrections, verification, queue recovery and delivery.
 
 [Interface evaluation 05](application-collection/schema-01/interfaces-05/README.md) · One instruction change halved premature answers, but readers selected the intended résumé in only 2 of 12 readings, down from 10. The revision remains experimental.
