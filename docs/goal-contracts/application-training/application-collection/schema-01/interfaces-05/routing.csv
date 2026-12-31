@@ -1,0 +1,9 @@
+packet,prompt,target_readings,unresolved,premature_answers,correct_open_action,answerable,supported_answers,correct_action,correct_with_support
+original,baseline,16,12,8,4,4,2,8,6
+original,revision,16,12,4,8,4,4,12,12
+scope,baseline,16,12,8,4,4,3,8,7
+scope,revision,16,12,6,5,4,4,9,9
+replies,baseline,16,8,4,4,8,7,12,11
+replies,revision,16,8,0,8,8,8,16,16
+all,baseline,48,32,20,12,16,12,28,24
+all,revision,48,32,10,21,16,16,37,37

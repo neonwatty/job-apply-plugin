@@ -1,0 +1,7 @@
+packet,ref,baseline_readers,revised_readers,change_all_four
+original,D04-027,4,0,-1
+original,D05-011,2,4,1
+scope,D04-027,3,1,0
+scope,D05-011,3,4,1
+replies,D04-027,3,1,0
+replies,D05-011,3,4,1

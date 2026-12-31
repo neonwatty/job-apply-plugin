@@ -50,16 +50,18 @@ sequenceDiagram
     F->>M: Field, section rules and validation
     M->>P: Request in-scope facts
     P-->>M: Cited facts or gaps
-    alt Form gap
+    alt Known fact but option unseen
         M->>A: Inspect the control
-    else Candidate gap
-        M->>A: Flag one question
-    else Supported
-        M->>A: Propose and cite
-    else Owner action
-        M->>A: Defer with reason
+    else Evidence settles the request
+        M->>A: Answer with citations and limits
+    else Candidate can supply a missing fact
+        M->>A: Ask for that detail
+    else Already unsure or decision required
+        M->>A: Defer and name what could resolve it
     end
 ```
+
+**Proposed handoff.** Keep partial evidence with the unresolved field. A supported negative can settle a question. A description that leaves the requested judgment open still needs a decision. The [instruction comparison](application-collection/schema-01/interfaces-05/README.md) tests whether the matcher chooses the right action with the same evidence.
 
 All 11 rejected proposals in the [development audit](application-collection/schema-01/shared-vocabulary-audit.md) had the expected codes. For example, a “no” about sponsorship today leaves future sponsorship open. The [phone menus](application-collection/schema-01/phase-05i/README.md) looked identical. D52 needed the agent to inspect the options. D29 needed the candidate to confirm the calling country.
 
@@ -134,6 +136,8 @@ Filling workers stop at Review. Agent submission requires the [submission guard]
 Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
 
 ## Parallel checks
+
+[Interface evaluation 05](application-collection/schema-01/interfaces-05/README.md) found fewer premature answers but more withheld file selections. Keep the revision experimental. Test whether the matcher can identify a selected file while leaving size validation to the upload step.
 
 [Interface evaluation 04](application-collection/schema-01/interfaces-04/README.md) separates restating existing evidence from asking the candidate for new information. It also tracks whether uncertainty survives the handoff.
 
