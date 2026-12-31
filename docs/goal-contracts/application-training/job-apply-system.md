@@ -8,7 +8,7 @@
 flowchart TD
     Views[Browser views] -->|Extract| Form[Application form]
     Materials[Candidate materials] -->|Extract and confirm| Profile[Candidate profile]
-    Form -->|Request and context| Match(Match and check evidence)
+    Form -->|Question and instructions| Match(Match and check evidence)
     Profile -->|Facts and sources| Match
     Match --> Attempt[Application attempt]
     Attempt -->|Form gap| Inspect(Inspect control)
@@ -28,7 +28,7 @@ Agents interpret language and assess evidence. The product enforces revisions, p
 
 | Producer → consumer | Minimum information handed over | What stays separate |
 |---|---|---|
-| Form reader → interpreter | From ordered text snapshots and screenshots, return each control’s ID, step, group, wording, instructions, type, required state, conditions, options and source view. | Repeated rows get distinct IDs. Flag sampled menus, search fields and unseen steps. |
+| Form reader → interpreter | From ordered text snapshots and screenshots, return each control’s ID, step, group, wording, instructions, type, required state, conditions, options and source view. | Keep the parent ID, row optionality, field requirement within a row and trigger separate. Flag sampled menus and unseen states. |
 | Interpreter → matcher | Reference the original control. Return requested concepts, polarity, alternatives, time and scope. | Mark each qualifier explicit, inherited with a citation, or unresolved. Keep guesses out of the original question. |
 | Profile extraction → candidate review → matcher | Extract from authorized résumés, profiles and saved answers. Return reviewed facts with record ID, value, status, scope, dates and a pointer into the source revision. | Distinguish unknown, false, explicitly absent and conflicting. Preserve candidate corrections when sources change. |
 | Matcher → attempt | Per control, cite the facts and propose an exact value or choice. Otherwise name the gap, who can resolve it and the next action. | A proposal alone establishes neither permission to enter the answer nor successful entry. |
@@ -47,7 +47,7 @@ sequenceDiagram
     participant P as Profile
     participant M as Matcher
     participant A as Attempt
-    F->>M: Field, qualifiers and evidence
+    F->>M: Field, instructions and evidence
     M->>P: Find relevant facts
     P-->>M: Cite sources or gaps
     alt Form gap
@@ -63,6 +63,8 @@ sequenceDiagram
 
 All 11 rejected proposals in the [development audit](application-collection/schema-01/shared-vocabulary-audit.md) had the expected codes. For example, a “no” about sponsorship today leaves future sponsorship open. The [phone menus](application-collection/schema-01/phase-05i/README.md) looked identical. D52 needed the agent to inspect the options. D29 needed the candidate to confirm the calling country.
 
+**Preserve rules with their source.** Link section instructions and later validation messages to the affected controls. A requirement for unaided writing routes the question to the candidate. A notice about how an employer processes data serves a different purpose. Keep both in the form. Retain a pointer to the original menu when choices are sampled.
+
 ## Feedback
 
 ```mermaid
@@ -70,7 +72,9 @@ flowchart TD
     Reply[Candidate reply or correction] -->|Default| Local[Use for this application]
     Local --> Check(Reassess affected answers)
     Reply -. Opt in .-> Scope(Confirm scope and duration)
-    Scope --> Save[Update candidate profile]
+    Scope --> Rev{Revision current?}
+    Rev -->|Yes| Save[Update candidate profile]
+    Rev -->|No| Hold[Keep reply and reconcile]
     Save --> Check
     Save -. If relevant .-> Edit(Propose a résumé edit)
     Edit -->|Separate approval| Version[New document revision]
@@ -120,6 +124,8 @@ Filling workers stop at Review. Agent submission requires the [submission guard]
 Never resend automatically. After an uncertain send, [check for prior delivery](../../../skills/job-apply/references/recovery.md). An explicit missing-field rejection can qualify for [one guarded recovery](../../../skills/job-apply/references/submit-after-approval.md#recover-one-interrupted-application) with a permitted correction in the same draft, full recheck and fresh approval.
 
 ## Parallel checks
+
+[Interface evaluation 01](application-collection/schema-01/interfaces-01/README.md) records the five workstreams. The same 13 of 73 answers survived all four input combinations. The next action varied on 11 controls. Keep answer accuracy and the decision to ask, inspect or defer separate.
 
 Use the [six development forms](application-collection/schema-01/shared-vocabulary-audit.md#proposed-next-checks) for three candidates, each at two employers. Freeze the vocabulary, ordered views, one candidate revision per pair and independently reviewed expectations. Keep the six holdouts sealed.
 

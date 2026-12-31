@@ -1,0 +1,7 @@
+form,steps,added_step_controls,added_step_required,upload_controls,accepted_uploads_observed,repair_observed,release_observed,resume_observed,evidence
+D01,1,0,0,1,0,unknown,unknown,unknown,D01-007|v01|v08|v10
+D31,2,17,13,1,0,unknown,unknown,unknown,D31-025|v01|v04|v05|v06|v07|v09|v14|v15|v16|v17|v18
+D02,1,0,0,1,0,unknown,unknown,unknown,D02-004|v01|v03|v07
+D03,1,0,0,1,0,unknown,unknown,unknown,D03-001|v01|v03|v05|v10
+D04,2,7,1,1,0,unknown,unknown,unknown,D04-027|v01|v04|v06|v07|v08|v14
+D05,1,0,0,2,0,unknown,unknown,unknown,D05-007|D05-008|v01|v11|v15

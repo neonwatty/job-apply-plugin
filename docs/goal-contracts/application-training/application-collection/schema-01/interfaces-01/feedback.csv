@@ -1,0 +1,13 @@
+candidate,case,first_supported,first_held,second_supported,save,document
+s01,before,0,0,0,none,unchanged
+s01,once,2,0,0,none,unchanged
+s01,any_employer,2,0,2,scoped,unchanged
+s01,first_only,2,0,0,scoped,unchanged
+s01,stale,2,2,0,blocked,unchanged
+s01,edit_proposed,2,0,2,scoped,proposal_only
+s25,before,0,0,0,none,unchanged
+s25,once,2,0,0,none,unchanged
+s25,any_employer,2,0,2,scoped,unchanged
+s25,first_only,2,0,0,scoped,unchanged
+s25,stale,2,2,0,blocked,unchanged
+s25,edit_proposed,2,0,2,scoped,proposal_only

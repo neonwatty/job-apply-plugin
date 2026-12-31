@@ -1,0 +1,7 @@
+form,images,text,controls,required,required_in_row,options,exact_options,normalized_options,options_in_help,exact_sections,exact_kinds
+D01,10,10,15,11,0,22,18,18,4,15,12
+D31,18,12,42,18,4,52,50,50,2,42,41
+D02,7,7,11,11,0,8,6,6,2,11,5
+D03,10,10,20,12,0,25,24,24,1,16,13
+D04,14,14,35,6,4,23,21,21,2,35,22
+D05,15,15,21,15,0,22,14,14,8,19,16
