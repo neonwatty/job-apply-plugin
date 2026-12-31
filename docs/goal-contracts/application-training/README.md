@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Offline TypeScript pilot](implementation-contracts/pilot-01.md) · Six forms, three fictional résumés and four combinations of reviewed and extracted inputs.
+
 [Implementation plans and living checklist](implementation-contracts/implementation-plan.md) · Parallel work on the two extractors and deterministic matcher, followed by an offline comparison of four input combinations.
 
 [Implementation contracts](implementation-contracts/README.md) · The two extractor handoffs and the deterministic matcher share a six-control example. Includes JSON Schemas, a [living checklist](implementation-contracts/README.md#living-checklist) and offline checks.

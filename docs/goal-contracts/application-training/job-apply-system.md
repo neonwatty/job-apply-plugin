@@ -154,7 +154,7 @@ Never resend automatically. After an uncertain send, [check for prior delivery](
 
 ## Parallel checks
 
-See the [implementation plans](implementation-contracts/implementation-plan.md) for worker responsibilities, the four input combinations, required checks and the decision to expand the study.
+The [offline pilot](implementation-contracts/pilot-01.md) connects both skills, independent review and the same TypeScript matcher on all four input combinations. See the [implementation plans](implementation-contracts/implementation-plan.md) for worker responsibilities, the four input combinations, required checks and the decision to expand the study.
 
 [Interface evaluation 05](application-collection/schema-01/interfaces-05/README.md) found fewer premature answers but more withheld file selections. Keep the revision experimental. Test whether the matcher can identify a selected file while leaving size validation to the upload step.
 

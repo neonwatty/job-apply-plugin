@@ -2,7 +2,7 @@
 
 [Implementation plans](implementation-plan.md) · [Workflow](../job-apply-state-machine.md) · [System map](../job-apply-system.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
 
-**Proposed v0.1 interfaces for plain TypeScript.** Two agent skills turn evidence into structured records. One pure function determines what can be answered. The controller handles validation, repairs, questions, permissions and browser actions. One host session can run both skills.
+**Offline v0.1 interfaces for plain TypeScript.** Two agent skills turn evidence into structured records. One pure function determines what can be answered. The controller handles validation, repairs, questions, permissions and browser actions. One host session can run both skills.
 
 | Boundary | What the consumer receives | Review the format |
 |---|---|---|
@@ -99,9 +99,9 @@ An answer is a proposal. A controller must still authorize, fill and verify it. 
 
 Run `node docs/goal-contracts/application-training/implementation-contracts/check.mjs` from the repository root with the existing development dependencies. The [offline check](check.mjs) validates all four example bodies against three schemas, compares vocabulary keys, checks the fixed context, review and source references, and reconciles the six expected decisions with the inputs. It rejects 21 malformed or contradictory variants.
 
-**Repository checks.** TypeScript snippets, all 14 Mermaid diagrams in light and dark themes, size and link checks passed. The affected suite remains red. The native push test at `tests_js/native_hooks.test.mjs:271` expected an invalid receipt and received a changed-environment result. The same failure reproduced on clean `origin/main` at `a9848989`.
+**Repository checks.** The pilot includes focused TypeScript tests and diagram checks in light and dark themes. The affected suite remains red. The native push test at `tests_js/native_hooks.test.mjs:271` expected an invalid receipt and received a changed-environment result. The same failure reproduced on clean `origin/main` at `a9848989`.
 
-**What remains.** The contract checks establish that the example fits together. Extraction accuracy and deterministic matching performance remain unmeasured. Next, implement the interfaces and [compare reviewed and extracted inputs](../job-apply-system.md#parallel-checks) on development examples only. Report wrong answers, unnecessary questions, coverage and complete forms separately for the core and each occupation.
+**Development pilot.** See the [comparison and checklist](pilot-01.md) for observed results. The offline [form skill](../../../../tools/application-training/skills/application-extractor/SKILL.md) and [candidate skill](../../../../tools/application-training/skills/candidate-extractor/SKILL.md) return separately validated records. [Candidate review](../../../../tools/application-training/review.ts) precedes [matching](../../../../tools/application-training/matcher.ts). The [replay tool](../../../../tools/application-training/replay.ts) scores each stage against a frozen reference. No installed workflow uses these tools.
 
 ## Living checklist
 
@@ -112,4 +112,4 @@ Run `node docs/goal-contracts/application-training/implementation-contracts/chec
 - [x] Define deterministic decisions, their precedence and the reason for each action.
 - [x] Cross-check all three contracts, including invalid handoffs, and verify the Mermaid views.
 - [x] Close independent review findings on shared scope, related records, one-use replies, supported widgets and isolated evaluation inputs.
-- [ ] Follow the [implementation checklist](implementation-plan.md#living-checklist) to build and measure the three components on development data.
+- [x] Follow the [implementation checklist](implementation-plan.md#living-checklist) to build and measure the three components on development data.

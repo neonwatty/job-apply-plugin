@@ -4,7 +4,7 @@
 
 **Proposed TypeScript design.** One host agent reads evidence, talks to the applicant and operates the browser. Job Apply checks each result and returns the next allowed action. A new turn can continue from saved progress. The host must be active to perform work and must recheck live state before any external action.
 
-The [implementation contracts](implementation-contracts/README.md) specify the handoffs in steps 2 and 3. The diagrams are views of one workflow. Phase names describe control flow. The saved job statuses stay unchanged. The existing Store, attempt broker and submission guard remain authoritative. The shared extraction protocol, deterministic matcher and clarification routing are proposals. The [evaluation](application-collection/schema-01/interfaces-05/README.md) ran offline with agent matchers.
+The [implementation contracts](implementation-contracts/README.md) specify the handoffs in steps 2 and 3. The diagrams are views of one workflow. Phase names describe control flow. The saved job statuses stay unchanged. The existing Store, attempt broker and submission guard remain authoritative. The [offline pilot](implementation-contracts/pilot-01.md) implements both extractors and the deterministic matcher. Production routing and browser behavior remain outside the study. The [earlier evaluation](application-collection/schema-01/interfaces-05/README.md) ran offline with agent matchers.
 
 ## 1. Run and attempt
 
@@ -55,8 +55,9 @@ flowchart TD
     Gap --> Kind
     Kind -->|Form| Form[Validated controls and requests]
     Kind -->|Profile| Draft[Review proposed changes]
-    Draft -->|Approved and current| Profile[Reviewed profile]
-    Draft -->|Rejected| Prior[Preserve previous facts]
+    Draft -->|Selected and current| Profile[Reviewed profile]
+    Draft -->|Withheld items| Prior[Preserve previous facts]
+    Draft -->|Expired or stale| Reload
 ```
 
 | Extractor | Agent returns | After validation |
