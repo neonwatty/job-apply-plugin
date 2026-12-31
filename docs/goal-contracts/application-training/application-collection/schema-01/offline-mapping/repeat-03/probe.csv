@@ -1,0 +1,17 @@
+arm,reader,check,fields,forms,exact,exactForms,withTopic,withTopicForms,accepted,acceptedForms,combined,combinedForms
+prior,1,all,25,17,13,6,13,6,25,17,13,6
+prior,1,loss,18,11,8,2,8,2,18,11,8,2
+prior,1,discovery,1,1,1,1,1,1,1,1,1,1
+prior,1,joint,6,6,4,4,4,4,6,6,4,4
+prior,2,all,25,17,13,6,13,6,25,17,13,6
+prior,2,loss,18,11,8,2,8,2,18,11,8,2
+prior,2,discovery,1,1,1,1,1,1,1,1,1,1
+prior,2,joint,6,6,4,4,4,4,6,6,4,4
+revised,1,all,25,17,13,5,13,5,25,17,13,5
+revised,1,loss,18,11,9,2,9,2,18,11,9,2
+revised,1,discovery,1,1,1,1,1,1,1,1,1,1
+revised,1,joint,6,6,3,3,3,3,6,6,3,3
+revised,2,all,25,17,13,5,13,5,25,17,13,5
+revised,2,loss,18,11,9,2,9,2,18,11,9,2
+revised,2,discovery,1,1,1,1,1,1,1,1,1,1
+revised,2,joint,6,6,3,3,3,3,6,6,3,3

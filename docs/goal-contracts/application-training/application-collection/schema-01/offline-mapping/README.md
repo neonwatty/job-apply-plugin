@@ -1,6 +1,6 @@
 # Field mapping with full offline permission
 
-[Study index](../README.md) · [Latest comparison](repeat-02/README.md) · [Previous repeat](repeat-01/README.md) · [Benchmark instructions](repeat-01/prompt.md) · [Baseline instructions](prompt.md) · [All counts](scores.csv) · [Every code or topic difference](differences.csv)
+[Study index](../README.md) · [Latest comparison](repeat-03/README.md) · [Previous repeat](repeat-02/README.md) · [First repeat](repeat-01/README.md) · [Benchmark instructions](repeat-01/prompt.md) · [Baseline instructions](prompt.md) · [All counts](scores.csv) · [Every code or topic difference](differences.csv)
 
 **The agent matched the exact concepts for 455 of 462 required profile-only questions (98.5%).** Across all types of required questions it matched 640 of 679 (94.3%). All required concepts matched on 34 of 60 forms.
 
