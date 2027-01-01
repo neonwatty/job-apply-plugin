@@ -1,6 +1,6 @@
 # Extractor instructions and proactive onboarding · 02
 
-[Baseline](pilot-01.md) · [Contracts](README.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
+[Why only 13 of 73?](resume-coverage.md) · [Baseline](pilot-01.md) · [Contracts](README.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
 
 **Decision to make.** Can clearer instructions eliminate premature questions while preserving every supported answer? If so, which questions can an agent discover at setup, and how much subsequent work do they save?
 
@@ -19,6 +19,7 @@
 - [x] Run blind onboarding, score only requested information and compare setup cost with questions avoided across both employers.
 - [x] Independently reproduce the onboarding results, verify the name diagnostic and reconcile all aggregate rows.
 - [x] Check the study build, test suite and diagrams. Record the separate repository test failure below.
+- [x] Reconcile all 73 required fields against the original résumés and isolate the gains from confirmed names, selected files and current location.
 - [ ] Review the findings before any expansion or integration. Leave the six holdouts sealed.
 
 ```mermaid
