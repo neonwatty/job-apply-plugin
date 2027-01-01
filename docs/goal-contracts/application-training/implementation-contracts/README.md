@@ -2,12 +2,13 @@
 
 [Implementation plans](implementation-plan.md) · [Workflow](../job-apply-state-machine.md) · [System map](../job-apply-system.md) · [Evaluation](../README.md) · [Living checklist](#living-checklist)
 
-**Offline v0.1 interfaces for plain TypeScript.** Two agent skills turn evidence into structured records. One pure function determines what can be answered. The controller handles validation, repairs, questions, permissions and browser actions. One host session can run both skills.
+**Offline v0.1 interfaces for plain TypeScript.** Two agent skills turn evidence into structured records. The original path uses a pure function to decide what can be answered. [Experiment 05](pilot-05.md) tests an agent making those decisions from the same structured records and additional source context. The controller handles validation, repairs, questions, permissions and browser actions. One host session can run both skills.
 
 | Boundary | What the consumer receives | Review the format |
 |---|---|---|
 | [Application extractor](application.md) | One ordered entry per observed control. Literal observations stay separate from the requested keys, conditions and scope. | [Schema](application.schema.json) · [Example](application.example.json) |
 | [Candidate extractor](candidate.md) | Proposed facts with evidence. Only the reviewed snapshot goes to the matcher. | [Existing schema](../application-collection/schema-01/candidate.schema.json) · [Proposal](candidate.proposal.example.json) · [Reviewed](candidate.example.json) |
+| [Agent-only experiment](pilot-05.md) | One proposal per control, checked for structure and references before independent scoring. | [Instructions](../../../../tools/application-training/skills/agent-matcher/SKILL.md) · [Validator](../../../../tools/application-training/agent-validation.ts) · [Comparison](pilot-05.csv) |
 | [Deterministic matcher](matcher.md) | One decision per control, in the same order, with reason and supporting references. | [Context](context.example.json) · [Schema](decisions.schema.json) · [Expected decisions](decisions.example.json) |
 
 ```mermaid
@@ -23,6 +24,11 @@ flowchart TD
     R -->|Approved snapshot| M
     X[Fixed context] --> M
     M --> D[Validate one decision per control]
+    F -.->|Experiment 05| E[Agent matching]
+    R -.->|Approved snapshot and evidence| E
+    E --> S[Check structure and citations]
+    S -->|Repair| E
+    S -->|Valid| Z[Independent offline scoring]
     D --> T[Controller routes next action]
     F -.->|Exhausted| B[Record blocker]
     P -.->|Exhausted| B

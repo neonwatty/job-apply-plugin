@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Agent-only matching](implementation-contracts/pilot-05.md) · [All 144 fields](implementation-contracts/pilot-05.csv). Three independent passes each recovered 34 of 35 supported required answers and all seven optional answers. No form was complete. Ten role questions had no matching clarification field.
+
 [Released workflow versus new architecture](implementation-contracts/pilot-04.md) · [All 144 fields](implementation-contracts/pilot-04.csv). With the same fictional setup sources, the released workflow supplied 31 of 73 required answers, the unchanged schema supplied 21, and applying verified name approvals raised it to 29. Two calling-country choices explain the remaining difference.
 
 [Résumé proposals and occupational evidence](implementation-contracts/pilot-03.md) · Two added phone numbers account for all strict gains. Seven of ten role answers had support from earlier candidate replies. Independent review found an overstatement even when both readers agreed.
