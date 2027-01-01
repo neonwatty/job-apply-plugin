@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { validateAgentDecisions } from '../agent-validation.js';
-import type { Decisions, Form, Profile } from '../contracts.js';
+import type { Decision, Decisions, Form, Profile } from '../contracts.js';
 import { directory, parseBody } from '../validation.js';
 import type { Role } from './models.js';
 
@@ -12,14 +12,49 @@ function parseReply(raw: string): unknown {
   catch { return undefined; }
 }
 
+export type Menu = 'sampled' | 'complete' | 'visible' | 'unmapped';
+
+// Apply one independently specified contrast to fresh public fixtures only.
+function varyMenu(form: Form, expected: Decisions, menu: Menu) {
+  if (menu === 'sampled') return;
+  const { observation, request } = form.controls.find(row => row.id === 'country')!;
+  const decision = expected.decisions.find(row => row.control_id === 'country')!;
+  form.revision = { complete: 2, visible: 3, unmapped: 4 }[menu];
+  expected.form_revision = form.revision;
+  observation.sources[observation.choices.evidence!]!.revision = form.revision;
+  if (menu === 'complete') {
+    observation.choices.coverage = 'complete';
+    decision.action = 'defer';
+    decision.reason = 'no_matching_option';
+  } else {
+    observation.choices.options.push({ id: 'us', label: 'United States' });
+    if (menu === 'unmapped') {
+      decision.reason = 'option_ambiguous';
+      return;
+    }
+    request.option_values.push({ id: 'us', value: 'US' });
+    decision.action = 'answer';
+    decision.reason = 'matched';
+    decision.option_id = 'us';
+  }
+}
+
+function mismatch(expected: Decision, actual: Decision) {
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)] as (keyof Decision)[]);
+  const fields = [...keys].filter(key => !isDeepStrictEqual(expected[key], actual[key]));
+  return { control: expected.control_id, fields, action: actual.action, reason: actual.reason };
+}
+
 export type Check = {
   status: 'passed' | 'structure_passed' | 'invalid_output' | 'mismatch';
   question?: string;
   rule?: string;
   controls?: string[];
+  differences?: ReturnType<typeof mismatch>[];
+  path?: string;
 };
 
-export function demo(role: Role): { prompt: string; check: (raw: string) => Check } {
+export function demo(role: Role, menu: Menu = 'sampled'): { prompt: string; check: (raw: string) => Check } {
   if (role === 'selector') {
     return {
       prompt: [
@@ -46,25 +81,24 @@ export function demo(role: Role): { prompt: string; check: (raw: string) => Chec
   const profile: Profile = fixture('candidate.example');
   if (role === 'matcher') {
     const skill = readFileSync('tools/application-training/skills/agent-matcher/SKILL.md', 'utf8');
+    const guide = readFileSync('tools/application-training/agents/decision-guide.md', 'utf8');
     const schema = fixture('decisions.schema');
     const packet = { form, profile, context: fixture('context.example') };
     const expected: Decisions = fixture('decisions.example');
+    varyMenu(form, expected, menu);
     return {
       prompt: [
-        skill,
-        'For a supported choice with no matching option in view, check list coverage.',
-        'Inspect an incomplete list. Only a complete list can establish that a choice is unavailable.',
-        'Decision schema', JSON.stringify(schema), 'Assigned packet', JSON.stringify(packet),
+        skill, guide, 'Decision schema', JSON.stringify(schema), 'Assigned packet', JSON.stringify(packet),
         'Return only the raw JSON object. No Markdown fences or commentary.',
       ].join('\n'),
       check(raw) {
         const result = validateAgentDecisions(form, profile, raw);
         if (result.status === 'blocked') return { status: 'invalid_output' };
-        if (result.status === 'repair') return { status: 'invalid_output', rule: result.issue.rule };
+        if (result.status === 'repair') return { status: 'invalid_output', rule: result.issue.rule, path: result.issue.path };
         if (isDeepStrictEqual(result.value, expected)) return { status: 'passed' };
-        const controls = expected.decisions.filter((row, i) =>
-          !isDeepStrictEqual(row, result.value.decisions[i])).map(row => row.control_id);
-        return { status: 'mismatch', controls };
+        const differences = expected.decisions.map((row, i) => mismatch(row, result.value.decisions[i]!))
+          .filter(diff => diff.fields.length);
+        return { status: 'mismatch', controls: differences.map(diff => diff.control), differences };
       },
     };
   }

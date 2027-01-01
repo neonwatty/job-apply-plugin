@@ -28,6 +28,9 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] Check unknowns, explicit negatives, refusals, temporary use, corrections and reuse boundaries.
   - [x] Recheck the original frozen reference and publish only aggregate evidence and limitations.
 - [x] Parameterize the hosted model for public examples and verify Codex reports the selected settings.
+- [x] Freeze [three public menu contrasts](#menu-contrasts) and repeat the original matcher six times per variant.
+- [x] Run the same cases with clearer routing instructions and review errors independently.
+- [ ] Recheck complete menus and separately test a visible option with a missing mapping.
 - [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
@@ -113,16 +116,18 @@ Start with a cooperative candidate. The simulator receives only a question, nece
 
 ### Public model check
 
-The [Codex runner](../../../../tools/application-training/agents/README.md) starts with `gpt-6-luna` at medium reasoning. Set a shared model or override each role. Preview is local. Only `--check-public` sends the fixed fictional examples to OpenAI. Keep the scoped candidate and its private data separate. The earlier Apple comparison remains reproducible through its original study command.
+The [Codex runner](../../../../tools/application-training/agents/README.md) starts with `gpt-6-luna` at medium reasoning. Set a shared model or override each role. Preview is local. Use `--check-public` for all three roles or `--check-menus` for four matcher inputs. Both send only fixed fictional examples to OpenAI. Keep the scoped candidate and its private data separate. The earlier Apple comparison remains reproducible through its original study command.
 
 ```mermaid
 flowchart LR
     Settings[Models by role and shared effort] --> Run{Public check requested?}
     Run -->|No| Preview[Print settings and stop]
-    Run -->|Yes| CLI[Fresh hosted Codex call per example]
+    Run -->|All roles| CLI[Fresh call for each role]
     CLI --> Match[Check all six decisions]
     CLI --> Ask[Check structure and review question]
     CLI --> Select[Check one choice]
+    Run -->|Menus| Cases[Fresh matcher call per menu]
+    Cases --> Match
 ```
 
 **Wiring verified. Matching remains inconsistent.** Each attempt used the same public examples. The matcher needed an exact six-decision match, including citations. Each clarification needed a single correctly linked question. On review all eight asked only about future US sponsorship by the stated employer. The selector faced one choice between relevant and unrelated statements.
@@ -134,6 +139,16 @@ flowchart LR
 | Clarified sampled menu coverage, including final reporting check | 2/4 | 4/4 | 4/4 |
 
 One early reply failed JSON parsing. Another treated a sampled menu as complete. The final check flagged only the country control. Earlier checks did not preserve detailed causes for every failure. The runner now distinguishes invalid output from mismatched controls. These repeats test consistency on one example. They cannot measure performance on other applications or compare Luna with the private Phase 3 study. Keep the existing reference fixed and examine menu handling before relying on the matcher.
+
+### Menu contrasts
+
+Keep the public form, profile, context, original answer key, model and effort fixed. For two extra variants change only the country menu and its mapping, advancing the form and menu evidence revisions. An independent reader specified the expected actions before any contrast runs. Each requires the same supporting fact. Everything else must match the original five decisions.
+
+Measure six fresh Codex sessions per menu per prompt, with no retries or feedback. Count exact six-decision passes, field errors by action or reason, citation errors, and supported answers separately. Retain the [decision guide](../../../../tools/application-training/agents/decision-guide.md) only if exact passes increase, no menu loses correct supported answers and no new incorrect answer is proposed. These are repeated checks of one public fixture. They do not estimate production performance.
+
+[Per-trial data](pilot-06-menus.csv) and independent recount agree on 7/18 exact sets before and 16/18 with the guide. Correct actions rose from 98/108 to 106/108, correct supported answers from 38/42 to 42/42. Neither prompt proposed a wrong answer or missed a citation. Six earlier differences involved only the reason. The two remaining errors involved the action as well.
+
+**Follow-up gate.** The guide increased exact sets to 16/18, but complete-menu country actions dropped from 5/6 to 4/6. For one follow-up, require at least 17/18 exact sets with at least 5/6 complete, 6/6 sampled and 6/6 visible. Preserve 42/42 supported answers and zero incorrect answers. In a separate [existing edge case](../../../../tools/application-training/matcher.test.ts) keep both observed options but omit the matching option's typed mapping. Require 6/6 country inspections for ambiguity, 12/12 supported answers and zero invalid or unsupported proposals. Keep this separate from the original denominator.
 
 ## 4 · Ask for the missing information
 

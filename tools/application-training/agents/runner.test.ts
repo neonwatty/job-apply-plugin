@@ -33,6 +33,7 @@ test('per-role settings override shared settings in either order', () => {
 
 test('invalid or duplicate settings and external inputs are rejected', () => {
   for (const args of [
+    ['--check-public', '--check-menus'],
     ['--model', ''], ['--model', 'a', '--model=b'], ['--model', 'a b'], ['--selector-model=../a'],
     ['--clarifier-model', '-v'], ['--effort', 'bad'], ['--input', 'other'], ['file'], ['--check-public=1'],
   ]) assert.throws(() => settings(args));
@@ -68,6 +69,20 @@ test('each role receives its chosen model and fixed example in a fresh directory
   assert.equal(clarification.question, question);
   assert.equal(workdirs.size, roles.length);
   for (const cwd of workdirs) assert.equal(existsSync(cwd), false);
+});
+
+test('the public menu check uses only the matcher and reports every failed case', async t => {
+  const prompts: string[] = [];
+  t.mock.method(childProcess, 'spawnSync', (_cmd: string, args: string[], opts: { input: string }) => {
+    prompts.push(opts.input);
+    assert.equal(args[2], 'chosen');
+    return { status: 0, stdout: 'bad', stderr: banner('chosen', 'medium') };
+  });
+  const report = await run(['--check-menus', '--matcher-model', 'chosen']);
+  assert.equal(report.passed, false);
+  assert.deepEqual(prompts, [demo('matcher').prompt, demo('matcher', 'complete').prompt,
+    demo('matcher', 'visible').prompt, demo('matcher', 'unmapped').prompt]);
+  assert.deepEqual(report.checks?.map(row => row.menu), ['sampled', 'complete', 'visible', 'unmapped']);
 });
 
 test('no fallback on execution failure, wrong configuration or invalid answer', async t => {

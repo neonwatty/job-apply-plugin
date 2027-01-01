@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Decisions } from '../contracts.js';
-import { directory } from '../validation.js';
+import { directory, validateShape } from '../validation.js';
 import { demo } from './demo.js';
 
 const fixture = (name: string) => JSON.parse(readFileSync(directory + name + '.json', 'utf8'));
@@ -13,7 +13,9 @@ test('matcher gets the skill, schema and public inputs without the decisions', (
   for (const name of ['decisions.schema', 'application.example', 'candidate.example', 'context.example']) {
     assert.ok(prompt.includes(JSON.stringify(fixture(name))));
   }
-  assert.match(prompt, /Only a complete list/);
+  const guide = readFileSync('tools/application-training/agents/decision-guide.md', 'utf8');
+  assert.ok(prompt.includes(guide));
+  assert.doesNotMatch(guide, /demo-form|f-country|sponsorship|Canada|United States|f-now/i);
   assert.doesNotMatch(prompt, /"control_id"\s*:\s*"/);
 });
 
@@ -25,11 +27,54 @@ test('matcher checks the complete decision for every occurrence, including suppo
   for (const [i, row] of expected.decisions.entries()) {
     const changed = structuredClone(expected);
     changed.decisions[i]!.fact_ids = row.fact_ids.length ? ['f-country', 'f-now'] : ['f-email'];
-    assert.deepEqual(check(JSON.stringify(changed)), { status: 'mismatch', controls: [row.control_id] });
+    assert.deepEqual(check(JSON.stringify(changed)), {
+      status: 'mismatch', controls: [row.control_id],
+      differences: [{ control: row.control_id, fields: ['fact_ids'], action: row.action, reason: row.reason }],
+    });
   }
   expected.decisions[0]!.value = 'wrong@example.invalid';
-  assert.deepEqual(check(JSON.stringify(expected)), { status: 'mismatch', controls: ['email'] });
-  assert.deepEqual(check('{'), { status: 'invalid_output', rule: 'syntax' });
+  assert.deepEqual(check(JSON.stringify(expected)), {
+    status: 'mismatch', controls: ['email'],
+    differences: [{ control: 'email', fields: ['value'], action: 'answer', reason: 'matched' }],
+  });
+  assert.deepEqual(check('{'), { status: 'invalid_output', rule: 'syntax', path: '' });
+  expected.decisions[0]!.fact_ids = ['fabricated'];
+  assert.deepEqual(check(JSON.stringify(expected)), {
+    status: 'invalid_output', rule: 'reference', path: '/decisions/0/fact_ids/0',
+  });
+});
+
+test('the same fact needs inspection, deferral or selection as the menu evidence changes', () => {
+  const original = demo('matcher').prompt;
+  for (const menu of ['sampled', 'complete', 'visible', 'unmapped'] as const) {
+    const { prompt, check } = demo('matcher', menu);
+    const packet = JSON.parse(prompt.split('Assigned packet\n')[1]!.split('\n')[0]!);
+    assert.equal(validateShape('application', packet.form).status, 'accepted');
+    assert.deepEqual(packet.profile, fixture('candidate.example'));
+    assert.doesNotMatch(prompt, /"control_id"\s*:\s*"/);
+    const country = packet.form.controls[3];
+    assert.equal(country.observation.choices.coverage, menu === 'complete' ? 'complete' : 'sampled');
+    assert.equal(country.observation.choices.options.length, menu === 'visible' || menu === 'unmapped' ? 2 : 1);
+    assert.equal(country.request.option_values.some((o: { value: string }) => o.value === 'US'), menu === 'visible');
+
+    const expected: Decisions = fixture('decisions.example');
+    expected.form_revision = packet.form.revision;
+    const shared = { control_id: 'country', fact_ids: ['f-country'] };
+    if (menu === 'complete') {
+      expected.decisions[3] = { ...shared, action: 'defer', reason: 'no_matching_option' };
+    } else if (menu === 'unmapped') {
+      expected.decisions[3] = { ...shared, action: 'inspect', reason: 'option_ambiguous' };
+    } else if (menu === 'visible') {
+      expected.decisions[3] = { ...shared, action: 'answer', reason: 'matched', option_id: 'us' };
+    }
+    assert.equal(check(JSON.stringify(expected)).status, 'passed');
+    expected.decisions[3] = { ...shared, action: 'answer', reason: 'matched', option_id: 'ca' };
+    const bad = check(JSON.stringify(expected));
+    assert.equal(bad.status, 'mismatch');
+    assert.deepEqual(bad.controls, ['country']);
+    assert.equal(bad.differences?.[0]?.action, 'answer');
+  }
+  assert.equal(demo('matcher').prompt, original);
 });
 
 test('clarifier sees the observation and relevant confirmed fact without expected fields or unrelated data', () => {

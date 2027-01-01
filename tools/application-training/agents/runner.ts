@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { Menu } from './demo.js';
 import { roles, settings, type Role, type Setting } from './models.js';
 
 const disabled = [
@@ -23,9 +24,9 @@ function matchesConfig(stderr: string, { model, effort }: Setting) {
   });
 }
 
-export async function checkPublic(role: Role, setting: Setting) {
+export async function checkPublic(role: Role, setting: Setting, menu?: Menu) {
   const { demo } = await import('./demo.js');
-  const example = demo(role);
+  const example = demo(role, menu);
   const cwd = mkdtempSync(join(tmpdir(), 'job-apply-public-'));
   try {
     const result = childProcess.spawnSync('codex', [
@@ -47,14 +48,19 @@ export async function checkPublic(role: Role, setting: Setting) {
 }
 
 export async function run(args: string[]) {
-  const { run: execute, agents } = settings(args);
+  const { run: execute, menus, agents } = settings(args);
   if (!execute) return { mode: 'preview', agents };
   const checks = [];
-  for (const role of roles) {
-    checks.push({ role, ...agents[role], ...await checkPublic(role, agents[role]) });
+  const variants: Menu[] = ['sampled', 'complete', 'visible', 'unmapped'];
+  const trials: { role: Role; menu?: Menu }[] = menus
+    ? variants.map(menu => ({ role: 'matcher', menu }))
+    : roles.map(role => ({ role }));
+  for (const trial of trials) {
+    const setting = agents[trial.role];
+    checks.push({ ...trial, ...setting, ...await checkPublic(trial.role, setting, trial.menu) });
   }
   const passed = checks.every(check => check.status === 'passed' || check.status === 'structure_passed');
-  return { mode: 'public_examples', checks, passed };
+  return { mode: menus ? 'public_menus' : 'public_examples', checks, passed };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
