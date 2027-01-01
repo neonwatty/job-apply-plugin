@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. Phase 2 is pending. No experiment 06 candidate profiles or reference answers have been authored.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. The positive role criterion needs a separate diagnostic. No clarification runs have started.
 
 ## Living checklist
 
@@ -17,7 +17,11 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] Run a fresh, tool-free on-device model session in an OS sandbox.
   - [x] Verify a complete approved exchange, denied access, failure handling, value-free output and cleanup.
   - [x] Independently review the boundary and document exactly which path passed.
-- [ ] 2. Freeze three candidate records, the independent reference and the scoring rules.
+- [x] 2. [Freeze the three candidate records, the independent reference and the scoring rules](pilot-06-reference.md).
+  - [x] Demonstrate isolated authoring, private scoring and protected storage with disposable records.
+  - [x] Reconcile the blind control rubric, visible evidence and independent review before scoring.
+  - [x] Lock the three records and 36 topic reviews before joining any forms.
+  - [x] Check both references for all 144 controls, exclusions, expected changes and repeatability.
 - [ ] 3. Verify a cooperative candidate simulator against known, unknown, refused and restricted questions.
 - [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
@@ -169,7 +173,7 @@ Show core and non-core results separately, then nursing, software and retail, in
 
 ## Independent review
 
-The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. Phases 2 through 7 remain open.
+The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. [Phase 2](pilot-06-reference.md) includes the blind rubric review, independent checker and replay evidence. Phases 3 through 7 remain open.
 
 ## Work ownership
 

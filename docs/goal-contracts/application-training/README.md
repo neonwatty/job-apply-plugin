@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-[Experiment 06 plan and checklist](implementation-contracts/pilot-06-plan.md) · Test whether focused questions and approved profile updates reduce candidate work. [Phase 1 passed for the constrained local path](implementation-contracts/pilot-06-isolation.md). Keep controlled reuse checks separate from natural repeat opportunities.
+[Experiment 06 plan and checklist](implementation-contracts/pilot-06-plan.md) · Test whether focused questions and approved profile updates reduce candidate work. [Isolation proof](implementation-contracts/pilot-06-isolation.md) · [Frozen Phase 2 reference](implementation-contracts/pilot-06-reference.md). Seven more required answers are possible. The ten role questions test insufficient evidence only.
 
 [Agent-only matching](implementation-contracts/pilot-05.md) · [All 144 fields](implementation-contracts/pilot-05.csv). Three independent passes each recovered 34 of 35 supported required answers and all seven optional answers. No form was complete. Ten role questions had no matching clarification field.
 

@@ -1,0 +1,9 @@
+;; Code-only offline author, referee and scoring workers. No model service or user files.
+(version 1)
+(deny default)
+(import "system.sb")
+(allow process-exec (literal (param "BIN")))
+(allow file-read* file-map-executable (literal (param "BIN")))
+(allow sysctl-read)
+(deny network*)
+(deny file-write*)
