@@ -6,12 +6,12 @@ import { pathToFileURL } from 'node:url';
 import type { Menu } from './demo.js';
 import { roles, settings, type Role, type Setting } from './models.js';
 
-const disabled = [
+export const disabled = [
   'apps', 'plugins', 'hooks', 'multi_agent', 'shell_tool', 'unified_exec',
   'browser_use', 'computer_use', 'image_generation', 'memories',
 ];
 
-function matchesConfig(stderr: string, { model, effort }: Setting) {
+export function matchesConfig(stderr: string, { model, effort }: Setting) {
   // Only trust the CLI header, never the echoed prompt or reply.
   const [, header, body] = stderr.split(/^--------\r?$/m);
   if (!header || body === undefined) return false;

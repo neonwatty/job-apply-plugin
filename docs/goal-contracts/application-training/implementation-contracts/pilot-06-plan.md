@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. Phase 4 measurement has not started.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. [Phase 4 is measured](pilot-06-clarification.md). Seven of ten recoverable fields had sufficient evidence on the first pass. Separate D03 recovery added one. Question quality and structural reliability still need work.
 
 ## Living checklist
 
@@ -31,7 +31,11 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
 - [x] Freeze [three public menu contrasts](#menu-contrasts) and repeat the original matcher six times per variant.
 - [x] Run the same cases with clearer routing instructions and review errors independently.
 - [x] Recheck complete menus and separately test a visible option with a missing mapping.
-- [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
+- [x] 4. [Measure clarification](pilot-06-clarification.md) on unresolved controls, including the ten role questions.
+  - [x] Recheck isolation, freeze the visible packets and preserve the first-pass failure.
+  - [x] Separate the D03 recovery and independently review all [72 decisions](pilot-06-questions.csv) before private lookup.
+  - [x] Check approved disclosures against the frozen reference and report the limits on role evidence.
+  - [ ] Improve first-attempt formatting and question scope, then compare with this baseline before expansion.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
 - [ ] 7. Independently reconcile results, publish the aggregate scorecard and decide what to improve.
@@ -232,7 +236,7 @@ Show core and non-core results separately, then nursing, software and retail, in
 
 ## Independent review
 
-The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. [Phase 2](pilot-06-reference.md) includes the blind rubric review, independent checker and replay evidence. [Phase 3](pilot-06-simulator.md) includes independent scope review and a recount of the primary pass. Phases 4 through 7 remain open.
+The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. [Phase 2](pilot-06-reference.md) includes the blind rubric review, independent checker and replay evidence. [Phase 3](pilot-06-simulator.md) includes independent scope review and a recount of the primary pass. [Phase 4](pilot-06-clarification.md) includes two independent wording reviews and a separate source review. Phases 5 through 7 remain open.
 
 ## Work ownership
 
