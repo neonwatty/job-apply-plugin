@@ -1,0 +1,19 @@
+;; Phase 1 only. BINROOT is an empty private build directory except for BIN.
+(version 1)
+(deny default)
+(import "system.sb")
+(allow process-exec (literal (param "BIN")))
+(allow file-read* file-map-executable (literal (param "BIN")))
+(allow file-read* (literal (param "BINROOT")))
+;; The system model checks its availability through preferences and Apple services.
+(allow file-read-metadata
+  (regex #"^/Users/[^/]+(/Library(/Preferences(/.*)?)?)?$")
+  (literal "/Users") (literal "/"))
+(allow sysctl-read)
+(allow user-preference-read
+  (preference-domain "kCFPreferencesAnyApplication")
+  (preference-domain-regex #"^com[.]apple[.](generative|Generative|Intelligence|intelligence|CloudSubscriptionFeatures|foundation|model)"))
+(allow mach-lookup
+  (global-name-regex #"^com[.]apple[.](generative|model|Generative|foundation|intelligence|Intelligence)"))
+(deny network*)
+(deny file-write*)

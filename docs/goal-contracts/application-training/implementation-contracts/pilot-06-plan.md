@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** Planning only. The first implementation task is to prove that the candidate's private information can be isolated. No experiment 06 profiles, replies or results have been generated.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. Phase 2 is pending. No experiment 06 candidate profiles or reference answers have been authored.
 
 ## Living checklist
 
@@ -12,7 +12,11 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
 
 - [x] Reconcile the development cases, starting scores and repeated fields with experiment 05.
 - [x] Obtain independent reviews of isolation, feasibility and experimental design. Record the changes below.
-- [ ] 1. Demonstrate isolation with disposable examples before authoring any private records.
+- [x] 1. [Prove isolation with disposable examples](pilot-06-isolation.md) before authoring any private records.
+  - [x] Exercise one reviewed question, wrong scope and one-use action checks with disposable fixtures.
+  - [x] Run a fresh, tool-free on-device model session in an OS sandbox.
+  - [x] Verify a complete approved exchange, denied access, failure handling, value-free output and cleanup.
+  - [x] Independently review the boundary and document exactly which path passed.
 - [ ] 2. Freeze three candidate records, the independent reference and the scoring rules.
 - [ ] 3. Verify a cooperative candidate simulator against known, unknown, refused and restricted questions.
 - [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
@@ -165,7 +169,7 @@ Show core and non-core results separately, then nursing, software and retail, in
 
 ## Independent review
 
-The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. Implementation and evidence remain open.
+The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. Phases 2 through 7 remain open.
 
 ## Work ownership
 
