@@ -1,5 +1,7 @@
 # Job Apply evaluation
 
+[Résumé proposals and occupational evidence](implementation-contracts/pilot-03.md) · Two added phone numbers account for all strict gains. Seven of ten role answers had support from earlier candidate replies. Independent review found an overstatement even when both readers agreed.
+
 [Extractor refinements and proactive onboarding](implementation-contracts/pilot-02.md) · The new prompts removed two premature questions. Onboarding raised supported answers from 13 to 18 of 73 required fields. A separate name reuse test reached 26.
 
 [Offline TypeScript pilot](implementation-contracts/pilot-01.md) · Six forms, three fictional résumés and four combinations of reviewed and extracted inputs.
