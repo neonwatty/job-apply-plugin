@@ -1,6 +1,6 @@
 # Job Apply evaluation
 
-[Extractor refinements and proactive onboarding](implementation-contracts/pilot-02.md) · Compare revised instructions against the frozen pilot, then measure how much candidate setup can prevent repeated questions.
+[Extractor refinements and proactive onboarding](implementation-contracts/pilot-02.md) · The new prompts removed two premature questions. Onboarding raised supported answers from 13 to 18 of 73 required fields. A separate name reuse test reached 26.
 
 [Offline TypeScript pilot](implementation-contracts/pilot-01.md) · Six forms, three fictional résumés and four combinations of reviewed and extracted inputs.
 

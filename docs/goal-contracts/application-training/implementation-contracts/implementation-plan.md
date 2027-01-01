@@ -127,6 +127,7 @@ The repository's affected suite remains red. The native push receipt test at `te
 - [x] B · Implement and measure candidate extraction and review.
 - [x] C · Compute and verify the six decisions, then match reviewed development inputs.
 - [x] D · Compare all four conditions, reconcile every regression and publish the results.
+- [x] Measure [revised extraction and proactive questions](pilot-02.md) on the same six development forms.
 - [ ] Review before expanding to additional development forms or product integration.
 
 **Separate later decision.** Promotion would require durable operation handling, Store revision checks, installed skill and Companion integration, and `npm run test:release`. This plan leaves the existing product, live campaigns, browser actions, delivery and six holdouts untouched.

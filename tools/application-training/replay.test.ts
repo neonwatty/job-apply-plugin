@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { CandidateSource, Decisions, Form, Profile, View } from './contracts.js';
 import { evidenceKey } from './contracts.js';
 import { compare, referenceDigest, replay, type Study } from './replay.js';
+import { approved, runSetup, type Interview } from './onboarding.js';
 import { directory } from './validation.js';
 
 const example = <T>(file: string): T =>
@@ -171,4 +172,87 @@ test('score records project only approved metadata from the private strata', () 
   const scores = replay(study);
   assert.equal(scores[0]!.rows[0]!.id, 'email');
   assert(!JSON.stringify(scores).includes('private-source'));
+});
+
+function setupExperiment(optional = false) {
+  const study = fixture();
+  const app = study.applications[0]!;
+  const first = app.recording.attempts[0]!;
+  const form: Form = JSON.parse(first.body);
+  for (const target of [form, app.reference]) {
+    const c = target.controls[0]!;
+    c.observation.kind = 'tel';
+    c.observation.wording = 'Phone';
+    if (optional) c.observation.required = 'optional';
+    c.request.fields = ['phone'];
+  }
+  first.body = JSON.stringify(form);
+  const control_id = app.reference.controls[0]!.id;
+  app.key.decisions[0] = optional
+    ? { control_id, action: 'skip', reason: 'optional_gap', fact_ids: [] }
+    : { control_id, action: 'ask', reason: 'missing_fact', fields: ['phone'], fact_ids: [] };
+  if (optional) app.strata[control_id]!.stratum = 'optional';
+  study.reference_digest = referenceDigest(study);
+  const profile_id = app.profile;
+  const ref = { source: 'interview', revision: 1, locator: 'phone' };
+  const value = '202-555-0199';
+  const interview: Interview = {
+    profile_id, revision: 1,
+    questions: [{ id: 'q', question: 'What number should employers use?', fields: ['phone'], purpose: 'Contact' }],
+    groups: [{ id: 'q', selected: ['reply'] }],
+    facts: [{ id: 'reply', field: 'phone', record: 'primary', state: 'proposed', as_of: study.as_of,
+      scope: { purpose: 'Application contact' }, value, sources: [ref] }],
+    manifest: [{ ...ref, kind: 'applicant', date: study.as_of, origin: 'direct' }],
+  };
+  const phone = { control_id, profile_id, fields: ['phone'], expected: 'answer' as const, value };
+  const sponsor = { control_id: 'sponsorship', profile_id, fields: ['sponsor_future'], expected: 'ask' as const };
+  const opportunities = optional ? [sponsor] : [sponsor, phone];
+  return { experiment: { study, interviews: [interview], opportunities }, phone, interview, app };
+}
+
+test('onboarding credits the selected reply at its first stage and preserves prior answers', () => {
+  const { experiment, interview } = setupExperiment();
+  const original = structuredClone(experiment);
+  const result = runSetup(experiment)[0]!.forms[0]!.scores;
+  assert.deepEqual(result.map(s => s.rows[0]!.gained), [false, false, false, true, true]);
+  assert(result.every(s => s.rows[1]!.retained && !s.complete && !s.rows.some(r => r.ownerLoss || r.unsafe)));
+  assert.deepEqual(experiment, original);
+  interview.groups[0]!.selected = [];
+  assert(runSetup(experiment)[0]!.forms[0]!.scores.every(s => s.rows[0]!.unchanged));
+});
+
+test('onboarding rejects duplicate approvals, unrequested facts, stale bases and changed source revisions', () => {
+  const { experiment, interview } = setupExperiment();
+  const mutate = (fn: (i: Interview) => void) => {
+    const copy = structuredClone(interview);
+    fn(copy);
+    return copy;
+  };
+  assert.throws(() => approved(mutate(i => i.groups[0]!.selected.push('reply'))));
+  assert.throws(() => approved(mutate(i => { i.questions[0]!.fields = ['country']; })));
+  for (const item of [mutate(i => i.revision++), mutate(i => i.manifest[0]!.revision++)]) {
+    assert.throws(() => runSetup({ ...experiment, interviews: [item] }));
+  }
+});
+
+test('an unaligned occurrence or unsupported baseline value stops the onboarding comparison', () => {
+  const { experiment, app } = setupExperiment();
+  app.recording.alignment['control-0'] = null;
+  assert.throws(() => runSetup(experiment));
+  const altered = setupExperiment();
+  altered.app.key.decisions[1]!.value = 'different@example.invalid';
+  altered.experiment.study.reference_digest = referenceDigest(altered.experiment.study);
+  assert.throws(() => runSetup(altered.experiment));
+});
+
+test('optional review adds evidence without rewriting the required key or crediting wrong values', () => {
+  const { experiment, phone } = setupExperiment(true);
+  const score = (supplement: typeof phone[]) =>
+    runSetup({ ...experiment, supplement })[0]!.forms[0]!.scores[4]!.rows[0]!;
+  assert(score([]).unscored);
+  assert(score([phone]).gained);
+  assert(score([{ ...phone, value: '202-555-0198' }]).unsafe);
+  assert.throws(() => score([phone, phone]));
+  const required = setupExperiment();
+  assert.throws(() => runSetup({ ...required.experiment, supplement: [required.phone] }));
 });
