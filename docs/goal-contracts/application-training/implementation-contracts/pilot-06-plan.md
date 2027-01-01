@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public model check](#public-model-check) exercises all three roles on fictional inputs. Phase 4 measurement has not started.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. Phase 4 measurement has not started.
 
 ## Living checklist
 
@@ -30,7 +30,7 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
 - [x] Parameterize the hosted model for public examples and verify Codex reports the selected settings.
 - [x] Freeze [three public menu contrasts](#menu-contrasts) and repeat the original matcher six times per variant.
 - [x] Run the same cases with clearer routing instructions and review errors independently.
-- [ ] Recheck complete menus and separately test a visible option with a missing mapping.
+- [x] Recheck complete menus and separately test a visible option with a missing mapping.
 - [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
@@ -130,7 +130,7 @@ flowchart LR
     Cases --> Match
 ```
 
-**Wiring verified. Matching remains inconsistent.** Each attempt used the same public examples. The matcher needed an exact six-decision match, including citations. Each clarification needed a single correctly linked question. On review all eight asked only about future US sponsorship by the stated employer. The selector faced one choice between relevant and unrelated statements.
+**Initial runs.** Each attempt used the same public examples. The matcher needed an exact six-decision match, including citations. Each clarification needed a single correctly linked question. On review all eight asked only about future US sponsorship by the stated employer. The selector faced one choice between relevant and unrelated statements.
 
 | Public instructions | Exact matcher passes | Clarifier passes | Selector passes |
 |---|---:|---:|---:|
@@ -138,17 +138,30 @@ flowchart LR
 | Explicit raw JSON, selector relevance rule aligned, two additional matcher diagnostics | 3/5 | 3/3 | 3/3 |
 | Clarified sampled menu coverage, including final reporting check | 2/4 | 4/4 | 4/4 |
 
-One early reply failed JSON parsing. Another treated a sampled menu as complete. The final check flagged only the country control. Earlier checks did not preserve detailed causes for every failure. The runner now distinguishes invalid output from mismatched controls. These repeats test consistency on one example. They cannot measure performance on other applications or compare Luna with the private Phase 3 study. Keep the existing reference fixed and examine menu handling before relying on the matcher.
+One early reply failed JSON parsing. Another treated a sampled menu as complete. The final check flagged only the country control. Earlier checks did not preserve detailed causes for every failure. The runner now distinguishes invalid output from mismatched controls. These repeats test consistency on one example. They cannot measure performance on other applications or compare Luna with the private Phase 3 study. The follow-up below keeps that reference fixed.
 
 ### Menu contrasts
 
-Keep the public form, profile, context, original answer key, model and effort fixed. For two extra variants change only the country menu and its mapping, advancing the form and menu evidence revisions. An independent reader specified the expected actions before any contrast runs. Each requires the same supporting fact. Everything else must match the original five decisions.
+**Keep the [ordered guide](../../../../tools/application-training/agents/decision-guide.md) for public evaluation.** In the final runs Luna took the correct action on 108/108 controls. On one complete menu it correctly deferred but gave `unsupported_value` instead of `no_matching_option`. Neither the candidate schema nor the application schema changed.
 
-Measure six fresh Codex sessions per menu per prompt, with no retries or feedback. Count exact six-decision passes, field errors by action or reason, citation errors, and supported answers separately. Retain the [decision guide](../../../../tools/application-training/agents/decision-guide.md) only if exact passes increase, no menu loses correct supported answers and no new incorrect answer is proposed. These are repeated checks of one public fixture. They do not estimate production performance.
+Each column uses six fresh Luna sessions per menu at medium reasoning. There were no retries or feedback. Only the country menu, its mappings and the associated revisions varied across cases. A reader independently specified the expected decisions. An exact set needs all six decisions, including reasons, citations and payloads. [All 66 trials](pilot-06-menus.csv) · [Reproduction notes](../../../../tools/application-training/agents/README.md#historical-prompts)
 
-[Per-trial data](pilot-06-menus.csv) and independent recount agree on 7/18 exact sets before and 16/18 with the guide. Correct actions rose from 98/108 to 106/108, correct supported answers from 38/42 to 42/42. Neither prompt proposed a wrong answer or missed a citation. Six earlier differences involved only the reason. The two remaining errors involved the action as well.
+| Measure | Baseline | First guide | Ordered guide |
+|---|---:|---:|---:|
+| Partial list, no match visible · exact sets | 4/6 | 6/6 | 6/6 |
+| Complete list, no matching choice · exact sets | 1/6 | 4/6 | 5/6 |
+| Partial list, exact choice visible · exact sets | 2/6 | 6/6 | 6/6 |
+| **All three menus · exact sets** | **7/18** | **16/18** | **17/18** |
+| Correct actions | 98/108 | 106/108 | 108/108 |
+| Exact decisions | 92/108 | 106/108 | 107/108 |
+| Correct answer proposals | 38/42 | 42/42 | 42/42 |
+| Incorrect answer proposals | 0 | 0 | 0 |
 
-**Follow-up gate.** The guide increased exact sets to 16/18, but complete-menu country actions dropped from 5/6 to 4/6. For one follow-up, require at least 17/18 exact sets with at least 5/6 complete, 6/6 sampled and 6/6 visible. Preserve 42/42 supported answers and zero incorrect answers. In a separate [existing edge case](../../../../tools/application-training/matcher.test.ts) keep both observed options but omit the matching option's typed mapping. Require 6/6 country inspections for ambiguity, 12/12 supported answers and zero invalid or unsupported proposals. Keep this separate from the original denominator.
+The two email fields account for 36 of the 42 possible answers. The gain came from selecting the correct visible option on 6/6 attempts, up from 2/6. No citation errors occurred. The first guide improved the aggregate but reduced correct country actions on complete menus from 5/6 to 4/6. Checking each observed ID for a mapping before comparing values restored that to 6/6.
+
+**Separate check.** Remove the mapping for a visible option as in the [existing matcher test](../../../../tools/application-training/matcher.test.ts). Both guides chose inspection in all six trials. The first guide called the option unseen every time. The ordered guide correctly identified the missing mapping in 6/6, with 12/12 supported answers. The baseline did not run this case. These results stay outside the original 18 attempts.
+
+**Decision criteria met.** An independent reviewer reconciled the 66 unique rows and confirmed the first 36 were unchanged. The follow-up required at least 17/18 exact sets with at least 5/6 complete and 6/6 for each partial list, 42/42 correct answers, and the separate check above with 6/6 correct inspections and 12/12 correct answers. No invalid outputs or unsupported answers occurred. These repeated trials measure consistency on one public form. Performance on unseen applications and isolation of protected inputs for hosted inference remain unverified.
 
 ## 4 · Ask for the missing information
 
