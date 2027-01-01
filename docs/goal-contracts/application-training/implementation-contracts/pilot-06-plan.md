@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. No clarification agent runs have started.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public model check](#public-model-check) exercises all three roles on fictional inputs. Phase 4 measurement has not started.
 
 ## Living checklist
 
@@ -27,6 +27,7 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] Exercise fresh sessions with paired paraphrases, unrelated alternatives and a narrower follow-up.
   - [x] Check unknowns, explicit negatives, refusals, temporary use, corrections and reuse boundaries.
   - [x] Recheck the original frozen reference and publish only aggregate evidence and limitations.
+- [x] Parameterize the hosted model for public examples and verify Codex reports the selected settings.
 - [ ] 4. Exercise clarification on real unresolved controls, including the ten role questions.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
@@ -34,7 +35,7 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
 
 ## Starting point
 
-Reuse the six archived development forms from [experiment 05](pilot-05.md), the same three visible profiles and the [agent matcher](../../../../tools/application-training/skills/agent-matcher/SKILL.md). Keep v0.1 application, candidate and decision schemas fixed. Work offline in plain TypeScript. Keep the six application holdouts sealed. No external profiles, live applications, real Store writes or changes to the shipped plugin.
+Reuse the six archived development forms from [experiment 05](pilot-05.md), the same three visible profiles and the [agent matcher](../../../../tools/application-training/skills/agent-matcher/SKILL.md). Keep v0.1 application, candidate and decision schemas fixed. Keep the protected study offline in plain TypeScript. Keep the six application holdouts sealed. No external profiles, live applications, real Store writes or changes to the shipped plugin.
 
 | Candidate | Order | Required answers before clarification | Questions to investigate |
 |---|---|---:|---|
@@ -109,6 +110,30 @@ Start with a cooperative candidate. The simulator receives only a question, nece
 **Done when** paraphrases yield consistent facts, an incomplete answer permits a narrower follow-up, and unknown, negative, declined and one-time replies remain distinct. Verify unrelated facts stay private, and confirm that the same reply can authorize current use without authorizing storage. Freeze simulator behavior before measuring the clarification agent.
 
 **Frozen behavior.** After an independent check of the actual question and scope, retrieve one authorized current fragment by topic. The [primary run, repeat and fresh-build replay](pilot-06-simulator.md) each passed all 112 scoped trials. The optional model selection step missed seven. Keep diagnostic controls separate from the blind reference. Neither result measures clarification quality.
+
+### Public model check
+
+The [Codex runner](../../../../tools/application-training/agents/README.md) starts with `gpt-6-luna` at medium reasoning. Set a shared model or override each role. Preview is local. Only `--check-public` sends the fixed fictional examples to OpenAI. Keep the scoped candidate and its private data separate. The earlier Apple comparison remains reproducible through its original study command.
+
+```mermaid
+flowchart LR
+    Settings[Models by role and shared effort] --> Run{Public check requested?}
+    Run -->|No| Preview[Print settings and stop]
+    Run -->|Yes| CLI[Fresh hosted Codex call per example]
+    CLI --> Match[Check all six decisions]
+    CLI --> Ask[Check structure and review question]
+    CLI --> Select[Check one choice]
+```
+
+**Wiring verified. Matching remains inconsistent.** Each attempt used the same public examples. The matcher needed an exact six-decision match, including citations. Each clarification needed a single correctly linked question. On review all eight asked only about future US sponsorship by the stated employer. The selector faced one choice between relevant and unrelated statements.
+
+| Public instructions | Exact matcher passes | Clarifier passes | Selector passes |
+|---|---:|---:|---:|
+| Existing skill, first run and two matcher diagnostics | 1/3 | 1/1 | 1/1 |
+| Explicit raw JSON, selector relevance rule aligned, two additional matcher diagnostics | 3/5 | 3/3 | 3/3 |
+| Clarified sampled menu coverage, including final reporting check | 2/4 | 4/4 | 4/4 |
+
+One early reply failed JSON parsing. Another treated a sampled menu as complete. The final check flagged only the country control. Earlier checks did not preserve detailed causes for every failure. The runner now distinguishes invalid output from mismatched controls. These repeats test consistency on one example. They cannot measure performance on other applications or compare Luna with the private Phase 3 study. Keep the existing reference fixed and examine menu handling before relying on the matcher.
 
 ## 4 · Ask for the missing information
 
