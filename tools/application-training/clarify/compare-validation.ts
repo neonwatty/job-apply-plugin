@@ -54,14 +54,16 @@ function compare(pin: string, name: string, model: Parameters<typeof hosted>[1])
     repair: outcomes.repair?.status, stopped: outcomes.stopped };
 }
 
-function checkReview(packet: Packet, result: Validation) {
+function checkReview(packet: Packet, result: Validation, previous: ReturnType<typeof strict>) {
   if (result.status === 'review') {
-    check(isDeepStrictEqual(validatePlan(packet, JSON.stringify(result.plan)), result));
+    const serialized = JSON.stringify(result.plan);
+    check(isDeepStrictEqual(validatePlan(packet, serialized), result));
+    check(isDeepStrictEqual(strict(packet, serialized), previous));
   }
 }
 
-export function summarize(pin: string) {
-  check(pin === digest(snapshot()) && pin === digest(read('manifest')));
+function summarize(pin: string) {
+  check(pin === digest(read('manifest')));
   const ledger = ['pass,form,controls,strict,first,repair,missing_mark,multiple_marks,misplaced_mark'];
   const review = [];
   for (const { name, form } of cells) {
@@ -72,8 +74,8 @@ export function summarize(pin: string) {
     const first: Validation = value.outcomes.first;
     const repair: Validation | undefined = value.outcomes.repair;
     check(value.calls.length === (repair ? 2 : 1) && !!repair === (first.status === 'invalid'));
-    checkReview(packet, first);
-    if (repair) checkReview(packet, repair);
+    checkReview(packet, first, value.calls[0].strict);
+    if (repair) checkReview(packet, repair, value.calls[1].strict);
     const final = repair ?? first;
     const warnings = final.status === 'review' ? final.warnings : [];
     if (warnings.length) review.push({ name, packet, final });
@@ -84,6 +86,20 @@ export function summarize(pin: string) {
     ].join(','));
   }
   return { csv: ledger.join('\n') + '\n', review };
+}
+
+// Recount an already sealed experiment without opening generation or consulting
+// the simulator. New drafts still require an exact live code and input match.
+export function verifyComparison(expected: string) {
+  const lock = read('locked');
+  check(digest(lock) === expected);
+  check(digest(cells.map(c => read(c.name))) === lock.outcomes);
+  const { csv, review } = summarize(lock.pin);
+  check(hash(csv) === lock.ledger && digest(review) === lock.warnings);
+  // The visible projection can contain absent optional properties. Check the
+  // exact JSON bytes supplied to reviewers, which omit undefined values.
+  check(readFileSync(join(directory, 'review.json'), 'utf8') === JSON.stringify(review));
+  return csv;
 }
 
 function main([command, pin, name]: string[]) {

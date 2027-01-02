@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. [Phase 4 is measured](pilot-06-clarification.md). Seven of ten recoverable fields had sufficient evidence on the first pass. Separate D03 recovery added one. [Phase 4.1](pilot-06-clarification-v2.md) fell to one of ten, with two invalid first attempts. [Phase 4.2](pilot-06-clarification-v3.md) recovered two of seven invalid plans and six evidence opportunities in the URL variant. Keep the original prompt as a control. Phase 5 is on hold.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. [Phase 4 is measured](pilot-06-clarification.md). Seven of ten recoverable fields had sufficient evidence on the first pass. Separate D03 recovery added one. [Phase 4.1](pilot-06-clarification-v2.md) fell to one of ten, with two invalid first attempts. [Phase 4.2](pilot-06-clarification-v3.md) recovered two of seven invalid plans and six evidence opportunities in the URL variant. [Phase 4.3](pilot-06-validation.md) raised first-attempt structural acceptance from 5/12 to 9/12 on identical outputs. Full evidence evaluation is pending. Phase 5 is on hold.
 
 ## Living checklist
 
@@ -48,11 +48,11 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] Measure the locked evidence groups once. Original and URL first attempts each yielded zero of ten. Repairs added six in the URL group.
   - [x] Test the formatting supplement up front in a separate structural check. Five of six plans passed. No private lookup.
   - [x] [Compare first and repaired results](pilot-06-clarification-v3.md#evidence-from-the-paired-run), review regressions and update the diagram. Investigate field-level repair before Phase 5.
-- [ ] 4.3. Review the strictness of clarification validation before changing the prompt again.
+- [x] 4.3. [Review clarification validation](pilot-06-validation.md) with the prompt held fixed.
   - [x] Audit planner, repair, review, evidence and permission boundaries. Preserve previous version locks.
   - [x] [Treat question-mark formatting as a review warning](../../../../tools/application-training/clarify/plan.ts). Keep wording, structure, identity, evidence and permission checks intact.
-  - [ ] Compare both validators on identical fresh first responses using unchanged instructions. Inspect warnings independently.
-  - [ ] Verify blocking cases and the review boundary, update the diagram and record the decision.
+  - [x] [Compare both validators](pilot-06-validation.csv) on the same 12 first responses. Two reviewers agreed on all 12 warnings and would withhold ten requests.
+  - [x] Verify blocking cases, exact wording and the permission boundary. [Keep warnings separate from approval](pilot-06-validation.md#what-the-validator-should-decide).
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
 - [ ] 7. Independently reconcile results, publish the aggregate scorecard and decide what to improve.
@@ -253,7 +253,7 @@ Show core and non-core results separately, then nursing, software and retail, in
 
 ## Independent review
 
-The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. [Phase 2](pilot-06-reference.md) includes the blind rubric review, independent checker and replay evidence. [Phase 3](pilot-06-simulator.md) includes independent scope review and a recount of the primary pass. [Phase 4](pilot-06-clarification.md) includes two independent wording reviews and a separate source review. [Phase 4.1](pilot-06-clarification-v2.md) adds a matched comparison and independent recount. [Phase 4.2](pilot-06-clarification-v3.md) includes blind review of seven valid plans and a separate structural diagnostic. Phases 5 through 7 remain open.
+The design review required scoped question checks, private scoring before one-use cleanup, an independent eligibility decision for ambiguous deferrals, and exact artifact evidence in the controlled reuse test. The measurement review added fresh no-clarification readings and net candidate decisions across both forms. Both reviews are incorporated here. The [Phase 1 report](pilot-06-isolation.md) records the follow-up source review and the scope of the evidence. [Phase 2](pilot-06-reference.md) includes the blind rubric review, independent checker and replay evidence. [Phase 3](pilot-06-simulator.md) includes independent scope review and a recount of the primary pass. [Phase 4](pilot-06-clarification.md) includes two independent wording reviews and a separate source review. [Phase 4.1](pilot-06-clarification-v2.md) adds a matched comparison and independent recount. [Phase 4.2](pilot-06-clarification-v3.md) includes blind review of seven valid plans and a separate structural diagnostic. [Phase 4.3](pilot-06-validation.md) includes a paired validation comparison and independent review of flagged questions. Phases 5 through 7 remain open.
 
 ## Work ownership
 

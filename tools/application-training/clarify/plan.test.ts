@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { directory, verifyComparison } from './compare-validation.js';
 import { createAdmission, type AdmissionScope } from '../isolation/admission.js';
 import { proposePlan, validatePlan } from './plan.js';
 import { validate, type Packet, type Plan } from './propose.js';
@@ -148,4 +150,51 @@ test('a bad inventory, oversized repair or transport error cannot cause a retry 
   assert.equal(calls, 3);
   assert.equal(interrupted.stopped, 'repair_transport');
   assert.doesNotMatch(JSON.stringify(interrupted), /CANARY/);
+});
+
+test('unexpected parser errors never become instructions to regenerate a plan', () => {
+  let calls = 0;
+  const result = proposePlan(packet, () => {
+    calls++;
+    return { [Symbol.iterator]() { throw new Error('CANARY-parser'); } } as unknown as string;
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.first.status, 'invalid');
+  assert.equal(result.first.issue.rule, 'unclassified');
+  assert.doesNotMatch(JSON.stringify(result), /CANARY/);
+});
+
+const ledger = readFileSync('docs/goal-contracts/application-training/implementation-contracts/pilot-06-validation.csv', 'utf8');
+test('same-response comparison separates first validation, warnings and actual repairs', () => {
+  const runs = ledger.trimEnd().split('\n').slice(1).map(line => line.split(','));
+  assert.equal(runs.length, 12);
+  assert.equal(new Set(runs.map(row => row.slice(0, 2).join('-'))).size, 12);
+  for (const row of runs) {
+    assert.equal(row[5] !== '', row[4] !== 'review');
+    if (row[3] === 'valid') assert.equal(row[4], 'review');
+  }
+  const gained = runs.filter(row => row[4] === 'review' && row[3] !== 'valid');
+  assert.equal(gained.length, 4);
+  assert.ok(gained.every(r => r[3] === 'ask_question_mark'));
+  assert.equal(gained.reduce((count, r) => count + Number(r[2]), 0), 52);
+  assert.equal(runs.filter(row => row[5] === 'review').length, 2);
+  assert.deepEqual([6, 7, 8].map(i => runs.reduce((count, r) => count + Number(r[i]), 0)), [0, 4, 8]);
+});
+
+test('the original host verifies the sealed ledger and exact review text without rerunning Luna', {
+  skip: !existsSync(directory + '/locked.json') && 'Original host only',
+}, () => {
+  assert.equal(verifyComparison('499f6f5c14f2eed7af936e0a636801ce6ccdfad35ee0d3bde42e386ede7e520b'), ledger);
+  assert.throws(() => verifyComparison('0'.repeat(64)));
+  const review = JSON.parse(readFileSync(directory + '/review.json', 'utf8'));
+  let total = 0;
+  let flagged = 0;
+  for (const { packet, final } of review) {
+    total += packet.controls.length;
+    for (const warning of final.warnings) {
+      const index = Number(warning.path.split('/')[2]);
+      flagged += final.plan.rows[index].ids.length;
+    }
+  }
+  assert.deepEqual([total, flagged, total - flagged], [52, 12, 40]);
 });
