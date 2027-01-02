@@ -6,6 +6,8 @@
 
 [Phase 4.4 evidence recovery](implementation-contracts/pilot-06-evidence.md) · Two new passes recovered 2/10 and 8/10. Treating punctuation as a warning added two fields in each. One nursing plan failed twice on grouped decisions. [Field decisions](implementation-contracts/pilot-06-questions-v5.csv) · Rematching remains on hold.
 
+[Phase 4.5 grouped decisions](implementation-contracts/pilot-06-split.md) · The new passes recovered 6/10 and 7/10. The repair restored all 36 deliberately grouped pairs. No naturally occurring split was needed. Five eligible required fields went unasked across four passes. [Field decisions](implementation-contracts/pilot-06-questions-v6.csv)
+
 [Agent-only matching](implementation-contracts/pilot-05.md) · [All 144 fields](implementation-contracts/pilot-05.csv). Three independent passes each recovered 34 of 35 supported required answers and all seven optional answers. No form was complete. Ten role questions had no matching clarification field.
 
 [Released workflow versus new architecture](implementation-contracts/pilot-04.md) · [All 144 fields](implementation-contracts/pilot-04.csv). With the same fictional setup sources, the released workflow supplied 31 of 73 required answers, the unchanged schema supplied 21, and applying verified name approvals raised it to 29. Two calling-country choices explain the remaining difference.
