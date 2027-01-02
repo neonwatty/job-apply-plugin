@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { validateAgentDecisions } from '../agent-validation.js';
+import { checkWording, type WordingWarning } from '../clarify/wording.js';
 import type { Decision, Decisions, Form, Profile } from '../contracts.js';
 import { directory, parseBody } from '../validation.js';
 import type { Role } from './models.js';
@@ -48,6 +49,7 @@ function mismatch(expected: Decision, actual: Decision) {
 export type Check = {
   status: 'passed' | 'structure_passed' | 'invalid_output' | 'mismatch';
   question?: string;
+  warning?: { rule: WordingWarning; path: '/question' };
   rule?: string;
   controls?: string[];
   differences?: ReturnType<typeof mismatch>[];
@@ -126,9 +128,13 @@ export function demo(role: Role, menu: Menu = 'sampled'): { prompt: string; chec
       if (!value || typeof value !== 'object' || !('question' in value)) return { status: 'invalid_output' };
       const { question, ...ids } = value;
       // This checks the envelope only. Review the question's meaning separately.
-      const valid = isDeepStrictEqual(ids, pins) && typeof question === 'string' &&
-        question.length <= 240 && /^[^?\r\n]+\?$/.test(question) && question.trim() !== '?';
-      return valid ? { status: 'structure_passed', question } : { status: 'invalid_output' };
+      if (!isDeepStrictEqual(ids, pins)) return { status: 'invalid_output' };
+      const wording = checkWording(question, 240);
+      if (wording.status === 'invalid') return { status: 'invalid_output', rule: wording.rule, path: '/question' };
+      return {
+        status: 'structure_passed', question: question as string,
+        ...(wording.status === 'warning' ? { warning: { rule: wording.rule, path: '/question' } } : {}),
+      };
     },
   };
 }

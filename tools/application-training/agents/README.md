@@ -18,8 +18,10 @@ The default is `gpt-6-luna` with medium reasoning. Add `--model MODEL_ID` to set
 | Role override | Public exercise | Pass condition |
 |---|---|---|
 | `--matcher-model` | One form and a reviewed profile | Valid JSON matching all six reference decisions, including citations |
-| `--clarifier-model` | One unresolved control and its relevant confirmed fact | Exact revisions, one short question. Review its meaning separately |
+| `--clarifier-model` | One unresolved control and its relevant confirmed fact | Exact IDs and revisions, one line of text within the length limit |
 | `--selector-model` | One question and two fictional statements | Exact selection of the relevant statement |
+
+The clarifier requires a string of at most 240 UTF-16 code units with at least one letter or number. It still requests exactly one final ASCII `?`. A missing, repeated or misplaced mark produces a `warning` at `/question` and leaves both `structure_passed` and the original wording intact. With or without a warning, this result only confirms the structure. It never establishes that the question is appropriate or grants permission to act. Review its meaning separately.
 
 Each role gets a fresh ephemeral Codex process in a temporary directory. The runner checks the CLI's reported model, effort, provider, sandbox and approval mode before scoring. A CLI failure, unrecognized header or failed example returns a nonzero exit. There is no fallback model, automatic retry or local inference server. The matcher receives the existing skill and the [decision guide](decision-guide.md). The answer key stays in the checker.
 

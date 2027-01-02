@@ -48,6 +48,11 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] Measure the locked evidence groups once. Original and URL first attempts each yielded zero of ten. Repairs added six in the URL group.
   - [x] Test the formatting supplement up front in a separate structural check. Five of six plans passed. No private lookup.
   - [x] [Compare first and repaired results](pilot-06-clarification-v3.md#evidence-from-the-paired-run), review regressions and update the diagram. Investigate field-level repair before Phase 5.
+- [ ] 4.3. Review the strictness of clarification validation before changing the prompt again.
+  - [x] Audit planner, repair, review, evidence and permission boundaries. Preserve previous version locks.
+  - [x] [Treat question-mark formatting as a review warning](../../../../tools/application-training/clarify/plan.ts). Keep wording, structure, identity, evidence and permission checks intact.
+  - [ ] Compare both validators on identical fresh first responses using unchanged instructions. Inspect warnings independently.
+  - [ ] Verify blocking cases and the review boundary, update the diagram and record the decision.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
 - [ ] 7. Independently reconcile results, publish the aggregate scorecard and decide what to improve.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { checkWording } from '../clarify/wording.js';
 import type { Decisions } from '../contracts.js';
 import { directory, validateShape } from '../validation.js';
 import { demo } from './demo.js';
@@ -84,21 +85,56 @@ test('clarifier sees the observation and relevant confirmed fact without expecte
   assert.doesNotMatch(prompt, /sponsor_future|missing_fact|f-country|f-email|@example\.invalid/);
 });
 
+const reply = {
+  form_id: 'demo-form', form_revision: 1, profile_id: 'demo-profile', profile_revision: 1,
+  control_id: 'sponsorship', question: 'Will you need employment sponsorship from Demo in the US in the future?',
+};
+
 test('clarifier checks one short question with exactly the original identities and revisions', () => {
   const { check } = demo('clarifier');
-  const reply = {
-    form_id: 'demo-form', form_revision: 1, profile_id: 'demo-profile', profile_revision: 1,
-    control_id: 'sponsorship', question: 'Will you need employment sponsorship from Demo in the US in the future?',
-  };
   assert.deepEqual(check(JSON.stringify(reply)), { status: 'structure_passed', question: reply.question });
   for (const key of Object.keys(reply)) {
     assert.equal(check(JSON.stringify({ ...reply, [key]: 2 })).status, 'invalid_output');
   }
-  for (const question of ['', ' ?', 'No.', 'One? Two?', 'Line\nbreak?', 'x'.repeat(240) + '?']) {
-    assert.equal(check(JSON.stringify({ ...reply, question })).status, 'invalid_output');
-  }
+  assert.deepEqual(check(JSON.stringify({ ...reply, form_revision: 2, question: 'One? Two?' })), {
+    status: 'invalid_output',
+  });
   assert.equal(check(JSON.stringify({ ...reply, answer: true })).status, 'invalid_output');
   assert.equal(check('{"question":"First?",' + JSON.stringify(reply).slice(1)).status, 'invalid_output');
+});
+
+test('clarifier preserves wording and flags only deviations from one final ASCII question mark', () => {
+  const { check } = demo('clarifier');
+  for (const question of [' 誰?', '٢?', '𐐀'.repeat(119) + 'x?']) {
+    assert.deepEqual(check(JSON.stringify({ ...reply, question })), { status: 'structure_passed', question });
+  }
+  for (const [question, rule] of [
+    ['No.', 'missing_mark'], ['  Any updates？', 'missing_mark'],
+    ['One? Two?', 'multiple_marks'], ['Really?? ', 'multiple_marks'],
+    ['When? ', 'misplaced_mark'], ['When? Please explain.', 'misplaced_mark'],
+  ]) {
+    assert.deepEqual(check(JSON.stringify({ ...reply, question })), {
+      status: 'structure_passed', question, warning: { rule, path: '/question' },
+    });
+  }
+});
+
+test('clarifier rejects malformed wording without echoing it or issuing punctuation warnings', () => {
+  const { check } = demo('clarifier');
+  const invalid = (question: unknown, rule: string) => {
+    assert.deepEqual(checkWording(question, 240), { status: 'invalid', rule });
+    assert.deepEqual(check(JSON.stringify({ ...reply, question })), {
+      status: 'invalid_output', rule, path: '/question',
+    });
+  };
+  for (const value of [null, 3, false, ['One?'], {}]) invalid(value, 'ask_string');
+  for (const text of ['', '  \t', ' ?', '!?…', '??', '🔎?']) invalid(text, 'ask_blank');
+  for (const separator of ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029']) {
+    invalid('Line' + separator + 'break?', 'ask_line_break');
+  }
+  invalid('x'.repeat(240) + '?', 'ask_length');
+  invalid('𐐀'.repeat(120) + '?', 'ask_length');
+  assert.deepEqual(checkWording('Yes?', 3), { status: 'invalid', rule: 'ask_length' });
 });
 
 test('selector presents only two fictional statements and checks the exact selection', () => {

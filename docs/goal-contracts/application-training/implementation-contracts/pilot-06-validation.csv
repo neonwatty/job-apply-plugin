@@ -1,0 +1,13 @@
+pass,form,controls,strict,first,repair,missing_mark,multiple_marks,misplaced_mark
+A,D01,8,nonask_grouping,nonask_grouping,review,0,0,0
+A,D31,20,top_keys,top_keys,review,0,0,0
+A,D02,6,valid,review,,0,0,0
+A,D03,12,ask_question_mark,review,,0,1,0
+A,D04,12,valid,review,,0,0,0
+A,D05,14,ask_question_mark,review,,0,1,7
+B,D01,8,top_keys,top_keys,nonask_grouping,0,0,0
+B,D31,20,valid,review,,0,0,0
+B,D02,6,valid,review,,0,0,0
+B,D03,12,ask_question_mark,review,,0,1,1
+B,D04,12,valid,review,,0,0,0
+B,D05,14,ask_question_mark,review,,0,1,0
