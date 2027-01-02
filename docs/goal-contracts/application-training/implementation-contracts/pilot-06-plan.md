@@ -4,7 +4,7 @@
 
 **Question.** Can an agent ask for just the missing evidence, answer more fields correctly and save the candidate work on the next application?
 
-**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. [Phase 4 is measured](pilot-06-clarification.md). Seven of ten recoverable fields had sufficient evidence on the first pass. Separate D03 recovery added one. [Phase 4.1](pilot-06-clarification-v2.md) fell to one of ten, with two invalid first attempts. [Phase 4.2](pilot-06-clarification-v3.md) recovered two of seven invalid plans and six evidence opportunities in the URL variant. [Phase 4.3](pilot-06-validation.md) raised first-attempt structural acceptance from 5/12 to 9/12 on identical outputs. Full evidence evaluation is pending. Phase 5 is on hold.
+**Status.** [Phase 1 passed](pilot-06-isolation.md) for the constrained on-device path with disposable markers. [Phase 2 is frozen](pilot-06-reference.md). Seven required and three optional answers are newly possible. All ten role controls lack complete evidence. [Phase 3 passed for scoped candidate lookup](pilot-06-simulator.md) after independent review of the question and topic. The occupational diagnostic is separate. The [public matcher check](#menu-contrasts) passed its follow-up criteria on one fictional form with 17/18 exact sets. [Phase 4 is measured](pilot-06-clarification.md). Seven of ten recoverable fields had sufficient evidence on the first pass. Separate D03 recovery added one. [Phase 4.1](pilot-06-clarification-v2.md) fell to one of ten, with two invalid first attempts. [Phase 4.2](pilot-06-clarification-v3.md) recovered two of seven invalid plans and six evidence opportunities in the URL variant. [Phase 4.3](pilot-06-validation.md) raised first-attempt structural acceptance from 5/12 to 9/12 on identical outputs. [Phase 4.4](pilot-06-evidence.md) recovered 2/10 and 8/10 on two fresh passes. The warning rule added two in each. A grouped non-question still blocked one nursing form. Phase 5 is on hold.
 
 ## Living checklist
 
@@ -53,6 +53,13 @@ The coordinator checks a box only after recording its evidence. Mark failed chec
   - [x] [Treat question-mark formatting as a review warning](../../../../tools/application-training/clarify/plan.ts). Keep wording, structure, identity, evidence and permission checks intact.
   - [x] [Compare both validators](pilot-06-validation.csv) on the same 12 first responses. Two reviewers agreed on all 12 warnings and would withhold ten requests.
   - [x] Verify blocking cases, exact wording and the permission boundary. [Keep warnings separate from approval](pilot-06-validation.md#what-the-validator-should-decide).
+- [x] 4.4. [Measure evidence recovery](pilot-06-evidence.md) with the revised validator in two independent passes.
+  - [x] Verify the frozen inputs and lock the unchanged instructions, model and review rules.
+  - [x] Keep every first attempt and at most one repair per structural failure. Blind proposals before review.
+  - [x] Adjudicate all proposed questions independently and lock the permitted scopes before lookup.
+  - [x] Score each approved request once per pass. [Reconcile all 144 field decisions](pilot-06-questions-v5.csv), required and optional results, and occupation coverage.
+  - [x] Record 11 reviewable plans, one unsuccessful repair, 35 approved questions and 20 withheld.
+- [ ] Proposed follow-up before Phase 5. Test safe handling of grouped non-question rows with unchanged instructions and full validation.
 - [ ] 5. Check proposed updates, temporary use, corrections and rematching.
 - [ ] 6. Run the individual applications, sequential comparison and separate reuse checks.
 - [ ] 7. Independently reconcile results, publish the aggregate scorecard and decide what to improve.
